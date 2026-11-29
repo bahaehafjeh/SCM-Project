@@ -2771,7 +2771,7 @@
 .scn-cmp__btn.ds-select__trigger {
   min-width: 0;
   max-width: 240px;
-  height: 36px;
+  height: 32px;
   gap: var(--space-6, 6px);
   padding: 0 var(--space-10, 10px);
   border-radius: var(--rounded-lg);

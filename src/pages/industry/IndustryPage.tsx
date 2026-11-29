@@ -166,6 +166,8 @@ export function IndustryPage() {
       {qualityOpen ? (
         <DataCoveragePage
           ds={ds}
+          refreshing={status === 'loading'}
+          onRefresh={() => setAttempt((a) => a + 1)}
           onJumpToTab={(targetTab, targetSymbol) => {
             setSymbol(targetSymbol)
             setTab(targetTab)
@@ -175,8 +177,25 @@ export function IndustryPage() {
         />
       ) : (
         <>
-          <FilterBar ds={data} symbol={symbol} onSymbol={setSymbol} range={range} onRange={setRange} unit={unit} onUnit={setUnit} onReset={reset} pickerOpen={pickerOpen} onPicker={setPickerOpen} />
-          <SymbolInfo symbol={symbol} hasData={!noSymbolData} end={end} version={data ? reportVersionOf(data, end) : null} to={AXIS[range.to]} sampleNote={tab === 1 ? 'داده فروش' : tab === 2 ? 'داده انرژی' : tab === 3 ? 'نرخ ارز شرکت' : null} />
+          <FilterBar
+            ds={data}
+            symbol={symbol}
+            onSymbol={setSymbol}
+            range={range}
+            onRange={setRange}
+            unit={unit}
+            onUnit={setUnit}
+            onReset={reset}
+            pickerOpen={pickerOpen}
+            onPicker={setPickerOpen}
+          />
+          <SymbolInfo
+            symbol={symbol}
+            hasData={!noSymbolData}
+            end={end}
+            version={data ? reportVersionOf(data, end) : null}
+            to={AXIS[range.to]}
+          />
 
           <div className="ind-tabs" role="tablist" aria-label="بخش‌های داشبورد" onKeyDown={onTabKey}>
             {TABS.map((t, i) => (

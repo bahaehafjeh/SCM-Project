@@ -371,10 +371,12 @@ export function buildCoverageModel(ds: Dataset | null): CoverageModel {
         const realRecs = isRealCsv && ds ? ds.records.filter((r) => r.month === month && !r.sample).length : null
         const failedChecks = checkMap.has(fk) ? 1 : 0
 
-        let versionLabel = 'اصلی'
+        let versionLabel = filing.hasReport ? 'نسخه اصلی' : '—'
         if (filing.hasReport) {
           if (realVer) {
-            versionLabel = filing.versions > 1 ? `${faDigits(String(filing.versions))} نسخه · ${realVer}` : realVer
+            const cleanVer = realVer === 'اصلی' ? 'نسخه اصلی' : realVer
+            const bareVer = realVer.replace(/^نسخه\s+/, '')
+            versionLabel = filing.versions > 1 ? `${faDigits(String(filing.versions))} نسخه · ${bareVer}` : cleanVer
           } else if (filing.versions > 1) {
             versionLabel = `${faDigits(String(filing.versions))} نسخه · اصلاحیه ${faDigits(String(filing.versions - 1))}`
           }

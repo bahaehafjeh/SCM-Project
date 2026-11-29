@@ -1,18 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Panel } from '../../components/overview/Panel'
 import type { CoverageModel } from '../../lib/industry/coverage'
 import { buildCoverageReportsModel } from '../../lib/industry/coverageReports'
 import { fa, signed } from '../../lib/industry/format'
-import { AXIS, AXIS_END, AXIS_START, MONTH_NAMES, faDigits, monthName, monthOf, yearOf } from '../../lib/industry/months'
-import { Seg } from './parts'
+import { AXIS, AXIS_END, AXIS_START, MONTH_NAMES, faDigits, monthName, yearOf } from '../../lib/industry/months'
 import { Num, TablePager } from './TablePager'
 import type { PageSize } from './TablePager'
 
-type VersionMode = 'multi' | 'all'
 type VersionSortKey = 'shortName' | 'month' | 'version' | 'statusLabel'
-type CheckSortKey = 'shortName' | 'control' | 'diff'
+type CheckSortKey = 'shortName' | 'control' | 'diff' | 'statusLabel'
 type ContSortKey = 'shortName' | 'diff'
 type Sort<K extends string> = { key: K; dir: 'asc' | 'desc' } | null
 
@@ -21,14 +19,15 @@ interface MonthRange {
   to: string
 }
 
-const VERSION_MODES: { value: VersionMode; label: string }[] = [
-  { value: 'multi', label: 'ماه‌های چندنسخه‌ای' },
-  { value: 'all', label: 'همه گزارش‌ها' },
-]
-
 const RANGE_YEARS = [yearOf(AXIS_START), yearOf(AXIS_END)]
 
-const normSearch = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
+const normSearch = (s: string) =>
+  s
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .toLowerCase()
 
 interface FilterOption {
   value: string
@@ -118,8 +117,6 @@ function ReportFilterBar({
   onSearchChange,
   activeFilterCount,
   chips,
-  filteredCount,
-  totalCount,
   onClearAll,
   toolbarEnd,
   disabled = false,
@@ -131,8 +128,6 @@ function ReportFilterBar({
   onSearchChange: (next: string) => void
   activeFilterCount: number
   chips: FilterChip[]
-  filteredCount: number
-  totalCount: number
   onClearAll: () => void
   toolbarEnd?: ReactNode
   disabled?: boolean
@@ -231,9 +226,6 @@ function ReportFilterBar({
               <div className="ind-cov-fpop__grid">{children}</div>
 
               <footer className="ind-cov-fpop__foot">
-                <span className="ind-cov-tfilters__meta">
-                  <span className="n">{fa(filteredCount)}</span> از <span className="n">{fa(totalCount)}</span>
-                </span>
                 <div className="ind-cov-fpop__actions">
                   {activeFilterCount > 0 && (
                     <button type="button" className="ind-cov-fclear" onClick={onClearAll}>
@@ -242,7 +234,7 @@ function ReportFilterBar({
                     </button>
                   )}
                   <button type="button" className="ind-btn ind-btn--primary" onClick={() => closePopover(true)}>
-                    تأیید
+                    اعمال
                   </button>
                 </div>
               </footer>
@@ -273,9 +265,6 @@ function ReportFilterBar({
             ))}
           </div>
           <div className="ind-cov-chipsbar__end">
-            <span className="ind-cov-tfilters__meta">
-              <span className="n">{fa(filteredCount)}</span> از <span className="n">{fa(totalCount)}</span>
-            </span>
             <button type="button" className="ind-cov-fclear" onClick={onClearAll}>
               <X size={13} aria-hidden="true" />
               پاک کردن همه
@@ -383,8 +372,27 @@ function MultiFilterDropdown({
                 aria-label={`جستجو در ${label}`}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && query) {
+                    e.stopPropagation()
+                    setQuery('')
+                  }
+                }}
                 autoComplete="off"
               />
+              {query && (
+                <button
+                  type="button"
+                  className="ind-cov-symsearch__clear"
+                  aria-label="پاک کردن جستجو"
+                  onClick={() => {
+                    setQuery('')
+                    searchRef.current?.focus()
+                  }}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
             </div>
           )}
 
@@ -464,10 +472,7 @@ function RangeMonthGrid({
   const [year, setYear] = useState(selected ? yearOf(selected) : defaultYear)
 
   return (
-    <div className="ind-grid">
-      <p className="ind-grid__head">
-        {title}: <b>{selected ? monthName(selected) : 'انتخاب نشده'}</b>
-      </p>
+    <div className="ind-grid" role="group" aria-label={title}>
       <div className="ind-year">
         <button type="button" aria-label="سال قبل" disabled={year <= RANGE_YEARS[0]} onClick={() => setYear((y) => y - 1)}>
           <ChevronRight size={16} aria-hidden="true" />
@@ -499,7 +504,6 @@ function RangeMonthGrid({
             >
               {availableMonths.has(code) && <span className="ind-dot" aria-hidden="true" />}
               {name}
-              <span className="ind-month__num n">{faDigits(String(monthOf(code)).padStart(2, '0'))}</span>
             </button>
           )
         })}
@@ -589,8 +593,25 @@ function MonthRangeFilter({
           aria-label={`انتخاب بازه ${label}`}
           onKeyDown={onPopKey}
         >
-          <div className="ind-picker__head">
-            <strong>انتخاب بازه زمانی (از تاریخ تا تاریخ)</strong>
+          <div className="ind-picker__head ind-cov-rpicker__head">
+            <strong className="ind-cov-rpicker__title">انتخاب بازه زمانی</strong>
+            <div className={`ind-cov-rpicker__pill ${value ? 'is-set' : ''}`} aria-live="polite">
+              {value ? (
+                <>
+                  <span className="ind-cov-rpicker__edge">
+                    <span className="ind-cov-rpicker__lbl">از</span>
+                    <b>{monthName(value.from)}</b>
+                  </span>
+                  <ArrowLeft size={12} className="ind-cov-rpicker__arrow" aria-hidden="true" />
+                  <span className="ind-cov-rpicker__edge">
+                    <span className="ind-cov-rpicker__lbl">تا</span>
+                    <b>{monthName(value.to)}</b>
+                  </span>
+                </>
+              ) : (
+                <span className="ind-cov-rpicker__empty">همه ماه‌ها</span>
+              )}
+            </div>
           </div>
           <div className="ind-picker__cols">
             <RangeMonthGrid
@@ -618,14 +639,6 @@ function MonthRangeFilter({
             <span className="ind-picker__key">
               <span className="ind-dot" aria-hidden="true" />
               ماه دارای گزارش
-              <span aria-hidden="true">·</span>
-              {value ? (
-                <span>
-                  <span className="n">{faDigits(value.from)}</span> تا <span className="n">{faDigits(value.to)}</span>
-                </span>
-              ) : (
-                <span>همه ماه‌ها</span>
-              )}
             </span>
             <div className="ind-cov-rpicker__actions">
               {value && (
@@ -639,13 +652,13 @@ function MonthRangeFilter({
               )}
               <button
                 type="button"
-                className="ind-btn ind-btn--primary"
+                className="ind-btn ind-btn--primary ind-btn--sm"
                 onClick={() => {
                   setOpen(false)
                   btnRef.current?.focus()
                 }}
               >
-                تأیید
+                اعمال
               </button>
             </div>
           </div>
@@ -705,6 +718,70 @@ function EmptyRevisionIllustration() {
   )
 }
 
+function TruncatedDetail({ text }: { text: string }) {
+  const pRef = useRef<HTMLParagraphElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [tipPos, setTipPos] = useState<{ top: number; left: number; width: number; placeAbove: boolean } | null>(null)
+
+  const openIfTruncated = () => {
+    const p = pRef.current
+    const wrap = wrapRef.current
+    if (!p || !wrap) return
+    if (p.scrollHeight <= p.clientHeight + 1) return
+    const rect = wrap.getBoundingClientRect()
+    const tipWidth = Math.min(360, window.innerWidth - 24)
+    const left = Math.min(Math.max(12, rect.left + rect.width / 2 - tipWidth / 2), window.innerWidth - tipWidth - 12)
+    const placeAbove = rect.bottom + 140 > window.innerHeight && rect.top > 150
+    setTipPos({
+      top: placeAbove ? rect.top - 6 : rect.bottom + 6,
+      left,
+      width: tipWidth,
+      placeAbove,
+    })
+  }
+
+  useEffect(() => {
+    if (!tipPos) return
+    const close = () => setTipPos(null)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [tipPos])
+
+  return (
+    <div
+      ref={wrapRef}
+      className="ind-cov-detailwrap"
+      tabIndex={text.length > 55 ? 0 : undefined}
+      onMouseEnter={openIfTruncated}
+      onMouseLeave={() => setTipPos(null)}
+      onFocus={openIfTruncated}
+      onBlur={() => setTipPos(null)}
+    >
+      <p ref={pRef} className="ind-cov-detailtext" dir="auto">
+        {text}
+      </p>
+      {tipPos && (
+        <div
+          role="tooltip"
+          dir="auto"
+          className={`ind-cov-detailtip ${tipPos.placeAbove ? 'is-above' : ''}`}
+          style={{
+            top: tipPos.top,
+            left: tipPos.left,
+            maxWidth: tipPos.width,
+          }}
+        >
+          {text}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * «گزارش‌ها» tab inside Data Coverage:
  * 1) نسخه‌های گزارش (search + نماد + بازه ماه از-تا)
@@ -716,7 +793,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
   const reports = useMemo(() => buildCoverageReportsModel(model), [model])
 
   /* ── 1) نسخه‌های گزارش ── */
-  const [verMode, setVerMode] = useState<VersionMode>('multi')
+  const [verMultiOnly, setVerMultiOnly] = useState(true)
   const [verQuery, setVerQuery] = useState('')
   const [verSyms, setVerSyms] = useState<string[]>([])
   const [verRange, setVerRange] = useState<MonthRange | null>(null)
@@ -725,8 +802,8 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
   const [verSize, setVerSize] = useState<PageSize>(10)
 
   const verBase = useMemo(
-    () => (verMode === 'multi' ? reports.versions.filter((r) => r.isMultiVersion) : reports.versions),
-    [reports.versions, verMode],
+    () => (verMultiOnly ? reports.versions.filter((r) => r.isMultiVersion) : reports.versions),
+    [reports.versions, verMultiOnly],
   )
   const verSymOpts = useMemo(() => buildOptions(verBase, (r) => r.shortName), [verBase])
   const verAvailableMonths = useMemo(() => new Set(verBase.map((r) => r.month)), [verBase])
@@ -876,15 +953,21 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
             setVerPage(1)
           }}
           toolbarEnd={
-            <Seg
-              label="فیلتر نسخه‌های گزارش"
-              value={verMode}
-              options={VERSION_MODES}
-              onChange={(m) => {
-                setVerMode(m)
-                setVerPage(1)
-              }}
-            />
+            <label className="ind-cov-chk">
+              <input
+                type="checkbox"
+                className="ind-cov-chk__input"
+                checked={verMultiOnly}
+                onChange={(e) => {
+                  setVerMultiOnly(e.target.checked)
+                  setVerPage(1)
+                }}
+              />
+              <span className="ind-cov-chk__box" aria-hidden="true">
+                {verMultiOnly && <Check size={12} strokeWidth={2.5} />}
+              </span>
+              <span className="ind-cov-chk__lbl">ماه‌های چندنسخه‌ای</span>
+            </label>
           }
           activeFilterCount={verSyms.length + (verRange ? 1 : 0)}
           chips={[
@@ -911,8 +994,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                 ]
               : []),
           ]}
-          filteredCount={verRows.length}
-          totalCount={verBase.length}
           onClearAll={() => {
             setVerQuery('')
             setVerSyms([])
@@ -945,33 +1026,33 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
           <table>
             <thead>
               <tr>
-                <th scope="col" style={{ width: '10%' }} aria-sort={verSort?.key === 'shortName' ? (verSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '11%' }} aria-sort={verSort?.key === 'shortName' ? (verSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setVerSort((s) => nextSort(s, 'shortName')); setVerPage(1) }}>
                     نماد
                     <SortIcon dir={verSort?.key === 'shortName' ? verSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '10%' }} aria-sort={verSort?.key === 'month' ? (verSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '11%' }} aria-sort={verSort?.key === 'month' ? (verSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setVerSort((s) => nextSort(s, 'month', 'desc')); setVerPage(1) }}>
                     ماه
                     <SortIcon dir={verSort?.key === 'month' ? verSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '12%' }} aria-sort={verSort?.key === 'version' ? (verSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '14%' }} aria-sort={verSort?.key === 'version' ? (verSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setVerSort((s) => nextSort(s, 'version')); setVerPage(1) }}>
                     نسخه
                     <SortIcon dir={verSort?.key === 'version' ? verSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '12%' }} aria-sort={verSort?.key === 'statusLabel' ? (verSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '14%' }} aria-sort={verSort?.key === 'statusLabel' ? (verSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setVerSort((s) => nextSort(s, 'statusLabel')); setVerPage(1) }}>
                     وضعیت
                     <SortIcon dir={verSort?.key === 'statusLabel' ? verSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '36%' }}>عنوان · تاریخ انتشار</th>
-                <th scope="col" style={{ width: '11%' }} className="ind-num">پیگیری</th>
-                <th scope="col" style={{ width: '9%' }}>منبع</th>
+                <th scope="col" style={{ width: '26%' }}>عنوان · تاریخ انتشار</th>
+                <th scope="col" style={{ width: '13%' }} className="ind-num">پیگیری</th>
+                <th scope="col" style={{ width: '11%' }}>منبع</th>
               </tr>
             </thead>
             <tbody>
@@ -1047,7 +1128,20 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
         subtitle="کنترل‌های ثبت‌شده توسط بارگذار؛ شامل نسخه‌های قبلی و جاری"
         guide="کنترل‌های خودکار ساختار و تراز داخلی فایل‌های کدال شامل مانده افتتاحیه، تعدیلات و تطبیق نرخ."
         actions={
-          <div className="ind-tactions">
+          <div className="ind-tactions ind-cov-statactions">
+            <div className="ind-cov-statline">
+              <span>
+                اسکن‌شده: <b className="n">{fa(reports.stats.scannedChecks)}</b>
+              </span>
+              <span className="ind-cov-statline__sep" aria-hidden="true" />
+              <span>
+                موفق: <b className="n is-up">{fa(reports.stats.passedChecks)}</b>
+              </span>
+              <span className="ind-cov-statline__sep" aria-hidden="true" />
+              <span>
+                ناموفق: <b className="n is-down">{fa(reports.stats.failedChecks)}</b>
+              </span>
+            </div>
             <button
               type="button"
               className="ind-btn ind-btn--sm ind-btn--soft"
@@ -1082,19 +1176,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
           </div>
         }
       >
-        <div className="ind-cov-statline">
-          <span>
-            اسکن‌شده: <b className="n">{fa(reports.stats.scannedChecks)}</b>
-          </span>
-          <span className="ind-cov-statline__sep" aria-hidden="true" />
-          <span>
-            موفق: <b className="n is-up">{fa(reports.stats.passedChecks)}</b>
-          </span>
-          <span className="ind-cov-statline__sep" aria-hidden="true" />
-          <span>
-            ناموفق: <b className="n is-down">{fa(reports.stats.failedChecks)}</b>
-          </span>
-        </div>
 
         <ReportFilterBar
           ariaLabel="فیلترهای کنترل‌های داخل گزارش"
@@ -1148,8 +1229,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                 ]
               : []),
           ]}
-          filteredCount={chkRows.length}
-          totalCount={reports.checks.length}
           onClearAll={() => {
             setChkQuery('')
             setChkSyms([])
@@ -1198,33 +1277,53 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
           />
         </ReportFilterBar>
 
-        <div className="ind-table ind-cov-rpttable ind-cov-rpttable--wide">
+        <div className="ind-table ind-cov-rpttable ind-cov-rpttable--wide ind-cov-rpttable--grouped">
           <table>
             <thead>
-              <tr>
-                <th scope="col" style={{ width: '16%' }} aria-sort={chkSort?.key === 'shortName' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+              <tr className="ind-cov-grphead">
+                <th scope="colgroup" colSpan={1} className="ind-cov-grp">
+                  موقعیت داده
+                </th>
+                <th scope="colgroup" colSpan={2} className="ind-cov-grp ind-cov-grp--sep">
+                  مشخصات کنترل
+                </th>
+                <th scope="colgroup" colSpan={3} className="ind-cov-grp ind-cov-grp--sep">
+                  نتیجه کنترل
+                </th>
+                <th scope="colgroup" colSpan={3} className="ind-cov-grp ind-cov-grp--sep">
+                  اطلاعات گزارش
+                </th>
+              </tr>
+              <tr className="ind-cov-colhead">
+                <th scope="col" style={{ width: '15%' }} aria-sort={chkSort?.key === 'shortName' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'shortName')); setChkPage(1) }}>
                     نماد · جدول · ماه
                     <SortIcon dir={chkSort?.key === 'shortName' ? chkSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '13%' }} aria-sort={chkSort?.key === 'control' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" className="ind-cov-grp--sep" style={{ width: '11%' }} aria-sort={chkSort?.key === 'control' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'control')); setChkPage(1) }}>
                     کنترل
                     <SortIcon dir={chkSort?.key === 'control' ? chkSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '16%' }}>قلم · ستون</th>
-                <th scope="col" style={{ width: '11%' }} className="ind-num">گزارش‌شده / انتظار</th>
-                <th scope="col" style={{ width: '9%' }} className="ind-num" aria-sort={chkSort?.key === 'diff' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '14%' }}>قلم · ستون</th>
+                <th scope="col" style={{ width: '10%' }} className="ind-num ind-cov-grp--sep">گزارش‌شده / انتظار</th>
+                <th scope="col" style={{ width: '8.5%' }} className="ind-num" aria-sort={chkSort?.key === 'diff' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'diff')); setChkPage(1) }}>
                     اختلاف
                     <SortIcon dir={chkSort?.key === 'diff' ? chkSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '17%' }}>توضیح</th>
-                <th scope="col" style={{ width: '11%' }}>نسخه · پیگیری</th>
-                <th scope="col" style={{ width: '7%' }}>منبع</th>
+                <th scope="col" style={{ width: '16.5%' }}>توضیح</th>
+                <th scope="col" className="ind-cov-grp--sep" style={{ width: '9%' }} aria-sort={chkSort?.key === 'statusLabel' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                  <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'statusLabel')); setChkPage(1) }}>
+                    وضعیت
+                    <SortIcon dir={chkSort?.key === 'statusLabel' ? chkSort.dir : null} />
+                  </button>
+                </th>
+                <th scope="col" style={{ width: '10%' }}>نسخه · پیگیری</th>
+                <th scope="col" style={{ width: '6%' }}>منبع</th>
               </tr>
             </thead>
             <tbody>
@@ -1242,7 +1341,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                       </p>
                     </div>
                   </td>
-                  <td>
+                  <td className="ind-cov-grp--sep">
                     <span className="ind-cov-code" dir="ltr">{r.control}</span>
                   </td>
                   <td>
@@ -1256,7 +1355,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                       </p>
                     </div>
                   </td>
-                  <td className="ind-num">
+                  <td className="ind-num ind-cov-grp--sep">
                     <div className="ind-item">
                       <p className="ind-item__name ind-cov-item__name">
                         <Num v={r.reported} />
@@ -1273,16 +1372,18 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                       <span className={`n ind-strong ${r.diff < 0 ? 'is-down' : 'is-up'}`}>{signed(r.diff)}</span>
                     )}
                   </td>
-                  <td className="ind-cov-detailcol" dir="auto">
-                    {r.detail}
+                  <td className="ind-cov-detailcol">
+                    <TruncatedDetail text={r.detail} />
+                  </td>
+                  <td className="ind-cov-grp--sep">
+                    <span className={`ind-src ${r.statusLabel === 'نسخه جاری' ? 'is-source' : 'is-service'}`}>
+                      {r.statusLabel}
+                    </span>
                   </td>
                   <td>
                     <div className="ind-item">
                       <p className="ind-item__name ind-cov-item__name">
                         <span>{r.version}</span>
-                        <span className={`ind-src ${r.statusLabel === 'نسخه جاری' ? 'is-source' : 'is-service'}`}>
-                          {r.statusLabel}
-                        </span>
                       </p>
                       <p className="ind-item__meta">
                         پیگیری <span className="n">{faDigits(r.trackingNo)}</span>
@@ -1344,7 +1445,24 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
         subtitle="ابتدای دوره گزارش جاری در برابر تجمعی دقیقاً ماه قبل، در همان سال مالی"
         guide="مقایسه مانده ابتدای دوره گزارش جاری با جمع تجمعی پایان ماه قبل در همان سال مالی برای کشف تعدیل‌ها و ناپیوستگی‌ها."
         actions={
-          <div className="ind-tactions">
+          <div className="ind-tactions ind-cov-statactions">
+            <div className="ind-cov-statline">
+              <span>
+                مقایسه‌شده: <b className="n">{fa(reports.stats.comparedContinuity)}</b>
+              </span>
+              <span className="ind-cov-statline__sep" aria-hidden="true" />
+              <span>
+                مطابق: <b className="n is-up">{fa(reports.stats.matchedContinuity)}</b>
+              </span>
+              <span className="ind-cov-statline__sep" aria-hidden="true" />
+              <span>
+                اختلاف: <b className="n is-down">{fa(reports.stats.diffContinuity)}</b>
+              </span>
+              <span className="ind-cov-statline__sep" aria-hidden="true" />
+              <span>
+                ردشده با معافیت: <b className="n">{fa(reports.stats.waivedContinuity)}</b>
+              </span>
+            </div>
             <button
               type="button"
               className="ind-btn ind-btn--sm ind-btn--soft"
@@ -1376,23 +1494,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
           </div>
         }
       >
-        <div className="ind-cov-statline">
-          <span>
-            مقایسه‌شده: <b className="n">{fa(reports.stats.comparedContinuity)}</b>
-          </span>
-          <span className="ind-cov-statline__sep" aria-hidden="true" />
-          <span>
-            مطابق: <b className="n is-up">{fa(reports.stats.matchedContinuity)}</b>
-          </span>
-          <span className="ind-cov-statline__sep" aria-hidden="true" />
-          <span>
-            اختلاف: <b className="n is-down">{fa(reports.stats.diffContinuity)}</b>
-          </span>
-          <span className="ind-cov-statline__sep" aria-hidden="true" />
-          <span>
-            ردشده با معافیت: <b className="n">{fa(reports.stats.waivedContinuity)}</b>
-          </span>
-        </div>
 
         <ReportFilterBar
           ariaLabel="فیلترهای پیوستگی میان گزارش‌ها"
@@ -1432,8 +1533,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
               },
             })),
           ]}
-          filteredCount={contRows.length}
-          totalCount={reports.continuity.length}
           onClearAll={() => {
             setContQuery('')
             setContSyms([])
@@ -1473,26 +1572,27 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
           />
         </ReportFilterBar>
 
-        <div className="ind-table ind-cov-rpttable">
+        <div className="ind-table ind-cov-rpttable ind-cov-rpttable--cont">
           <table>
             <thead>
               <tr>
-                <th scope="col" style={{ width: '21%' }} aria-sort={contSort?.key === 'shortName' ? (contSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '19%' }} aria-sort={contSort?.key === 'shortName' ? (contSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setContSort((s) => nextSort(s, 'shortName')); setContPage(1) }}>
                     نماد · جدول · ماه
                     <SortIcon dir={contSort?.key === 'shortName' ? contSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '26%' }}>قلم · بخش · شاخص</th>
-                <th scope="col" style={{ width: '13%' }} className="ind-num">تجمعی ماه قبل</th>
-                <th scope="col" style={{ width: '13%' }} className="ind-num">ابتدای دوره جاری</th>
-                <th scope="col" style={{ width: '11%' }} className="ind-num" aria-sort={contSort?.key === 'diff' ? (contSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '20%' }}>قلم · بخش</th>
+                <th scope="col" style={{ width: '13%' }}>شاخص</th>
+                <th scope="col" style={{ width: '12%' }} className="ind-num">تجمعی ماه قبل</th>
+                <th scope="col" style={{ width: '12%' }} className="ind-num">ابتدای دوره جاری</th>
+                <th scope="col" style={{ width: '10%' }} className="ind-num" aria-sort={contSort?.key === 'diff' ? (contSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setContSort((s) => nextSort(s, 'diff', 'desc')); setContPage(1) }}>
                     اختلاف
                     <SortIcon dir={contSort?.key === 'diff' ? contSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '16%' }}>گزارش‌ها و پیگیری</th>
+                <th scope="col" style={{ width: '14%' }}>گزارش‌ها و پیگیری</th>
               </tr>
             </thead>
             <tbody>
@@ -1513,10 +1613,11 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                   <td>
                     <div className="ind-item">
                       <p className="ind-item__name ind-cov-item__name">{r.item}</p>
-                      <p className="ind-item__meta">
-                        {r.section} · {r.metric}
-                      </p>
+                      <p className="ind-item__meta">{r.section}</p>
                     </div>
+                  </td>
+                  <td>
+                    <span className="ind-cov-metric">{r.metric}</span>
                   </td>
                   <td className="ind-num">
                     <Num v={r.prevCum} />
@@ -1592,10 +1693,10 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
             aria-expanded={skipReasonOpen}
             onClick={() => setSkipReasonOpen((v) => !v)}
           >
-            <ChevronLeft size={14} className={skipReasonOpen ? 'is-open' : undefined} aria-hidden="true" />
             <span>
               دلیل انجام نشدن مقایسه (<span className="n">{fa(reports.stats.waivedContinuity)}</span> مورد)
             </span>
+            <ChevronLeft size={14} className={skipReasonOpen ? 'is-open' : undefined} aria-hidden="true" />
           </button>
 
           {skipReasonOpen && (
@@ -1659,8 +1760,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
               onRemove: () => setUndecStatuses((prev) => prev.filter((x) => x !== st)),
             })),
           ]}
-          filteredCount={reports.undeclared.length}
-          totalCount={reports.undeclared.length}
           onClearAll={() => {
             setUndecQuery('')
             setUndecSyms([])

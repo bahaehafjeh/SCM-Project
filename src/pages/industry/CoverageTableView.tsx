@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ChevronDown,
   ChevronLeft,
   Download,
   ExternalLink,
-  Info,
+  MousePointerClick,
   Search,
   X,
 } from 'lucide-react'
@@ -116,6 +116,23 @@ interface NonExtractedSymbolGroup {
   otherItemsCount: number
 }
 
+interface MatrixCardData {
+  key: string
+  monthLabel: string
+  monthCode: string
+  statusLabel: string
+  statusColor: string
+  description: string | null
+  codalUrl: string | null
+}
+
+interface MatrixCardPos {
+  top: number
+  left: number
+  width: number
+  placeBelow: boolean
+}
+
 interface Props {
   rows: TableViewSymbolRow[]
   visibleYears: readonly number[]
@@ -222,9 +239,116 @@ export function CoverageTableView({
 
   // Master-Detail panel state (closed by default)
   const [detail, setDetail] = useState<DetailSelection | null>(null)
-  const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null)
-  const [pinnedMonthCell, setPinnedMonthCell] = useState<CoverageMonthCell | null>(null)
+  const [hoveredCard, setHoveredCard] = useState<MatrixCardData | null>(null)
+  const [pinnedCard, setPinnedCard] = useState<MatrixCardData | null>(null)
+  const [cardPos, setCardPos] = useState<MatrixCardPos | null>(null)
   const requestSeqRef = useRef(0)
+  const dpanelBodyRef = useRef<HTMLDivElement>(null)
+  const matrixCardRef = useRef<HTMLDivElement>(null)
+  const cellRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const openTimerRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<number | null>(null)
+  const pendingKeyRef = useRef<string | null>(null)
+  const pointerInCardRef = useRef(false)
+
+  const activeCard = pinnedCard ?? hoveredCard
+
+  const clearCardTimers = useCallback(() => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    pendingKeyRef.current = null
+  }, [])
+
+  const resetMatrixCards = useCallback(() => {
+    clearCardTimers()
+    pointerInCardRef.current = false
+    setHoveredCard(null)
+    setPinnedCard(null)
+    setCardPos(null)
+  }, [clearCardTimers])
+
+  const updateCardPosition = useCallback(() => {
+    if (!activeCard) {
+      setCardPos(null)
+      return
+    }
+    const cellEl = cellRefs.current.get(activeCard.key)
+    const bodyEl = dpanelBodyRef.current
+    if (!cellEl || !bodyEl) return
+
+    const cellRect = cellEl.getBoundingClientRect()
+    const bodyRect = bodyEl.getBoundingClientRect()
+    const cardWidth = Math.min(264, Math.max(240, bodyRect.width - 24))
+    const cardHeight = matrixCardRef.current?.offsetHeight || 156
+
+    const minLeft = Math.max(12, bodyRect.left + 8)
+    const maxLeft = Math.max(minLeft, Math.min(window.innerWidth - cardWidth - 12, bodyRect.right - cardWidth - 8))
+    const idealLeft = cellRect.left + cellRect.width / 2 - cardWidth / 2
+    const left = Math.min(Math.max(minLeft, idealLeft), maxLeft)
+
+    const safeTopBound = Math.max(12, bodyRect.top + 30)
+    const safeBottomBound = Math.min(window.innerHeight - 12, bodyRect.bottom - 8)
+    const fitsAbove = cellRect.top - 8 - cardHeight >= safeTopBound
+    const fitsBelow = cellRect.bottom + 8 + cardHeight <= safeBottomBound
+
+    const placeBelow = !fitsAbove && (fitsBelow || safeBottomBound - cellRect.bottom > cellRect.top - safeTopBound)
+    const top = placeBelow ? cellRect.bottom + 8 : cellRect.top - 8
+
+    setCardPos({ top, left, width: cardWidth, placeBelow })
+  }, [activeCard])
+
+  useLayoutEffect(() => {
+    updateCardPosition()
+  }, [updateCardPosition])
+
+  useEffect(() => {
+    if (!activeCard) return
+    const bodyEl = dpanelBodyRef.current
+    const onScrollOrResize = () => updateCardPosition()
+    bodyEl?.addEventListener('scroll', onScrollOrResize, { passive: true })
+    window.addEventListener('resize', onScrollOrResize)
+    return () => {
+      bodyEl?.removeEventListener('scroll', onScrollOrResize)
+      window.removeEventListener('resize', onScrollOrResize)
+    }
+  }, [activeCard, updateCardPosition])
+
+  useEffect(() => {
+    if (!activeCard) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      const restoreKey = pinnedCard?.key
+      resetMatrixCards()
+      if (restoreKey) {
+        queueMicrotask(() => cellRefs.current.get(restoreKey)?.focus({ preventScroll: true }))
+      }
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (!pinnedCard) return
+      const target = e.target as Element | null
+      if (matrixCardRef.current?.contains(target) || target?.closest('.ind-cov-mxcell')) return
+      resetMatrixCards()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [activeCard, pinnedCard, resetMatrixCards])
+
+  useEffect(() => () => clearCardTimers(), [clearCardTimers])
+
+  useEffect(() => {
+    resetMatrixCards()
+  }, [detail?.reqId, resetMatrixCards])
 
   // Non-extracted records section («موارد استخراج‌نشده», collapsed by default)
   const [nonExtOpen, setNonExtOpen] = useState(false)
@@ -308,26 +432,22 @@ export function CoverageTableView({
     if (!detail) return
     if (!rowBySymbol.has(detail.symbol)) {
       setDetail(null)
-      setPinnedMonthCell(null)
-      setHoveredMonthKey(null)
+      resetMatrixCards()
     }
-  }, [detail, rowBySymbol])
+  }, [detail, rowBySymbol, resetMatrixCards])
 
-  // Escape key closes pinned month card first, otherwise closes Detail Side Panel
+  // Escape key closes active matrix card first, then Detail Side Panel
   useEffect(() => {
     if (!detail) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (pinnedMonthCell) {
-        setPinnedMonthCell(null)
-      } else {
-        setDetail(null)
-        setHoveredMonthKey(null)
-      }
+      if (activeCard) return
+      setDetail(null)
+      resetMatrixCards()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [detail, pinnedMonthCell])
+  }, [detail, activeCard, resetMatrixCards])
 
   const openTableCellDetail = (symbol: string, shortName: string, tableId: CoverageTableId, status: CoverageStatus) => {
     const reqId = ++requestSeqRef.current
@@ -340,8 +460,7 @@ export function CoverageTableView({
     ) {
       return
     }
-    setPinnedMonthCell(null)
-    setHoveredMonthKey(null)
+    resetMatrixCards()
     setDetail({ kind: 'table', symbol, shortName, tableId, status, reqId })
   }
 
@@ -355,15 +474,13 @@ export function CoverageTableView({
     if (detail && detail.kind === 'symbol' && detail.symbol === symbol && detail.status === status) {
       return
     }
-    setPinnedMonthCell(null)
-    setHoveredMonthKey(null)
+    resetMatrixCards()
     setDetail({ kind: 'symbol', symbol, shortName, status, tableIds, reqId })
   }
 
   const openNonExtGroupDetail = (item: NonExtractedGroupItem) => {
     const reqId = ++requestSeqRef.current
-    setPinnedMonthCell(null)
-    setHoveredMonthKey(null)
+    resetMatrixCards()
     setDetail({
       kind: 'group',
       symbol: item.symbol,
@@ -586,7 +703,11 @@ export function CoverageTableView({
               </p>
             </div>
 
-            <div className="ov-panel__actions ind-tactions">
+            <div className="ov-panel__actions ind-tactions ind-cov-tcard__actions">
+              <span className="ind-cov-clickhint">
+                <MousePointerClick size={14} aria-hidden="true" />
+                برای مشاهده جزئیات ماهانه، روی اعداد جدول کلیک کنید.
+              </span>
               <button
                 type="button"
                 className="ind-btn ind-btn--sm ind-btn--soft"
@@ -607,22 +728,9 @@ export function CoverageTableView({
                         <th scope="col" className="ind-cov-col-sym">
                           نماد
                         </th>
-                        {COVERAGE_STATUSES.map((s, idx) => (
+                        {COVERAGE_STATUSES.map((s) => (
                           <th key={s.id} scope="col" className="ind-num">
-                            <span className="ind-cov-th">
-                              <span>{s.label}</span>
-                              <span
-                                className={`ov-guide ind-cov-th-guide ${idx >= COVERAGE_STATUSES.length - 2 ? 'ind-cov-th-guide--end' : ''}`}
-                                tabIndex={0}
-                                aria-label={`راهنمای ${s.label}`}
-                                aria-describedby={`cov-th-guide-${s.id}`}
-                              >
-                                <Info size={13} aria-hidden="true" />
-                                <span id={`cov-th-guide-${s.id}`} role="tooltip" className="ov-guide__pop">
-                                  عددهای غیرصفر این ستون قابل کلیک هستند؛ با کلیک، جزئیات و ماتریس ماهانه نمایش داده می‌شود.
-                                </span>
-                              </span>
-                            </span>
+                            {s.label}
                           </th>
                         ))}
                       </tr>
@@ -672,6 +780,7 @@ export function CoverageTableView({
                                       }
                                     >
                                       <span className="n">{fa(count)}</span>
+                                      <ChevronLeft size={12} className="ind-cov-statcell__icon" aria-hidden="true" />
                                     </button>
                                   ) : (
                                     <span className="ind-cov-statcell is-zero n">۰</span>
@@ -714,6 +823,7 @@ export function CoverageTableView({
                                             }
                                           >
                                             <span className="n">{fa(count)}</span>
+                                            <ChevronLeft size={12} className="ind-cov-statcell__icon" aria-hidden="true" />
                                           </button>
                                         ) : (
                                           <span className="ind-cov-statcell is-zero n">۰</span>
@@ -752,8 +862,7 @@ export function CoverageTableView({
               />
               <p className="ind-tfoot">
                 <span className="n">{fa(symbolGroups.length)}</span> نماد ·{' '}
-                <span className="n">{fa(symbolGroups.reduce((a, g) => a + g.children.length, 0))}</span> جدول (برای
-                مشاهده ماتریس ماهانه روی هر عدد غیرصفر کلیک کنید)
+                <span className="n">{fa(symbolGroups.reduce((a, g) => a + g.children.length, 0))}</span> جدول
               </p>
           </div>
         </section>
@@ -862,20 +971,7 @@ export function CoverageTableView({
                           جدول
                         </th>
                         <th scope="col" className="ind-num">
-                          <span className="ind-cov-th">
-                            <span>ماه</span>
-                            <span
-                              className="ov-guide ind-cov-th-guide"
-                              tabIndex={0}
-                              aria-label="راهنمای تعداد ماه"
-                              aria-describedby="cov-nonext-month-guide"
-                            >
-                              <Info size={13} aria-hidden="true" />
-                              <span id="cov-nonext-month-guide" role="tooltip" className="ov-guide__pop">
-                                عددهای ستون ماه قابل کلیک هستند و ماتریس ماهانه را باز می‌کنند.
-                              </span>
-                            </span>
-                          </span>
+                          ماه
                         </th>
                         <th scope="col">وضعیت</th>
                         <th scope="col">توضیحات</th>
@@ -948,57 +1044,106 @@ export function CoverageTableView({
                           </tr>
 
                           {isExpanded &&
-                            symGroup.items.map((item, idx) => {
-                              const prev = idx > 0 ? symGroup.items[idx - 1] : null
-                              const showTableName = !prev || prev.tableId !== item.tableId
-                              const st = COVERAGE_STATUS_MAP[item.status]
-                              const isSelected =
-                                detail?.kind === 'group' &&
-                                detail.symbol === item.symbol &&
-                                detail.tableId === item.tableId &&
-                                detail.status === item.status &&
-                                detail.description === item.description
-                              const isLast = idx === symGroup.items.length - 1
-                              return (
-                                <tr key={item.id} className={`ind-cov-tchild ${isLast ? 'is-last' : ''}`}>
-                                  <td className="ind-cov-col-sym ind-cov-tchild__sym" aria-hidden="true" />
-                                  <td className="ind-cov-col-tbl ind-cov-tchild__tbl">
-                                    {showTableName ? (
-                                      <span>{item.tableLabel}</span>
-                                    ) : (
-                                      <span className="ind-cov-tchild__cont" aria-hidden="true">
-                                        —
+                            (() => {
+                              const tableStats = new Map<CoverageTableId, { count: number; statuses: Set<CoverageStatus> }>()
+                              for (const it of symGroup.items) {
+                                let entry = tableStats.get(it.tableId)
+                                if (!entry) {
+                                  entry = { count: 0, statuses: new Set<CoverageStatus>() }
+                                  tableStats.set(it.tableId, entry)
+                                }
+                                entry.count += 1
+                                entry.statuses.add(it.status)
+                              }
+
+                              return symGroup.items.map((item, idx) => {
+                                const prev = idx > 0 ? symGroup.items[idx - 1] : null
+                                const next = idx < symGroup.items.length - 1 ? symGroup.items[idx + 1] : null
+                                const isTableStart = !prev || prev.tableId !== item.tableId
+                                const isTableEnd = !next || next.tableId !== item.tableId
+                                const tStat = tableStats.get(item.tableId)
+                                const tableItemCount = tStat?.count ?? 1
+                                const tableStatusCount = tStat?.statuses.size ?? 1
+                                const isTableMulti = tableItemCount > 1
+
+                                const st = COVERAGE_STATUS_MAP[item.status]
+                                const isSelected =
+                                  detail?.kind === 'group' &&
+                                  detail.symbol === item.symbol &&
+                                  detail.tableId === item.tableId &&
+                                  detail.status === item.status &&
+                                  detail.description === item.description
+                                const isLast = idx === symGroup.items.length - 1
+
+                                const tblCellClasses = [
+                                  'ind-cov-col-tbl',
+                                  'ind-cov-tchild__tbl',
+                                  isTableMulti ? 'is-table-multi' : '',
+                                  isTableStart ? 'is-table-start' : 'is-table-cont',
+                                  isTableEnd ? 'is-table-end' : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')
+
+                                return (
+                                  <tr key={item.id} className={`ind-cov-tchild ${isLast ? 'is-last' : ''}`}>
+                                    <td className="ind-cov-col-sym ind-cov-tchild__sym" aria-hidden="true" />
+                                    <td className={tblCellClasses} aria-label={isTableStart ? undefined : item.tableLabel}>
+                                      {isTableStart ? (
+                                        <div className="ind-cov-tchild__tblhead">
+                                          <span className="ind-cov-tchild__tblname">{item.tableLabel}</span>
+                                          {isTableMulti && (
+                                            <span className="ind-cov-tchild__tblmeta">
+                                              {tableStatusCount > 1 ? (
+                                                <>
+                                                  <span className="n">{fa(tableStatusCount)}</span> وضعیت
+                                                  {tableItemCount > tableStatusCount && (
+                                                    <>
+                                                      {' · '}
+                                                      <span className="n">{fa(tableItemCount)}</span> مورد
+                                                    </>
+                                                  )}
+                                                </>
+                                              ) : (
+                                                <>
+                                                  <span className="n">{fa(tableItemCount)}</span> علت مجزا
+                                                </>
+                                              )}
+                                            </span>
+                                          )}
+                                        </div>
+                                      ) : null}
+                                    </td>
+                                    <td className="ind-num">
+                                      <button
+                                        type="button"
+                                        className={`ind-cov-statcell ${isSelected ? 'is-selected' : ''}`}
+                                        title="برای مشاهده جزئیات کلیک کنید."
+                                        aria-pressed={isSelected}
+                                        aria-label={`${item.shortName}، ${item.tableLabel}، ${st.label}: ${fa(item.months.length)} ماه`}
+                                        onClick={() => openNonExtGroupDetail(item)}
+                                      >
+                                        <span>
+                                          <span className="n">{fa(item.months.length)}</span> ماه
+                                        </span>
+                                        <ChevronLeft size={12} className="ind-cov-statcell__icon" aria-hidden="true" />
+                                      </button>
+                                    </td>
+                                    <td>
+                                      <span className="ind-cov-nonext__tag">
+                                        <span
+                                          className="ind-cov-swatch ind-cov-swatch--sm"
+                                          style={{ background: st.color }}
+                                          aria-hidden="true"
+                                        />
+                                        {st.label}
                                       </span>
-                                    )}
-                                  </td>
-                                  <td className="ind-num">
-                                    <button
-                                      type="button"
-                                      className={`ind-cov-statcell ${isSelected ? 'is-selected' : ''}`}
-                                      title="برای مشاهده جزئیات کلیک کنید."
-                                      aria-pressed={isSelected}
-                                      aria-label={`${item.shortName}، ${item.tableLabel}، ${st.label}: ${fa(item.months.length)} ماه`}
-                                      onClick={() => openNonExtGroupDetail(item)}
-                                    >
-                                      <span>
-                                        <span className="n">{fa(item.months.length)}</span> ماه
-                                      </span>
-                                    </button>
-                                  </td>
-                                  <td>
-                                    <span className="ind-cov-nonext__tag">
-                                      <span
-                                        className="ind-cov-swatch ind-cov-swatch--sm"
-                                        style={{ background: st.color }}
-                                        aria-hidden="true"
-                                      />
-                                      {st.label}
-                                    </span>
-                                  </td>
-                                  <td className="ind-cov-detailcol">{item.description}</td>
-                                </tr>
-                              )
-                            })}
+                                    </td>
+                                    <td className="ind-cov-detailcol">{item.description}</td>
+                                  </tr>
+                                )
+                              })
+                            })()}
                         </tbody>
                       )
                     })}
@@ -1039,8 +1184,7 @@ export function CoverageTableView({
             aria-hidden="true"
             onClick={() => {
               setDetail(null)
-              setPinnedMonthCell(null)
-              setHoveredMonthKey(null)
+              resetMatrixCards()
             }}
           />
           <aside className="ov-panel ind-card ind-cov-dpanel" aria-label="جزئیات وضعیت استخراج">
@@ -1064,8 +1208,7 @@ export function CoverageTableView({
                 aria-label="بستن پنل جزئیات"
                 onClick={() => {
                   setDetail(null)
-                  setPinnedMonthCell(null)
-                  setHoveredMonthKey(null)
+                  resetMatrixCards()
                 }}
               >
                 <X size={16} aria-hidden="true" />
@@ -1073,7 +1216,7 @@ export function CoverageTableView({
             </header>
 
             {/* Scrollable Body */}
-            <div className="ind-cov-dpanel__body">
+            <div ref={dpanelBodyRef} className="ind-cov-dpanel__body">
               {/* Status Summary */}
               <div className="ind-cov-dpanel__summary">
                 <div className="ind-cov-dpanel__sumtop">
@@ -1136,9 +1279,10 @@ export function CoverageTableView({
                       className={`ind-cov-dpanel__bkitem ${sec.matchingCount === 0 ? 'is-zero' : ''}`}
                       role="listitem"
                     >
-                      <span>{sec.tableLabel}</span>
-                      <strong>
-                        <span className="n">{fa(sec.matchingCount)}</span> ماه
+                      <span className="ind-cov-dpanel__bktitle">{sec.tableLabel}</span>
+                      <strong className="ind-cov-dpanel__bkval">
+                        <b className="n">{fa(sec.matchingCount)}</b>{' '}
+                        <span className="ind-cov-dpanel__bkunit">ماه</span>
                       </strong>
                     </div>
                   ))}
@@ -1238,16 +1382,31 @@ export function CoverageTableView({
                                         : mCell.status === detailData.detail.status
                                     const actualSt = COVERAGE_STATUS_MAP[mCell.status]
                                     const hoverKey = `${sec.tableId}|${mCell.month}`
-                                    const isHovered = hoveredMonthKey === hoverKey
-                                    const isPinned =
-                                      pinnedMonthCell?.tableId === mCell.tableId && pinnedMonthCell?.month === mCell.month
-                                    const alignClass = mNum <= 3 ? 'is-edge-start' : mNum >= 10 ? 'is-edge-end' : ''
+                                    const isPinned = pinnedCard?.key === hoverKey
+                                    const isActive = activeCard?.key === hoverKey
+                                    const hasValidUrl =
+                                      mCell.status !== 'no_report' &&
+                                      mCell.versions > 0 &&
+                                      Boolean(mCell.codalUrl && /^https?:\/\//i.test(mCell.codalUrl))
+                                    const cardPayload: MatrixCardData = {
+                                      key: hoverKey,
+                                      monthLabel: `${mMeta.fullName} ${faDigits(String(yr))}`,
+                                      monthCode: faDigits(mCell.month),
+                                      statusLabel: actualSt.label,
+                                      statusColor: actualSt.color,
+                                      description: mCell.checkDetail ?? mCell.note ?? null,
+                                      codalUrl: hasValidUrl ? mCell.codalUrl : null,
+                                    }
 
                                     return (
                                       <div key={mNum} className="ind-cov-mxcellwrap">
                                         <button
+                                          ref={(el) => {
+                                            if (el) cellRefs.current.set(hoverKey, el)
+                                            else cellRefs.current.delete(hoverKey)
+                                          }}
                                           type="button"
-                                          className={`ind-cov-mxcell ${isMatch ? 'is-match' : 'is-other'} ${isPinned ? 'is-pinned' : ''}`}
+                                          className={`ind-cov-mxcell ${isMatch ? 'is-match' : 'is-other'} ${isPinned ? 'is-pinned' : ''} ${isActive && !isPinned ? 'is-card-open' : ''}`}
                                           style={
                                             isMatch
                                               ? {
@@ -1256,44 +1415,71 @@ export function CoverageTableView({
                                                 }
                                               : undefined
                                           }
-                                          aria-pressed={isPinned}
                                           aria-label={`${mMeta.fullName} ${faDigits(String(yr))} (${faDigits(mCell.month)}) — ${actualSt.label}${mCell.checkDetail || mCell.note ? `: ${mCell.checkDetail ?? mCell.note}` : ''}`}
-                                          onClick={() =>
-                                            setPinnedMonthCell((cur) =>
-                                              cur && cur.tableId === mCell.tableId && cur.month === mCell.month
-                                                ? null
-                                                : mCell,
-                                            )
-                                          }
-                                          onMouseEnter={() => setHoveredMonthKey(hoverKey)}
-                                          onMouseLeave={() => setHoveredMonthKey((cur) => (cur === hoverKey ? null : cur))}
-                                          onFocus={() => setHoveredMonthKey(hoverKey)}
-                                          onBlur={() => setHoveredMonthKey((cur) => (cur === hoverKey ? null : cur))}
+                                          aria-expanded={isPinned}
+                                          onPointerEnter={(e) => {
+                                            if (e.pointerType === 'touch' || pinnedCard) return
+                                            if (hoveredCard?.key === hoverKey) {
+                                              if (closeTimerRef.current !== null) {
+                                                window.clearTimeout(closeTimerRef.current)
+                                                closeTimerRef.current = null
+                                              }
+                                              return
+                                            }
+                                            if (openTimerRef.current !== null) {
+                                              window.clearTimeout(openTimerRef.current)
+                                              openTimerRef.current = null
+                                            }
+                                            pendingKeyRef.current = hoverKey
+                                            openTimerRef.current = window.setTimeout(() => {
+                                              openTimerRef.current = null
+                                              pendingKeyRef.current = null
+                                              setHoveredCard(cardPayload)
+                                            }, 200)
+                                          }}
+                                          onPointerLeave={(e) => {
+                                            if (e.pointerType === 'touch') return
+                                            if (pendingKeyRef.current === hoverKey && openTimerRef.current !== null) {
+                                              window.clearTimeout(openTimerRef.current)
+                                              openTimerRef.current = null
+                                              pendingKeyRef.current = null
+                                            }
+                                            if (pinnedCard || hoveredCard?.key !== hoverKey) return
+                                            if (closeTimerRef.current !== null) {
+                                              window.clearTimeout(closeTimerRef.current)
+                                            }
+                                            closeTimerRef.current = window.setTimeout(() => {
+                                              closeTimerRef.current = null
+                                              if (!pointerInCardRef.current) {
+                                                setHoveredCard((cur) => (cur?.key === hoverKey ? null : cur))
+                                              }
+                                            }, 300)
+                                          }}
+                                          onFocus={() => {
+                                            if (pinnedCard) return
+                                            clearCardTimers()
+                                            setHoveredCard(cardPayload)
+                                          }}
+                                          onBlur={(e) => {
+                                            if (pinnedCard) return
+                                            const next = e.relatedTarget as Node | null
+                                            if (next && matrixCardRef.current?.contains(next)) return
+                                            if (closeTimerRef.current !== null) {
+                                              window.clearTimeout(closeTimerRef.current)
+                                            }
+                                            closeTimerRef.current = window.setTimeout(() => {
+                                              closeTimerRef.current = null
+                                              if (!pointerInCardRef.current) {
+                                                setHoveredCard((cur) => (cur?.key === hoverKey ? null : cur))
+                                              }
+                                            }, 180)
+                                          }}
+                                          onClick={() => {
+                                            clearCardTimers()
+                                            setHoveredCard(null)
+                                            setPinnedCard(cardPayload)
+                                          }}
                                         />
-
-                                        {isHovered && (
-                                          <div className={`ind-cov-mxtip ${alignClass}`} role="tooltip">
-                                            <div className="ind-cov-mxtip__date">
-                                              <strong>
-                                                {mMeta.fullName} {faDigits(String(yr))}
-                                              </strong>
-                                              <span className="n">{faDigits(mCell.month)}</span>
-                                            </div>
-                                            <div className="ind-cov-mxtip__status">
-                                              <span
-                                                className="ind-cov-swatch ind-cov-swatch--sm"
-                                                style={{ background: actualSt.color }}
-                                                aria-hidden="true"
-                                              />
-                                              <span>{actualSt.label}</span>
-                                            </div>
-                                            {(mCell.checkDetail || mCell.note) && (
-                                              <p className="ind-cov-mxtip__desc" dir="auto">
-                                                {mCell.checkDetail ?? mCell.note}
-                                              </p>
-                                            )}
-                                          </div>
-                                        )}
                                       </div>
                                     )
                                   })}
@@ -1307,50 +1493,6 @@ export function CoverageTableView({
                   )
                 })}
               </div>
-
-              {/* Compact Record Detail Card when clicking a specific month cell */}
-              {pinnedMonthCell && (
-                <div className="ind-cov-mdetail ind-cov-dpanel__pinned" role="region" aria-label="جزئیات دوره انتخاب‌شده">
-                  <div className="ind-cov-mdetail__head">
-                    <div className="ind-cov-mdetail__meta">
-                      <span>{pinnedMonthCell.monthLabel}</span>
-                      <span aria-hidden="true">—</span>
-                      <span className="n">{faDigits(pinnedMonthCell.month)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span style={{ color: statusColorTone(pinnedMonthCell.status) }}>
-                        {COVERAGE_STATUS_MAP[pinnedMonthCell.status].label}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="ind-ypop__close"
-                      aria-label="بستن جزئیات ماه"
-                      onClick={() => setPinnedMonthCell(null)}
-                    >
-                      <X size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                  {(pinnedMonthCell.checkDetail || pinnedMonthCell.note) && (
-                    <p className="ind-cov-mdetail__note" dir="auto">
-                      {pinnedMonthCell.checkDetail ?? pinnedMonthCell.note}
-                    </p>
-                  )}
-                  <div className="ind-cov-dpanel__pinnedfoot">
-                    <span className="ind-cov-dpanel__ver">
-                      {TABLE_LABEL_MAP[pinnedMonthCell.tableId]} · نسخه {pinnedMonthCell.versionLabel}
-                    </span>
-                    <a
-                      className="ind-link ind-cov-codal"
-                      href={pinnedMonthCell.codalUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      گزارش کدال
-                      <ExternalLink size={12} aria-hidden="true" />
-                    </a>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Fixed Panel Footer */}
@@ -1372,6 +1514,110 @@ export function CoverageTableView({
                 دریافت CSV
               </button>
             </footer>
+
+            {activeCard && (
+              <div
+                ref={matrixCardRef}
+                role={pinnedCard ? 'dialog' : 'tooltip'}
+                aria-label={`جزئیات ${activeCard.monthLabel}`}
+                className={`ind-cov-mxcard ${cardPos?.placeBelow ? 'is-below' : 'is-above'} ${pinnedCard ? 'is-pinned' : ''} ${cardPos ? 'is-ready' : ''}`}
+                style={
+                  cardPos
+                    ? {
+                        top: cardPos.top,
+                        left: cardPos.left,
+                        width: cardPos.width,
+                      }
+                    : { visibility: 'hidden', top: 0, left: 0 }
+                }
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'touch') return
+                  pointerInCardRef.current = true
+                  clearCardTimers()
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === 'touch') return
+                  pointerInCardRef.current = false
+                  if (pinnedCard) return
+                  if (closeTimerRef.current !== null) {
+                    window.clearTimeout(closeTimerRef.current)
+                  }
+                  closeTimerRef.current = window.setTimeout(() => {
+                    closeTimerRef.current = null
+                    if (!pointerInCardRef.current) {
+                      setHoveredCard(null)
+                    }
+                  }, 300)
+                }}
+                onBlur={(e) => {
+                  if (pinnedCard) return
+                  const next = e.relatedTarget as Node | null
+                  if (next && matrixCardRef.current?.contains(next)) return
+                  if (next && cellRefs.current.get(activeCard.key) === next) return
+                  if (closeTimerRef.current !== null) {
+                    window.clearTimeout(closeTimerRef.current)
+                  }
+                  closeTimerRef.current = window.setTimeout(() => {
+                    closeTimerRef.current = null
+                    if (!pointerInCardRef.current) {
+                      setHoveredCard(null)
+                    }
+                  }, 180)
+                }}
+              >
+                <div className="ind-cov-mxcard__head">
+                  <div className="ind-cov-mxcard__date">
+                    <strong>{activeCard.monthLabel}</strong>
+                    <span className="n">{activeCard.monthCode}</span>
+                  </div>
+                  {pinnedCard && (
+                    <button
+                      type="button"
+                      className="ind-cov-mxcard__close"
+                      aria-label="بستن کارت جزئیات ماه"
+                      onClick={() => {
+                        const restoreKey = pinnedCard.key
+                        resetMatrixCards()
+                        queueMicrotask(() => cellRefs.current.get(restoreKey)?.focus({ preventScroll: true }))
+                      }}
+                    >
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="ind-cov-mxcard__status">
+                  <span
+                    className="ind-cov-swatch ind-cov-swatch--sm"
+                    style={{ background: activeCard.statusColor }}
+                    aria-hidden="true"
+                  />
+                  <span>{activeCard.statusLabel}</span>
+                </div>
+
+                {activeCard.description && (
+                  <p className="ind-cov-mxcard__desc" dir="auto">
+                    {activeCard.description}
+                  </p>
+                )}
+
+                <div className="ind-cov-mxcard__foot">
+                  {activeCard.codalUrl ? (
+                    <a
+                      className="ind-cov-mxcard__link"
+                      href={activeCard.codalUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <span>مشاهده گزارش کدال</span>
+                      <ExternalLink size={14} aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span className="ind-cov-mxcard__nolink">گزارش در دسترس نیست</span>
+                  )}
+                </div>
+              </div>
+            )}
           </aside>
         </>
       )}

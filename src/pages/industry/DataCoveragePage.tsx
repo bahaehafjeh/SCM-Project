@@ -17,6 +17,7 @@ import {
   FileText,
   Funnel,
   MousePointerClick,
+  RefreshCw,
   Search,
   Table2,
   X,
@@ -57,7 +58,13 @@ type SortMode = 'symbol_asc' | 'coverage_desc' | 'coverage_asc'
 
 const MIN_YEAR = COVERAGE_YEARS[0]
 const MAX_YEAR = COVERAGE_YEARS[COVERAGE_YEARS.length - 1]
-const normFa = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
+const normFa = (s: string) =>
+  s
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .toLowerCase()
 
 const COVERAGE_TABS: { id: CoverageTab; label: string; icon: typeof ClipboardCheck }[] = [
   { id: 'coverage', label: 'پوشش داده', icon: ClipboardCheck },
@@ -277,7 +284,7 @@ function buildExtraPreviewCoverage(): {
           monthLabel: `${MONTH_NAMES[mNum - 1]} ${faDigits(String(y))}`,
           status,
           versions,
-          versionLabel: versions === 0 ? '—' : versions > 1 ? `اصلاحیه (${fa(versions)} نسخه)` : 'نسخه اصلی',
+          versionLabel: versions === 0 ? '—' : versions > 1 ? `${fa(versions)} نسخه · اصلاحیه ${fa(versions - 1)}` : 'نسخه اصلی',
           failedChecks,
           discontinuities: 0,
           rowCount: status === 'extracted' || status === 'needs_review' ? 12 + ((symIdx * 5 + mNum) % 14) : null,
@@ -359,13 +366,17 @@ interface UnifiedSymbolRow {
 
 interface Props {
   ds: Dataset | null
+  refreshing?: boolean
+  onRefresh?: () => void
   onJumpToTab?: (tabIndex: number, symbol: Symbol) => void
 }
 
-export function DataCoveragePage({ ds, onJumpToTab }: Props) {
+export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTab }: Props) {
   const model: CoverageModel = useMemo(() => buildCoverageModel(ds), [ds])
   const extraPreview = useMemo(() => buildExtraPreviewCoverage(), [])
   const [activeTab, setActiveTab] = useState<CoverageTab>('coverage')
+  const [refreshPulse, setRefreshPulse] = useState(false)
+  const refreshTimerRef = useRef<number | null>(null)
   const [view, setView] = useState<View>('chart')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
@@ -659,6 +670,22 @@ export function DataCoveragePage({ ds, onJumpToTab }: Props) {
     return () => document.removeEventListener('keydown', onKey)
   }, [selectedCell])
 
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current != null) window.clearTimeout(refreshTimerRef.current)
+    }
+  }, [])
+
+  const handleRefresh = () => {
+    onRefresh?.()
+    setRefreshPulse(true)
+    if (refreshTimerRef.current != null) window.clearTimeout(refreshTimerRef.current)
+    refreshTimerRef.current = window.setTimeout(() => {
+      setRefreshPulse(false)
+      refreshTimerRef.current = null
+    }, 500)
+  }
+
   const { summary } = model
 
   const yearSeries = useMemo(
@@ -943,30 +970,71 @@ export function DataCoveragePage({ ds, onJumpToTab }: Props) {
         </article>
       </section>
 
-      {/* Sub-tabs below KPIs: پوشش داده | گزارش‌ها */}
-      <div className="ind-tabs ind-cov-tabs" role="tablist" aria-label="بخش‌های پایش پوشش داده" onKeyDown={onTabKey}>
-        {COVERAGE_TABS.map((t, i) => {
-          const isOn = activeTab === t.id
-          return (
+      {/* Sub-tabs below KPIs: section title + پوشش داده | گزارش‌ها + left refresh action */}
+      <div className="ind-cov-subhead">
+        <h2 className="ind-symbol__name ind-cov-subhead__title">جزئیات وضعیت داده‌ها</h2>
+        <div className="ind-cov-subbar">
+          <div className="ind-tabs ind-cov-tabs" role="tablist" aria-label="بخش‌های پایش پوشش داده" onKeyDown={onTabKey}>
+            {COVERAGE_TABS.map((t, i) => {
+              const isOn = activeTab === t.id
+              return (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    tabRefs.current[i] = el
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`ind-cov-tab-${t.id}`}
+                  aria-selected={isOn}
+                  aria-controls={`ind-cov-panel-${t.id}`}
+                  tabIndex={isOn ? 0 : -1}
+                  className="ind-tab"
+                  onClick={() => setActiveTab(t.id)}
+                >
+                  <t.icon size={16} aria-hidden="true" />
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="ind-cov-subbar__actions">
+            {activeTab === 'coverage' && (
+              <div className="seg seg--compact ind-iconseg ind-cov-viewseg" role="group" aria-label="شیوه‌ی نمایش">
+                {VIEWS.map((v) => (
+                  <button
+                    key={v.value}
+                    type="button"
+                    aria-pressed={view === v.value}
+                    aria-label={v.label}
+                    title={v.label}
+                    onClick={() => {
+                      setView(v.value)
+                      if (v.value === 'table') {
+                        setStatusFilter('all')
+                        setOpenMenu((m) => (m === 'status' ? null : m))
+                      }
+                    }}
+                  >
+                    <v.icon size={16} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            )}
+
             <button
-              key={t.id}
-              ref={(el) => {
-                tabRefs.current[i] = el
-              }}
               type="button"
-              role="tab"
-              id={`ind-cov-tab-${t.id}`}
-              aria-selected={isOn}
-              aria-controls={`ind-cov-panel-${t.id}`}
-              tabIndex={isOn ? 0 : -1}
-              className="ind-tab"
-              onClick={() => setActiveTab(t.id)}
+              className="ind-iconbtn ind-cov-refresh"
+              aria-label="تازه‌سازی داده‌ها"
+              title="تازه‌سازی"
+              disabled={refreshing}
+              onClick={handleRefresh}
             >
-              <t.icon size={16} aria-hidden="true" />
-              {t.label}
+              <RefreshCw size={16} className={refreshing || refreshPulse ? 'is-spinning' : undefined} aria-hidden="true" />
             </button>
-          )
-        })}
+          </div>
+        </div>
       </div>
 
       {activeTab === 'reports' ? (
@@ -1334,33 +1402,12 @@ export function DataCoveragePage({ ds, onJumpToTab }: Props) {
                             setOpenMenu(null)
                           }}
                         >
-                          تأیید
+                          اعمال
                         </button>
                       </div>
                     </div>
                   )
                 })()}
-              </div>
-
-              <div className="seg seg--compact ind-iconseg" role="group" aria-label="شیوه‌ی نمایش">
-                {VIEWS.map((v) => (
-                  <button
-                    key={v.value}
-                    type="button"
-                    aria-pressed={view === v.value}
-                    aria-label={v.label}
-                    title={v.label}
-                    onClick={() => {
-                      setView(v.value)
-                      if (v.value === 'table') {
-                        setStatusFilter('all')
-                        setOpenMenu((m) => (m === 'status' ? null : m))
-                      }
-                    }}
-                  >
-                    <v.icon size={16} aria-hidden="true" />
-                  </button>
-                ))}
               </div>
             </div>
           </section>
@@ -1612,7 +1659,7 @@ export function DataCoveragePage({ ds, onJumpToTab }: Props) {
           <div className="ind-cov-ymodal-layer" dir="rtl">
             <div className="ind-cov-ymodal-scrim" aria-hidden="true" onClick={closeYearModal} />
             <div
-              className="ov-panel ind-card ind-cov-ymodal"
+              className="ind-cov-ymodal"
               role="dialog"
               aria-modal="true"
               aria-labelledby="ind-cov-ymodal-title"
@@ -1746,12 +1793,14 @@ export function DataCoveragePage({ ds, onJumpToTab }: Props) {
                     </div>
                   ) : (
                     <p className="ind-cov-mdetail__note">
-                      نسخه {activeMonthCell.versionLabel}
+                      {activeMonthCell.versionLabel}
                       {activeMonthCell.rowCount != null ? ` · ${fa(activeMonthCell.rowCount)} ردیف استخراج‌شده` : ''}
                     </p>
                   )}
 
-                  {onJumpToTab && (SYMBOLS as readonly string[]).includes(selectedCell.symbol) && (
+                  {onJumpToTab &&
+                    (SYMBOLS as readonly string[]).includes(selectedCell.symbol) &&
+                    (activeMonthCell.status === 'extracted' || activeMonthCell.status === 'needs_review') && (
                     <div className="ind-cov-mdetail__foot">
                       <button
                         type="button"

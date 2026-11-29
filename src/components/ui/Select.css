@@ -8,15 +8,15 @@
   align-items: center;
   gap: var(--space-8);
   min-width: 180px;
-  height: 40px;
+  height: 32px;
   padding: 0 var(--space-12);
   border: 1px solid var(--color-border);
-  border-radius: var(--rounded-xl);
+  border-radius: var(--rounded-lg);
   background: var(--color-input);
   box-shadow: var(--shadow-2xs);
   color: var(--color-foreground);
   font: inherit;
-  font-size: var(--type-paragraph-small-size);
+  font-size: var(--type-paragraph-mini-size);
   cursor: pointer;
   transition:
     border-color 160ms var(--ext-ease),
@@ -68,6 +68,9 @@
     0 2px 6px rgb(16 24 40 / 0.04);
   transform-origin: top;
   animation: ds-pop 180ms var(--ext-ease);
+}
+.ds-select__pop:has(.ds-select__search) {
+  min-width: max(100%, 240px);
 }
 @keyframes ds-pop {
   from {

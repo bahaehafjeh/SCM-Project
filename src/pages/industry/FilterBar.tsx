@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Funnel } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Funnel, Info } from 'lucide-react'
 import { DEFAULT_RANGE, PRESETS, UNIT_LABEL, presetOf } from '../../lib/industry/derive'
 import type { Dataset, Range, Unit } from '../../lib/industry/derive'
-import { AXIS, AXIS_END, AXIS_START, DATA_START, FISCAL_YEAR_END, MONTH_NAMES, faDigits, monthName, monthOf, yearOf } from '../../lib/industry/months'
-import { SAMPLE_BEFORE, SAMPLE_HISTORY } from '../../lib/industry/sample'
+import { AXIS, AXIS_END, AXIS_START, DATA_START, FISCAL_YEAR_END, MONTH_NAMES, faDigits, monthName, yearOf } from '../../lib/industry/months'
 import { Seg } from './parts'
 
 import { DATA_SYMBOL, SYMBOLS } from '../../lib/industry/symbols'
@@ -195,50 +194,63 @@ export function FilterBar({
 }
 
 /** The symbol's report line, on the page under the filter card */
-export function SymbolInfo({ symbol, hasData, end, version, to, sampleNote = null }: { symbol: Symbol; hasData: boolean; end: string | null; version: string | null; to: string; sampleNote?: string | null }) {
+export function SymbolInfo({
+  symbol,
+  hasData,
+  end,
+  version,
+  to,
+}: {
+  symbol: Symbol
+  hasData: boolean
+  end: string | null
+  version: string | null
+  to: string
+}) {
+  const [factsOpen, setFactsOpen] = useState(false)
+  const factsPopId = useId()
+  const factsRootRef = useRef<HTMLDivElement>(null)
+  const factsBtnRef = useRef<HTMLButtonElement>(null)
+  useDismiss(factsOpen, () => setFactsOpen(false), factsRootRef, factsBtnRef)
+
   return (
     <div className="ind-symbol">
-      <div>
+      <div className="ind-symbol__main">
         <p className="ind-symbol__name">
           <span>{withSep(symbol)}</span>
           {!hasData && <span className="ind-symbol__note">(داده‌ای برای این نماد ثبت نشده است)</span>}
         </p>
         {hasData && (
-          <dl className="ind-facts">
-            <div>
-              <dt>شروع داده‌ها:</dt>
-              <dd>
-                <span className="n">{DATA_START}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>آخرین گزارش{version ? ` (${version})` : ''}:</dt>
-              <dd>
-                <span className="n">{end ?? to}</span>
-              </dd>
-            </div>
-            {sampleNote ? (
-              <div title={`هنوز فایل ${sampleNote} این نماد نرسیده است؛ این ارقام ساختگی‌اند و از کدال نیستند`}>
-                <dt>{sampleNote}:</dt>
-                <dd>نمونه</dd>
-              </div>
-            ) : (
-              SAMPLE_HISTORY && (
-                <div title={`ماه‌های پیش از ${SAMPLE_BEFORE} با داده‌ی ساختگی پر شده‌اند تا بازه‌های بلند دیده شوند؛ این ردیف‌ها از کدال نیستند`}>
-                  <dt>
-                    پیش از <span className="n">{SAMPLE_BEFORE}</span>:
-                  </dt>
-                  <dd>داده نمونه</dd>
+          <div ref={factsRootRef} className={`ind-symfacts ${factsOpen ? 'is-open' : ''}`}>
+            <button
+              ref={factsBtnRef}
+              type="button"
+              className="ind-symfacts__trigger"
+              aria-expanded={factsOpen}
+              aria-describedby={factsPopId}
+              onClick={() => setFactsOpen((v) => !v)}
+            >
+              <Info size={14} aria-hidden="true" />
+              <span>اطلاعات گزارش</span>
+            </button>
+            <div id={factsPopId} role="group" aria-label="اطلاعات گزارش نماد" className="ind-symfacts__pop">
+              <strong className="ind-symfacts__title">اطلاعات گزارش</strong>
+              <dl className="ind-symfacts__list">
+                <div>
+                  <dt>شروع داده‌ها</dt>
+                  <dd className="n">{DATA_START}</dd>
                 </div>
-              )
-            )}
-            <div>
-              <dt>پایان سال مالی:</dt>
-              <dd>
-                <span className="n">{FISCAL_YEAR_END}</span>
-              </dd>
+                <div>
+                  <dt>آخرین گزارش{version ? ` (${version})` : ''}</dt>
+                  <dd className="n">{end ?? to}</dd>
+                </div>
+                <div>
+                  <dt>پایان سال مالی</dt>
+                  <dd className="n">{FISCAL_YEAR_END}</dd>
+                </div>
+              </dl>
             </div>
-          </dl>
+          </div>
         )}
       </div>
       <a className="ind-link" href={CODAL_URL} target="_blank" rel="noreferrer">
@@ -281,8 +293,8 @@ function RangePicker({ ds, range, onRange, onClose }: { ds: Dataset | null; rang
             {AXIS[range.from]} تا {AXIS[range.to]}
           </span>
         </span>
-        <button type="button" className="ind-btn ind-btn--primary" onClick={onClose}>
-          تأیید
+        <button type="button" className="ind-btn ind-btn--primary ind-btn--sm" onClick={onClose}>
+          اعمال
         </button>
       </div>
     </div>
@@ -319,7 +331,6 @@ function MonthGrid({ title, side, ds, range, onPick }: { title: string; side: 'f
             <button key={code} type="button" className={`ind-month ${on ? 'is-on' : ''} ${between ? 'is-between' : ''}`} disabled={disabled} aria-pressed={on} aria-label={`${monthName(code)}${has.has(code) ? '، دارای داده' : ''}`} onClick={() => onPick(i)}>
               {has.has(code) && <span className="ind-dot" aria-hidden="true" />}
               {name}
-              <span className="ind-month__num n">{faDigits(String(monthOf(code)).padStart(2, '0'))}</span>
             </button>
           )
         })}
