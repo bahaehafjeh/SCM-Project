@@ -13,8 +13,8 @@ const ds = indexRecords([...real, ...sampleHistory(real)])
 describe('«پوشش داده و کنترل کیفیت»', () => {
   const model = buildCoverageModel(ds)
 
-  it('covers 3 symbols, 120 months (1395/07 to 1405/06), 11 calendar years, and 4 tables', () => {
-    expect(SYMBOLS).toHaveLength(3)
+  it('covers 7 symbols, 120 months (1395/07 to 1405/06), 11 calendar years, and 4 tables', () => {
+    expect(SYMBOLS).toHaveLength(7)
     expect(COVERAGE_MONTHS).toHaveLength(120)
     expect(COVERAGE_MONTHS[0]).toBe('1395/07')
     expect(COVERAGE_MONTHS[COVERAGE_MONTHS.length - 1]).toBe('1405/06')
@@ -22,18 +22,23 @@ describe('«پوشش داده و کنترل کیفیت»', () => {
     expect(COVERAGE_TABLES).toHaveLength(4)
   })
 
-  it('matches exact KPI totals and 12-row table summary across the 1,440 symbol × month × table cells', () => {
-    expect(model.summary.symbolCount).toBe(3)
+  it('matches exact KPI totals and 28-row table summary across the 3,360 symbol × month × table cells', () => {
+    expect(model.summary.symbolCount).toBe(7)
     expect(model.summary.monthCount).toBe(120)
-    expect(model.summary.totalCells).toBe(1440)
-    expect(model.summary.extractedCells).toBe(599)
-    expect(fa(model.summary.extractedPct, 1)).toBe('۴۱٫۶')
-    expect(model.summary.totalReports).toBe(425)
+    expect(model.summary.totalCells).toBe(3360)
+    expect(model.summary.extractedCells).toBe(1247)
+    expect(fa(model.summary.extractedPct, 1)).toBe('۳۷٫۱')
+    expect(model.summary.totalReports).toBe(872)
     expect(model.summary.multiVersionMonths).toBe(53)
     expect(model.summary.failedChecks).toBe(12)
     expect(model.summary.discontinuities).toBe(250)
-    expect(model.tableSummaryRows).toHaveLength(12)
-    expect(model.nonExtractedCells).toHaveLength(841)
+    expect(model.tableSummaryRows).toHaveLength(28)
+    expect(model.nonExtractedCells).toHaveLength(2113)
+    expect(model.summary.statusCounts.needs_review).toBeGreaterThan(0)
+    expect(model.summary.statusCounts.no_table).toBeGreaterThan(0)
+    expect(model.summary.statusCounts.failed).toBeGreaterThan(0)
+    expect(model.summary.statusCounts.no_report).toBeGreaterThan(0)
+    expect(model.summary.statusCounts.unprocessed).toBeGreaterThan(0)
   })
 
   it('reflects real غبشهر CSV purchases coverage and stored check logs such as غگل 1396/07', () => {

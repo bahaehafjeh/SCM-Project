@@ -37,7 +37,7 @@ export function EnergyYearCompareCard({ ctx, energy }: { ctx: CardCtx; energy: E
       state={stateOf(ctx, !!end)}
       title="مقایسه هزینه انرژی در سال‌های مالی"
       subtitle={end ? `پنج سال مالی منتهی به ${monthName(end)}؛ ${unit}` : undefined}
-      guide={`هزینه کل انرژی در هر ماه سال مالی (دی تا آذر) در سال‌های انتخاب‌شده کنار هم قرار گرفته‌اند. ماه‌های پس از ${end ? monthName(end) : 'ماه پایان'} یا فاقد نرخ ارزی خالی نمایش داده می‌شوند.`}
+      guide="مقایسه هزینه کل انرژی هر ماه از سال مالی (دی تا آذر) در سال‌های انتخاب‌شده."
     >
       <div className="ind-ycmp">
         <ul className="ind-years" aria-label="سال‌های مالی">

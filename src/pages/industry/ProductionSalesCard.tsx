@@ -341,7 +341,7 @@ export function ProductionSalesCard({ ctx, sales }: { ctx: CardCtx; sales: Sales
           ? `مقایسه سالانه تولید و فروش (${fa(rows.length)} سال)`
           : `مقایسه ماهانه تولید و فروش (${fa(rows.length)} ماه)`
       }
-      guide={`مقدار تولید (نیلی) و فروش همان محصول (فیروزه‌ای) در بازه انتخاب‌شده.${byYear ? ' در بازه‌های بیش از ۲ سال، ستون‌ها سالانه نمایش داده می‌شوند و با کلیک روی هر سال، ماه‌های آن باز می‌شود.' : ''} با نگه داشتن نشانگر روی هر ستون، نسبت فروش به تولید دیده می‌شود. داده‌ها نمونه‌اند.`}
+      guide={byYear ? 'مقایسه سالانه مقدار تولید و فروش محصول؛ روی هر سال کلیک کنید تا ماه‌ها باز شوند.' : 'مقایسه ماهانه مقدار تولید و فروش محصول و نسبت فروش به تولید.'}
       actions={<Select label="کالا" value={product} options={PROD_SALES_PRODUCTS} onChange={setProduct} searchPlaceholder="جستجوی کالا..." />}
     >
       <div ref={wrapRef} className={`ind-ywrap ind-chart ${byYear ? 'is-years' : ''}`}>

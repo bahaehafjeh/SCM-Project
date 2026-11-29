@@ -106,6 +106,7 @@ export function SalesDetailsTable({ ctx, sales }: { ctx: CardCtx; sales: SalesSe
       emptyText="برای این بازه و سال داده‌ای ثبت نشده است."
       title="جزئیات فروش در بازه"
       subtitle="ردیف‌های هر محصول و نوع فروش؛ تغییرها نسبت به همان ردیف در ماه قبل"
+      guide="جزئیات ماهانه فروش به تفکیک محصول و نوع فروش با امکان مرتب‌سازی و خروجی CSV."
       actions={
         <div className="ind-tactions">
           <button type="button" className="ind-btn ind-btn--sm ind-btn--soft" onClick={() => download(rows)} disabled={!rows.length}>

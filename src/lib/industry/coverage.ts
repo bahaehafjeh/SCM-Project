@@ -41,7 +41,7 @@ export const COVERAGE_STATUSES: CoverageStatusDef[] = [
   { id: 'no_table', label: 'جدول در گزارش نیست', color: 'var(--raw-orange-500)', textColor: 'var(--raw-neutral-950)' },
   { id: 'failed', label: 'استخراج ناموفق', color: 'var(--raw-red-600)', textColor: 'var(--raw-white)' },
   { id: 'no_report', label: 'گزارش موجود نیست', color: 'var(--raw-slate-200)', textColor: 'var(--raw-slate-800)' },
-  { id: 'unprocessed', label: 'پردازش نشده', color: 'var(--raw-slate-500)', textColor: 'var(--raw-white)' },
+  { id: 'unprocessed', label: 'پردازش نشده', color: 'var(--raw-slate-600)', textColor: 'var(--raw-white)' },
 ]
 
 export const COVERAGE_STATUS_MAP: Record<CoverageStatus, CoverageStatusDef> = Object.fromEntries(
@@ -145,7 +145,7 @@ function hashNum(seed: string): number {
   return h >>> 0
 }
 
-/** Symbol × month filing metadata: 354 months have reports (301×1 + 35×2 + 18×3 = 425 reports, 53 multi-version) */
+/** Symbol × month filing metadata: 840 symbol-months across 7 symbols */
 function buildFilingMeta(): Map<string, { hasReport: boolean; versions: number }> {
   const keys: string[] = []
   for (const sym of SYMBOLS) {
@@ -160,6 +160,10 @@ function buildFilingMeta(): Map<string, { hasReport: boolean; versions: number }
     `${SYMBOLS[2]}|1395/07`,
     `${SYMBOLS[2]}|1395/08`,
     `${SYMBOLS[2]}|1396/02`,
+    // Historical non-filed reports for newer symbols (produces light-gray «گزارش موجود نیست» cells)
+    ...COVERAGE_MONTHS.filter((m) => m <= '1396/09').map((m) => `${SYMBOLS[4]}|${m}`),
+    ...COVERAGE_MONTHS.filter((m) => m <= '1395/12').map((m) => `${SYMBOLS[5]}|${m}`),
+    ...COVERAGE_MONTHS.filter((m) => m <= '1396/06').map((m) => `${SYMBOLS[6]}|${m}`),
   ])
 
   const candidates = keys.filter((k) => !noReportSet.has(k))
@@ -190,12 +194,42 @@ function buildFilingMeta(): Map<string, { hasReport: boolean; versions: number }
   return map
 }
 
-/** Months flagged as «نیازمند بررسی» matching the exact per-symbol × per-table summary (total = 7) */
+/** Months flagged as «نیازمند بررسی» */
 const NEEDS_REVIEW_MONTHS: Record<string, string[]> = {
   [`sales|${SYMBOLS[0]}`]: ['1401/12'],
   [`energy|${SYMBOLS[0]}`]: ['1403/06', '1404/05'],
   [`sales|${SYMBOLS[1]}`]: ['1399/11', '1400/09', '1403/08'],
   [`energy|${SYMBOLS[1]}`]: ['1402/03'],
+  // Additional review months so amber cells & high-coverage shaded green cells appear clearly
+  [`sales|${SYMBOLS[3]}`]: [
+    '1398/01', '1398/02', '1398/03', '1398/04', '1398/05', '1398/06', '1398/07', '1398/08',
+    '1402/04', '1402/09',
+  ],
+  [`energy|${SYMBOLS[4]}`]: [
+    '1403/01', '1403/02', '1403/03', '1403/04', '1403/05', '1403/06', '1403/07', '1403/08',
+  ],
+  [`sales|${SYMBOLS[5]}`]: ['1400/03', '1400/11', '1404/01', '1404/07'],
+}
+
+/** Months with extraction errors («استخراج ناموفق») */
+const FAILED_MONTHS: Record<string, string[]> = {
+  [`sales|${SYMBOLS[2]}`]: ['1397/01', '1397/02', '1397/03', '1397/04', '1397/05', '1397/06', '1397/07'],
+  [`energy|${SYMBOLS[3]}`]: ['1402/02', '1402/03', '1402/04', '1402/05', '1402/06', '1402/07', '1402/08'],
+  [`fx|${SYMBOLS[4]}`]: ['1404/03', '1404/04', '1404/05', '1404/06', '1404/07', '1404/08', '1404/09'],
+  [`purchases|${SYMBOLS[4]}`]: ['1404/10', '1404/11', '1404/12'],
+  [`fx|${SYMBOLS[6]}`]: ['1404/05', '1404/06', '1404/07', '1404/08', '1404/09', '1404/10'],
+}
+
+/** Months queued / not yet processed («پردازش نشده») */
+const UNPROCESSED_MONTHS: Record<string, string[]> = {
+  [`purchases|${SYMBOLS[3]}`]: ['1405/05', '1405/06'],
+  [`fx|${SYMBOLS[3]}`]: ['1405/04', '1405/05', '1405/06'],
+  [`sales|${SYMBOLS[4]}`]: ['1405/05', '1405/06'],
+  [`purchases|${SYMBOLS[4]}`]: ['1405/01', '1405/02', '1405/03', '1405/04', '1405/05', '1405/06'],
+  [`energy|${SYMBOLS[4]}`]: ['1405/04', '1405/05', '1405/06'],
+  [`fx|${SYMBOLS[4]}`]: ['1405/01', '1405/02', '1405/03', '1405/04', '1405/05', '1405/06'],
+  [`sales|${SYMBOLS[5]}`]: ['1405/01', '1405/02', '1405/03', '1405/04', '1405/05', '1405/06'],
+  [`energy|${SYMBOLS[6]}`]: ['1405/03', '1405/04', '1405/05', '1405/06'],
 }
 
 /** 12 stored quality-control logs (stored alongside extracted/review cells without inflating failed table status) */
@@ -274,27 +308,35 @@ const STORED_CHECKS: { tableId: CoverageTableId; symbol: Symbol; month: string; 
   },
 ]
 
-function statusForCell(tableId: CoverageTableId, symbol: Symbol, month: string): CoverageStatus {
-  const revList = NEEDS_REVIEW_MONTHS[`${tableId}|${symbol}`]
-  if (revList?.includes(month)) return 'needs_review'
+function statusForCell(
+  tableId: CoverageTableId,
+  symbol: Symbol,
+  month: string,
+  hasReport: boolean,
+): CoverageStatus {
+  if (!hasReport) return 'no_report'
+
+  const fk = `${tableId}|${symbol}`
+  if (FAILED_MONTHS[fk]?.includes(month)) return 'failed'
+  if (UNPROCESSED_MONTHS[fk]?.includes(month)) return 'unprocessed'
+  if (NEEDS_REVIEW_MONTHS[fk]?.includes(month)) return 'needs_review'
 
   if (tableId === 'purchases' || tableId === 'fx') {
-    // Introduced in 1404/02 (17 extracted months: 1404/02..1405/06; 103 earlier months: جدول در گزارش نیست)
-    return month >= DATA_START ? 'extracted' : 'no_table'
+    // Varied rollout starts across secondary symbols so 1404 displays mid & low green-to-gray shades too
+    const startMonth =
+      symbol === SYMBOLS[2] ? '1404/05' : symbol === SYMBOLS[3] ? '1404/09' : symbol === SYMBOLS[6] ? '1404/07' : DATA_START
+    return month >= startMonth ? 'extracted' : 'no_table'
   }
   if (tableId === 'energy') {
-    // Introduced in 1401/07 (48 months from 1401/07..1405/06; 72 earlier months: جدول در گزارش نیست)
-    return month >= '1401/07' ? 'extracted' : 'no_table'
+    const startMonth = symbol === SYMBOLS[5] ? '1402/04' : '1401/07'
+    return month >= startMonth ? 'extracted' : 'no_table'
   }
-  // 'sales' covers all 120 months (1395/07..1405/06)
   return 'extracted'
 }
 
 function computeDominantStatus(counts: Record<CoverageStatus, number>, total: number): CoverageStatus {
   if (counts.no_table === total) return 'no_table'
   if (counts.extracted === total) return 'extracted'
-  if (counts.needs_review > 0 && counts.extracted > 0) return 'needs_review'
-  if (counts.extracted >= Math.ceil(total * 0.5)) return 'extracted'
   const order: CoverageStatus[] = ['extracted', 'needs_review', 'no_table', 'failed', 'no_report', 'unprocessed']
   let best = order[0]
   let bestVal = -1
@@ -307,7 +349,7 @@ function computeDominantStatus(counts: Record<CoverageStatus, number>, total: nu
   return best
 }
 
-/** Builds the complete 3-symbol × 120-month × 4-table quality & coverage model */
+/** Builds the complete 7-symbol × 120-month × 4-table quality & coverage model */
 export function buildCoverageModel(ds: Dataset | null): CoverageModel {
   const filings = buildFilingMeta()
   const checkMap = new Map(STORED_CHECKS.map((f) => [`${f.tableId}|${f.symbol}|${f.month}`, f.detail]))
@@ -320,7 +362,7 @@ export function buildCoverageModel(ds: Dataset | null): CoverageModel {
       for (const month of COVERAGE_MONTHS) {
         const filing = filings.get(`${sym}|${month}`)!
         const fk = `${table.id}|${sym}|${month}`
-        const status = statusForCell(table.id, sym, month)
+        const status = statusForCell(table.id, sym, month, filing.hasReport)
 
         const isRealCsv = table.id === 'purchases' && sym === DATA_SYMBOL && month >= DATA_START
         const t = isRealCsv && ds ? totalsOf(ds, month) : null
@@ -343,6 +385,12 @@ export function buildCoverageModel(ds: Dataset | null): CoverageModel {
           note = 'مبلغ دلاری و نرخ ارز در گزارش کدال ثبت نشده است'
         } else if (status === 'needs_review') {
           note = 'نیاز به بازبینی تطبیق ستون‌ها و واحد سنجش'
+        } else if (status === 'failed') {
+          note = 'ساختار فایل کدال یا فرمت اکسل در این دوره قابل استخراج نبود'
+        } else if (status === 'no_report') {
+          note = 'گزارش فعالیت ماهانه برای این دوره در کدال منتشر نشده است'
+        } else if (status === 'unprocessed') {
+          note = 'گزارش دریافت شده و در صف پردازش و استخراج جدول قرار دارد'
         } else if (status === 'no_table') {
           note = `جدول ${table.label} در فایل کدال این دوره منتشر نشده است`
         }
@@ -444,7 +492,7 @@ export function buildCoverageModel(ds: Dataset | null): CoverageModel {
     }
   })
 
-  // Table summary rows grouped by symbol (بهپاک, غبشهر, غگل) × 4 tables = 12 rows (matching the table design)
+  // Table summary rows grouped by symbol × 4 tables = 28 rows
   const tableSummaryRows = SYMBOLS.flatMap((symbol) => {
     const shortName = symbol.split(' — ')[0]
     return tables.map((tm) => {

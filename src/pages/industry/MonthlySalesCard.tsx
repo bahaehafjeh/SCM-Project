@@ -104,14 +104,29 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
         key: s.key,
         name: s.label,
         color: s.color,
-        value: `${fa(row[s.key], 1)} ${unit}`,
+        value: (
+          <>
+            <span className="n">{fa(row[s.key], 1)}</span> {unit}
+          </>
+        ),
       }))
       return (
         <Tip
           active={active && hoverZone === zone}
           label={tipLabel(label)}
           items={items}
-          summary={row.net != null ? { label: 'فروش خالص', value: `${fa(row.net, 1)} ${unit}` } : undefined}
+          summary={
+            row.net != null
+              ? {
+                  label: 'فروش خالص',
+                  value: (
+                    <>
+                      <span className="n">{fa(row.net, 1)}</span> {unit}
+                    </>
+                  ),
+                }
+              : undefined
+          }
         />
       )
     }
@@ -124,12 +139,12 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
       state={stateOf(ctx, has)}
       title="فروش ماهانه"
       subtitle={mode === 'monthly' ? 'به تفکیک نوع فروش؛ برگشت از فروش و تخفیفات در بخش پایین محور' : 'روند تجمعی سال مالی به تفکیک نوع فروش؛ برگشت و تخفیفات در بخش پایین محور'}
-      guide={`برگشت از فروش و تخفیفات در بخش منفی مجزا زیر محور صفر با مقیاس اختصاصی رسم شده‌اند تا جزئیات آن‌ها در کنار مقادیر فروش واضح دیده شود.${showNav ? ' برای بزرگ‌نمایی از چرخ موس یا نوار زیر نمودار استفاده کنید.' : ''} داده‌ها نمونه‌اند.`}
+      guide="فروش داخلی، صادراتی و خدمات در بالا و برگشت و تخفیفات با مقیاس مجزا در پایین نمایش داده می‌شوند."
       actions={<Seg label="حالت نمایش فروش ماهانه" value={mode} options={MODES} onChange={setMode} />}
     >
       <div ref={zoomEl} className="ind-ms-split" onDoubleClick={() => showNav && setWin([0, all.length - 1])} onMouseLeave={() => setHoverZone(null)}>
         {hasPos && (
-          <div onMouseEnter={() => setHoverZone('pos')}>
+          <div onMouseEnter={() => setHoverZone('pos')} style={{ position: 'relative', zIndex: hoverZone === 'pos' ? 8 : 4 }}>
             <ChartContainer
               config={chartConfig}
               className="ind-chart"
@@ -151,6 +166,8 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
                 <ReferenceLine y={0} stroke="var(--color-unofficial-border-3, var(--color-border))" strokeWidth={1.2} />
                 <ChartTooltip
                   cursor={{ stroke: 'var(--brand-shades-300)', strokeWidth: 1, strokeDasharray: '3 3' }}
+                  wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
+                  allowEscapeViewBox={{ x: true, y: true }}
                   content={renderTip('pos')}
                 />
                 {activePos.map((k) => {
@@ -176,7 +193,7 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
         )}
 
         {hasNeg && (
-          <div className="ind-ms-neg" onMouseEnter={() => setHoverZone('neg')}>
+          <div className="ind-ms-neg" onMouseEnter={() => setHoverZone('neg')} style={{ position: 'relative', zIndex: hoverZone === 'neg' ? 8 : 4 }}>
             <ChartContainer
               config={chartConfig}
               className="ind-chart"
@@ -208,6 +225,8 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
                 <ReferenceLine y={0} stroke="var(--color-unofficial-border-3, var(--color-border))" strokeWidth={1.2} />
                 <ChartTooltip
                   cursor={{ stroke: 'var(--brand-shades-300)', strokeWidth: 1, strokeDasharray: '3 3' }}
+                  wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
+                  allowEscapeViewBox={{ x: true, y: true }}
                   content={renderTip('neg')}
                 />
                 {!hidden.has('returns') && (

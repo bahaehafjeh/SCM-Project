@@ -106,7 +106,7 @@ export function EnergyBreakdownCard({ ctx, energy }: { ctx: CardCtx; energy: Ene
           ? `هزینه سالانه هر نوع انرژی (${fa(rows.length)} سال؛ ${unit})`
           : `هزینه هر نوع انرژی در ${fa(rows.length)} ماه بازه انتخاب‌شده (${unit})`
       }
-      guide={`میله‌های افقی سهم هر حامل انرژی را در هزینه کل به ${unit} نشان می‌دهند.${byYear ? ' در بازه‌های بیش از ۲ سال، هر ردیف یک سال است و با کلیک روی آن، ماه‌های همان سال نمایش داده می‌شود.' : ''}`}
+      guide={byYear ? 'سهم سالانه هر حامل در هزینه کل انرژی؛ با کلیک روی هر ردیف ماه‌ها باز می‌شوند.' : 'سهم ماهانه هر حامل در هزینه کل انرژی.'}
     >
       <div ref={wrap} className={`ind-ywrap ${byYear ? 'is-years' : ''}`}>
         <ChartContainer

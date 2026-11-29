@@ -177,8 +177,6 @@ export function fxKpis(rows: FxRecord[], fx: Map<string, FxRow>, ds: Dataset, ra
     ],
   }
 }
-<<<<<<< HEAD
-=======
 
 // ── «روند اقلام ارزی»: ۴ قلم مصارف ──
 export type FxTrendMode = 'amount' | 'fx' | 'rate'
@@ -298,4 +296,3 @@ export function fxBalanceYears(monthly: FxBalanceRow[]): FxBalanceYear[] {
   })
 }
 
->>>>>>> scm-v1/main

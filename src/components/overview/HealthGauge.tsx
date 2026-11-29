@@ -47,6 +47,7 @@ export function HealthGauge() {
       index={1}
       sample
       className="gauge-panel"
+      guide="نمره کلی وضعیت زنجیره از ۰ تا ۱۰۰؛ با افزایش هشدارها، تأخیر حمل و کمبود موجودی کاهش می‌یابد."
     >
       <div className="gauge" role="img" aria-label={`شاخص سلامت زنجیره ${formatNumber(health.value)} از ۱۰۰ (نمونه طراحی)`}>
         <svg viewBox="0 0 240 132" className="gauge__svg" aria-hidden="true">

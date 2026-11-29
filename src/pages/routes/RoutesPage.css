@@ -43,22 +43,6 @@
   background: var(--color-muted);
 }
 
-<<<<<<< HEAD
-/* ── Filter card (§8): 92 high; «فیلترهای بیشتر» sticks out of its bottom edge ── */
-.rfilters-wrap {
-  position: relative;
-  z-index: 30;
-  height: 92px;
-  margin-block-end: var(--space-40);
-}
-.rfilters {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: 0;
-  z-index: 2;
-  display: grid;
-  gap: var(--s10);
-=======
 /* ── Filter card (§8): 4 dropdown fields + button-style period selector ── */
 .rfilters {
   position: relative;
@@ -66,23 +50,10 @@
   display: grid;
   gap: var(--s10);
   margin-block-end: var(--space-16);
->>>>>>> scm-v1/main
   padding: var(--space-12) var(--space-16);
   border-radius: var(--rounded-2xl);
   background: var(--rcard);
 }
-<<<<<<< HEAD
-.rfilters.is-open {
-  box-shadow: var(--shadow-lg);
-}
-.rmore__scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  background: rgb(0 0 0 / 0.12);
-}
-=======
->>>>>>> scm-v1/main
 .rfilters__head {
   display: flex;
   align-items: center;
@@ -110,44 +81,6 @@
 }
 .rfilters__row {
   display: grid;
-<<<<<<< HEAD
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--s10);
-}
-.rfilters__row--more {
-  padding-block-start: var(--s10);
-  border-block-start: 1px solid var(--color-border);
-}
-.rfilters__tab {
-  position: absolute;
-  inset-block-end: -30px;
-  inset-inline-start: 50%;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-6);
-  height: 30px;
-  padding: 0 var(--s18);
-  border: 0;
-  border-radius: 0 0 14px 14px;
-  background: var(--rcard);
-  box-shadow: 0 4px 8px -4px rgb(16 24 40 / 0.12);
-  color: var(--color-foreground);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  transform: translateX(50%);
-  cursor: pointer;
-}
-.rfilters__n {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  border-radius: var(--rounded-full);
-  background: var(--brand-shades-600);
-  color: var(--color-primary-foreground);
-  font-size: 11px;
-=======
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s10);
 }
@@ -224,29 +157,15 @@
 }
 .rperiod-custom__sep {
   color: var(--color-muted-foreground);
->>>>>>> scm-v1/main
 }
 .rmore__foot {
   display: flex;
   align-items: center;
-<<<<<<< HEAD
-=======
   justify-content: flex-end;
->>>>>>> scm-v1/main
   gap: var(--space-8);
   padding-block-start: var(--s10);
   border-block-start: 1px solid var(--color-border);
 }
-<<<<<<< HEAD
-.rmore__count {
-  margin-inline-end: auto;
-  color: var(--color-muted-foreground);
-}
-.rmore__count strong {
-  color: var(--color-foreground);
-}
-=======
->>>>>>> scm-v1/main
 /* A field: label, value, chevron; active blue with ✕ */
 .rfield {
   position: relative;
@@ -1677,13 +1596,6 @@
 }
 @media (max-width: 1100px) {
   .rfilters__row {
-<<<<<<< HEAD
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .rfilters-wrap {
-    height: 144px;
-=======
     grid-template-columns: repeat(2, minmax(0, 1fr));
->>>>>>> scm-v1/main
   }
 }

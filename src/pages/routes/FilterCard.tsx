@@ -1,20 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
-<<<<<<< HEAD
-import { Check, ChevronDown, ChevronUp, Filter, Search, X } from 'lucide-react'
-import { CHOKEPOINTS, COUNTRY_FA, FORMS, GOODS, MODE_LABEL, MONTHS, ROUTES } from '../../data/routes'
-import type { Mode, Month } from '../../data/routes'
-import { filterRoutes, routeValue } from '../../lib/routes/metrics'
-import { FORM_SLUG, GOOD_SLUG } from '../../lib/routes/url'
-import type { RoutesState } from '../../lib/routes/url'
-import { fa, money, persianMonth } from './format'
-=======
 import { Calendar, Check, ChevronDown, Filter, Search, X } from 'lucide-react'
 import { COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, ROUTES } from '../../data/routes'
 import type { Mode, Month } from '../../data/routes'
 import { GOOD_SLUG } from '../../lib/routes/url'
 import type { RoutesState } from '../../lib/routes/url'
 import { fa, persianMonth } from './format'
->>>>>>> scm-v1/main
 
 type Opt = { value: string; label: string }
 const norm = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
@@ -84,61 +74,16 @@ function Field({ label, opts, value, onChange, single = false, search = false }:
 const goodsOpts: Opt[] = GOODS.map((g) => ({ value: GOOD_SLUG[g], label: g }))
 const countries = (pick: (r: (typeof ROUTES)[number]) => string): Opt[] => [...new Set(ROUTES.map(pick))].map((c) => ({ value: c, label: COUNTRY_FA[c] ?? c })).sort((a, b) => a.label.localeCompare(b.label, 'fa'))
 const modeOpts: Opt[] = (Object.keys(MODE_LABEL) as Mode[]).map((m) => ({ value: m, label: MODE_LABEL[m] }))
-<<<<<<< HEAD
-const ports = (pick: (r: (typeof ROUTES)[number]) => { id: string; name: string }): Opt[] => [...new Map(ROUTES.map((r) => [pick(r).id, pick(r)])).values()].map((x) => ({ value: x.id, label: x.name }))
-const viaOpts: Opt[] = CHOKEPOINTS.map((c) => ({ value: c.id, label: c.name }))
-const quartOpts: Opt[] = [
-  { value: '1', label: 'چارک ۱ (کوچک‌ترین)' },
-  { value: '2', label: 'چارک ۲' },
-  { value: '3', label: 'چارک ۳' },
-  { value: '4', label: 'چارک ۴ (بزرگ‌ترین تجارت‌ها)' },
-]
-const formOpts: Opt[] = FORMS.map((x) => ({ value: FORM_SLUG[x], label: x }))
-
-/** «بازهٔ زمانی»: 12 (default), 6 or 3 months, or a custom from–to */
-const LAST = MONTHS[MONTHS.length - 1]
-const PRESETS: Opt[] = [
-=======
 
 /** «بازهٔ زمانی»: 12 (default), 6 or 3 months, or a custom from–to */
 const LAST = MONTHS[MONTHS.length - 1]
 type PeriodPreset = '12' | '6' | '3' | 'custom'
 const PRESETS: { value: PeriodPreset; label: string }[] = [
->>>>>>> scm-v1/main
   { value: '12', label: '۱۲ ماه اخیر' },
   { value: '6', label: '۶ ماه' },
   { value: '3', label: '۳ ماه' },
   { value: 'custom', label: 'دلخواه' },
 ]
-<<<<<<< HEAD
-const presetOf = (s: Pick<RoutesState, 'from' | 'to'>) => (s.to !== LAST ? 'custom' : s.from === MONTHS[0] ? '12' : s.from === MONTHS[6] ? '6' : s.from === MONTHS[9] ? '3' : 'custom')
-
-export type More = Pick<RoutesState, 'lp' | 'up' | 'via' | 'q' | 'form'>
-const MORE_EMPTY: More = { lp: [], up: [], via: [], q: null, form: [] }
-const moreCount = (m: More) => m.lp.length + m.up.length + m.via.length + (m.q ? 1 : 0) + m.form.length
-
-/**
- * The filter card (§8): the first row applies at once; «فیلترهای بیشتر» opens below the card, over
- * the map, and applies only with «اعمال فیلترها» (the count is live before that).
- */
-export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: Partial<RoutesState>) => void; compact: boolean }) {
-  const [moreOpen, setMoreOpen] = useState(false)
-  const [draft, setDraft] = useState<More>({ lp: s.lp, up: s.up, via: s.via, q: s.q, form: s.form })
-  const [sheet, setSheet] = useState(false)
-  const preset = presetOf(s)
-  const firstActive = s.goods.length + s.origin.length + s.dest.length + s.mode.length + (preset !== '12' ? 1 : 0)
-  const anyActive = firstActive + moreCount(s) > 0
-  useEffect(() => {
-    if (!moreOpen) return
-    setDraft({ lp: s.lp, up: s.up, via: s.via, q: s.q, form: s.form })
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMoreOpen(false)
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moreOpen])
-  const live = filterRoutes({ ...s, ...draft })
-  const liveValue = live.reduce((t, r) => t + routeValue(r, { ...s, ...draft }), 0)
-=======
 const presetOf = (s: Pick<RoutesState, 'from' | 'to'>): PeriodPreset => (s.to !== LAST ? 'custom' : s.from === MONTHS[0] ? '12' : s.from === MONTHS[6] ? '6' : s.from === MONTHS[9] ? '3' : 'custom')
 
 /**
@@ -157,7 +102,6 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
     else if (p === '3') set({ from: MONTHS[9], to: LAST })
     else set({ from: MONTHS[0], to: MONTHS[MONTHS.length - 2] })
   }
->>>>>>> scm-v1/main
 
   const fields = (
     <div className="rfilters__row">
@@ -165,42 +109,6 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
       <Field label="کشور مبدأ" opts={countries((r) => r.originCountry)} value={s.origin} onChange={(origin) => set({ origin })} search />
       <Field label="کشور مقصد" opts={countries((r) => r.destCountry)} value={s.dest} onChange={(dest) => set({ dest })} search />
       <Field label="روش حمل" opts={modeOpts} value={s.mode} onChange={(mode) => set({ mode: mode as Mode[] })} />
-<<<<<<< HEAD
-      <div className="rperiod">
-        <Field
-          label="بازهٔ زمانی"
-          single
-          opts={PRESETS}
-          value={preset === '12' ? [] : [preset]}
-          onChange={(v) => {
-            const p = v[0] ?? '12'
-            if (p === '12') set({ from: MONTHS[0], to: LAST })
-            else if (p === '6') set({ from: MONTHS[6], to: LAST })
-            else if (p === '3') set({ from: MONTHS[9], to: LAST })
-            else set({ from: MONTHS[0], to: MONTHS[MONTHS.length - 2] })
-          }}
-        />
-        {preset === 'custom' && (
-          <span className="rfield__range">
-            <select aria-label="از ماه" value={s.from} onChange={(e) => set({ from: e.target.value as Month })}>
-              {MONTHS.map((m) => (
-                <option key={m} value={m}>
-                  {persianMonth(m)}
-                </option>
-              ))}
-            </select>
-            تا
-            <select aria-label="تا ماه" value={s.to} onChange={(e) => set({ to: e.target.value as Month })}>
-              {MONTHS.map((m) => (
-                <option key={m} value={m}>
-                  {persianMonth(m)}
-                </option>
-              ))}
-            </select>
-          </span>
-        )}
-      </div>
-=======
     </div>
   )
 
@@ -242,7 +150,6 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
           </select>
         </div>
       )}
->>>>>>> scm-v1/main
     </div>
   )
 
@@ -252,16 +159,12 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
         <Filter size={15} aria-hidden="true" />
         فیلترها
       </h2>
-<<<<<<< HEAD
-      <button type="button" className={`rfilters__clear ${anyActive ? 'is-on' : ''}`} disabled={!anyActive} onClick={() => set({ goods: [], origin: [], dest: [], mode: [], from: MONTHS[0], to: LAST, ...MORE_EMPTY })}>
-=======
       <button
         type="button"
         className={`rfilters__clear ${anyActive ? 'is-on' : ''}`}
         disabled={!anyActive}
         onClick={() => set({ goods: [], origin: [], dest: [], mode: [], from: MONTHS[0], to: LAST, lp: [], up: [], via: [], q: null, form: [] })}
       >
->>>>>>> scm-v1/main
         پاک کردن فیلترها
       </button>
     </div>
@@ -273,11 +176,7 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
       <>
         <button type="button" className="rfilters__open" onClick={() => setSheet(true)}>
           <Filter size={15} aria-hidden="true" />
-<<<<<<< HEAD
-          فیلترها{anyActive ? ` (${fa(firstActive + moreCount(s))})` : ''}
-=======
           فیلترها{anyActive ? ` (${fa(activeCount + extraCount)})` : ''}
->>>>>>> scm-v1/main
         </button>
         {sheet && (
           <div className="rsheet" role="dialog" aria-modal="true" aria-label="فیلترها">
@@ -285,17 +184,10 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
             <div className="rsheet__body">
               {head}
               {fields}
-<<<<<<< HEAD
-              <MoreFields draft={draft} setDraft={setDraft} />
-              <div className="rmore__foot">
-                <button type="button" className="abtn abtn--primary abtn--sm" onClick={() => (set(draft), setSheet(false))}>
-                  نمایش {fa(live.length)} مسیر
-=======
               {periodButtons}
               <div className="rmore__foot">
                 <button type="button" className="abtn abtn--primary abtn--sm" onClick={() => setSheet(false)}>
                   تأیید
->>>>>>> scm-v1/main
                 </button>
               </div>
             </div>
@@ -304,63 +196,11 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
       </>
     )
 
-<<<<<<< HEAD
-  // The card keeps its place; opened, it grows over the map (the wrapper holds the collapsed height)
-  return (
-    <div className="rfilters-wrap">
-      <section className={`rfilters ${moreOpen ? 'is-open' : ''}`} aria-label="فیلترها">
-        {head}
-        {fields}
-        {moreOpen && (
-          <>
-            <MoreFields draft={draft} setDraft={setDraft} />
-            <div className="rmore__foot">
-              <span className="rmore__count" aria-live="polite">
-                با این فیلترها <strong>{fa(live.length)}</strong> مسیر نمونه · {money(liveValue)}
-              </span>
-              <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => setDraft(MORE_EMPTY)}>
-                بازنشانی
-              </button>
-              <button
-                type="button"
-                className="abtn abtn--primary abtn--sm"
-                onClick={() => {
-                  set(draft)
-                  setMoreOpen(false)
-                }}
-              >
-                اعمال فیلترها
-              </button>
-            </div>
-          </>
-        )}
-        <button type="button" className="rfilters__tab" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
-          {moreOpen ? 'فیلترهای کمتر' : 'فیلترهای بیشتر'}
-          {!moreOpen && moreCount(s) > 0 && <span className="rfilters__n">{fa(moreCount(s))}</span>}
-          {moreOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-        </button>
-      </section>
-      {moreOpen && <div className="rmore__scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />}
-    </div>
-  )
-}
-
-function MoreFields({ draft, setDraft }: { draft: More; setDraft: (m: More) => void }) {
-  return (
-    <div className="rfilters__row rfilters__row--more">
-      <Field label="بندر بارگیری" opts={ports((r) => r.from)} value={draft.lp} onChange={(lp) => setDraft({ ...draft, lp })} search />
-      <Field label="بندر تخلیه" opts={ports((r) => r.to)} value={draft.up} onChange={(up) => setDraft({ ...draft, up })} search />
-      <Field label="گلوگاه سر راه" opts={viaOpts} value={draft.via} onChange={(via) => setDraft({ ...draft, via })} search />
-      <Field label="چارک ارزش" single opts={quartOpts} value={draft.q ? [String(draft.q)] : []} onChange={(v) => setDraft({ ...draft, q: v[0] ? (Number(v[0]) as 1 | 2 | 3 | 4) : null })} />
-      <Field label="شکل محموله" opts={formOpts} value={draft.form} onChange={(form) => setDraft({ ...draft, form })} />
-    </div>
-=======
   return (
     <section className="rfilters" aria-label="فیلترها">
       {head}
       {fields}
       {periodButtons}
     </section>
->>>>>>> scm-v1/main
   )
 }

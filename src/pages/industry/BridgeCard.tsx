@@ -11,13 +11,6 @@ import type { CardCtx } from './parts'
 
 const C = { up: 'var(--raw-emerald-600)', down: 'var(--raw-red-600)', zero: 'var(--raw-neutral-400)' }
 const STEP_LABEL: Record<Exclude<BridgeStepKey, 'start' | 'end'>, string> = { qty: 'اثر مقدار', rate: 'اثر نرخ', new: 'اقلام جدید', removed: 'اقلام حذف‌شده', noUnit: 'بدون واحد معتبر' }
-const GUIDE: { key: keyof typeof STEP_LABEL; text: string }[] = [
-  { key: 'qty', text: 'تغییر مقدار (تن) × نرخ ضمنی ماه مبنا؛ فقط برای اقلام با واحد تن.' },
-  { key: 'rate', text: 'باقی‌مانده‌ی تغییر مبلغ همان اقلام.' },
-  { key: 'new', text: 'در ماه مبنا مبلغی نداشتند و در ماه جاری دارند؛ کل مبلغ ماه جاری.' },
-  { key: 'removed', text: 'در ماه مبنا مبلغ داشتند و در ماه جاری ندارند؛ منفیِ کل مبلغ ماه مبنا.' },
-  { key: 'noUnit', text: 'واحد مختلف یا نرخ ضمنی نامعتبر؛ فقط تغییر مبلغ کل گزارش می‌شود و به مقدار و نرخ تفکیک نمی‌شود.' },
-]
 const zero = (v: number) => Math.abs(v) < 0.05
 const tone = (v: number | null) => (v == null || zero(v) ? 'is-zero' : v > 0 ? 'is-up' : 'is-down')
 const colorOf = (s: BridgeStep) => (zero(s.value) ? C.zero : s.value > 0 ? C.up : C.down)
@@ -57,7 +50,7 @@ export function BridgeCard({ ctx }: { ctx: CardCtx }) {
       emptyText={emptyText}
       title="تجزیه تغییر مبلغ خرید"
       subtitle="اثر مقدار، اثر نرخ، اقلام جدید، اقلام حذف‌شده و اقلام بدون واحد معتبر"
-      guide={<BridgeGuide />}
+      guide="علت تغییر مبلغ خرید بین دو ماه را به اثر مقدار، نرخ، اقلام جدید و حذف‌شده تفکیک می‌کند."
       actions={
         bridge &&
         months && (
@@ -90,7 +83,7 @@ type DeltaKey = Exclude<BridgeStepKey, 'start' | 'end'>
 /** Month names in the text: the bare name when both months share a year, else name and year */
 const namer = (b: Bridge) => (m: string) => (b.base.slice(0, 4) === b.current.slice(0, 4) ? monthOnly(m) : monthName(m))
 
-/** «مرداد ۱۴۰۵ ۱۶۷٬۲۰۴٫۰ ← شهریور ۱۴۰۵ ۹۸٬۴۸۱٫۳ میلیارد ریال −۶۸٬۷۲۲٫۶» and the percent change at the far end */
+/** «مرداد ۱۴۰۵ ۱۶۷٬۲۰۴٫۰ ← شهریور ۱۴۰۵ ۹۸٬۴۸۱٫۳» with the change figure and percent badge together at the far end */
 function Summary({ bridge }: { bridge: Bridge }) {
   const { p, c, d } = bridge.total
   const pc = p ? (d / p) * 100 : null
@@ -106,15 +99,17 @@ function Summary({ bridge }: { bridge: Bridge }) {
         <span className="ind-bsum__month">{monthName(bridge.current)}</span>
         <b className="n">{fa(c, 1)}</b>
       </span>
-      <span className={`ind-bsum__delta ${t}`}>
-        میلیارد ریال <b className="n">{signed(d, 1)}</b>
-      </span>
-      {pc != null && (
-        <span className={`ind-bsum__pct ${t}`}>
-          <span className="n">{signedPct(pc, 1)}</span>
-          {t === 'is-zero' ? null : d > 0 ? <TrendingUp size={14} aria-hidden="true" /> : <TrendingDown size={14} aria-hidden="true" />}
+      <div className="ind-bsum__end">
+        <span className={`ind-bsum__delta ${t}`}>
+          <b className="n">{signed(d, 1)}</b> میلیارد ریال
         </span>
-      )}
+        {pc != null && (
+          <span className={`ind-bsum__pct ${t}`}>
+            <span className="n">{signedPct(pc, 1)}</span>
+            {t === 'is-zero' ? null : d > 0 ? <TrendingUp size={14} aria-hidden="true" /> : <TrendingDown size={14} aria-hidden="true" />}
+          </span>
+        )}
+      </div>
     </div>
   )
 }
@@ -266,25 +261,6 @@ function RangeButton({ ctx, base, current, onApply }: { ctx: CardCtx; base: stri
         </div>
       )}
     </div>
-  )
-}
-
-/** The title's ⓘ: how to read each step (spans only, since it lives inside the guide's tooltip span) */
-function BridgeGuide() {
-  return (
-    <span className="ind-defs ind-defs--guide">
-      <span className="ind-pop__title">راهنمای خواندن نمودار</span>
-      {GUIDE.map((g) => (
-        <span key={g.key} className="ind-defs__item">
-          <span className="ind-defs__t">
-            <span className="ind-ring" aria-hidden="true" />
-            {STEP_LABEL[g.key]}
-          </span>
-          <span className="ind-defs__d">{g.text}</span>
-        </span>
-      ))}
-      <span className="ind-defs__note">تجزیه همیشه ریالی است تا تغییر نرخ ارز دو ماه با اثر نرخ ماده مخلوط نشود.</span>
-    </span>
   )
 }
 

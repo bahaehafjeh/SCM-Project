@@ -1,0 +1,1380 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronLeft,
+  Download,
+  ExternalLink,
+  Info,
+  Search,
+  X,
+} from 'lucide-react'
+import {
+  COVERAGE_STATUSES,
+  COVERAGE_STATUS_MAP,
+  COVERAGE_TABLES,
+} from '../../lib/industry/coverage'
+import type {
+  CoverageMonthCell,
+  CoverageStatus,
+  CoverageTableId,
+  CoverageYearCell,
+} from '../../lib/industry/coverage'
+import { fa } from '../../lib/industry/format'
+import { MONTH_NAMES, faDigits } from '../../lib/industry/months'
+import { TablePager } from './TablePager'
+import type { PageSize } from './TablePager'
+
+const MATRIX_MONTH_NUMS = Array.from({ length: 12 }, (_, i) => ({
+  num: i + 1,
+  label: faDigits(String(i + 1).padStart(2, '0')),
+  fullName: MONTH_NAMES[i],
+}))
+const normFa = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
+
+export interface TableViewSymbolRow {
+  symbol: string
+  shortName: string
+  companyName: string
+  isRealSymbol: boolean
+  byTable: Record<CoverageTableId, CoverageYearCell[]>
+  extractedCount: number
+  totalMonths: number
+  coveragePct: number
+  issueCount: number
+  statusCounts: Record<CoverageStatus, number>
+}
+
+type StatusFilter = 'all' | CoverageStatus
+type TableFilter = 'all' | CoverageTableId
+
+type DetailSelection =
+  | {
+      kind: 'table'
+      symbol: string
+      shortName: string
+      tableId: CoverageTableId
+      status: CoverageStatus
+      reqId: number
+    }
+  | {
+      kind: 'symbol'
+      symbol: string
+      shortName: string
+      status: CoverageStatus
+      tableIds: CoverageTableId[]
+      reqId: number
+    }
+  | {
+      kind: 'group'
+      symbol: string
+      shortName: string
+      tableId: CoverageTableId
+      status: CoverageStatus
+      description: string
+      reqId: number
+    }
+
+interface TableSummaryChild {
+  tableId: CoverageTableId
+  tableLabel: string
+  counts: Record<CoverageStatus, number>
+  totalMonths: number
+}
+
+interface SymbolGroupModel {
+  symbol: string
+  shortName: string
+  companyName: string
+  children: TableSummaryChild[]
+  counts: Record<CoverageStatus, number>
+  totalMonths: number
+}
+
+interface NonExtractedGroupItem {
+  id: string
+  symbol: string
+  shortName: string
+  tableId: CoverageTableId
+  tableLabel: string
+  status: CoverageStatus
+  description: string
+  months: CoverageMonthCell[]
+  monthKeySet: Set<string>
+}
+
+interface NonExtractedSymbolGroup {
+  symbol: string
+  shortName: string
+  items: NonExtractedGroupItem[]
+  totalMonths: number
+  distinctTablesCount: number
+  distinctStatusesCount: number
+  singleTableLabel: string | null
+  singleStatus: CoverageStatus | null
+  primaryDescription: string
+  otherItemsCount: number
+}
+
+interface Props {
+  rows: TableViewSymbolRow[]
+  visibleYears: readonly number[]
+  statusFilter: StatusFilter
+  rangeLabel: string
+  onClearFilters: () => void
+}
+
+const TABLE_LABEL_MAP = Object.fromEntries(COVERAGE_TABLES.map((t) => [t.id, t.label])) as Record<CoverageTableId, string>
+const EMPTY_COUNTS = (): Record<CoverageStatus, number> => ({
+  extracted: 0,
+  needs_review: 0,
+  no_table: 0,
+  failed: 0,
+  no_report: 0,
+  unprocessed: 0,
+})
+
+function statusColorTone(status: CoverageStatus): string {
+  switch (status) {
+    case 'extracted':
+      return 'var(--raw-emerald-700)'
+    case 'needs_review':
+      return 'var(--raw-amber-700)'
+    case 'no_table':
+      return 'var(--raw-orange-700)'
+    case 'failed':
+      return 'var(--raw-red-600)'
+    case 'unprocessed':
+      return 'var(--raw-slate-700)'
+    case 'no_report':
+    default:
+      return 'var(--color-muted-foreground)'
+  }
+}
+
+function downloadSummaryCsv(groups: SymbolGroupModel[]) {
+  const esc = (v: string | number) => {
+    const s = String(v)
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const headers = ['نماد', 'جدول', ...COVERAGE_STATUSES.map((s) => s.label)]
+  const lines = [headers.map(esc).join(',')]
+  for (const g of groups) {
+    for (const c of g.children) {
+      lines.push([g.shortName, c.tableLabel, ...COVERAGE_STATUSES.map((s) => c.counts[s.id])].map(esc).join(','))
+    }
+  }
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'codal-coverage-status.csv'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+function downloadDetailRecordsCsv(records: CoverageMonthCell[], filenameSlug: string) {
+  const esc = (v: string | number) => {
+    const s = String(v)
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const headers = ['نماد', 'جدول', 'تاریخ', 'ماه', 'وضعیت', 'نسخه گزارش', 'توضیحات']
+  const lines = [
+    headers.map(esc).join(','),
+    ...records.map((r) =>
+      [
+        r.shortName,
+        TABLE_LABEL_MAP[r.tableId],
+        r.month,
+        r.monthLabel,
+        COVERAGE_STATUS_MAP[r.status].label,
+        r.versionLabel,
+        r.checkDetail ?? r.note ?? '—',
+      ]
+        .map(esc)
+        .join(','),
+    ),
+  ]
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${filenameSlug}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+export function CoverageTableView({
+  rows,
+  visibleYears,
+  statusFilter,
+  rangeLabel,
+  onClearFilters,
+}: Props) {
+  // Row expansion & pagination state
+  const [expandedSymbols, setExpandedSymbols] = useState<Set<string>>(() => new Set())
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<PageSize>(10)
+
+  // Master-Detail panel state (closed by default)
+  const [detail, setDetail] = useState<DetailSelection | null>(null)
+  const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null)
+  const [pinnedMonthCell, setPinnedMonthCell] = useState<CoverageMonthCell | null>(null)
+  const requestSeqRef = useRef(0)
+
+  // Non-extracted records section («موارد استخراج‌نشده», collapsed by default)
+  const [nonExtOpen, setNonExtOpen] = useState(false)
+  const [nonExtExpandedSyms, setNonExtExpandedSyms] = useState<Set<string>>(() => new Set())
+  const [nonExtTableFilter, setNonExtTableFilter] = useState<TableFilter>('all')
+  const [nonExtQuery, setNonExtQuery] = useState('')
+  const [nonExtPage, setNonExtPage] = useState(1)
+  const [nonExtPageSize, setNonExtPageSize] = useState<PageSize>(10)
+
+  // Build symbol parent-child table groups; parent totals always equal exact sum of displayed child tables
+  const symbolGroups = useMemo<SymbolGroupModel[]>(() => {
+    const out: SymbolGroupModel[] = []
+    for (const r of rows) {
+      const children: TableSummaryChild[] = []
+      for (const t of COVERAGE_TABLES) {
+        const ycs = r.byTable[t.id]
+        const counts = EMPTY_COUNTS()
+        let totalMonths = 0
+        for (const yc of ycs) {
+          totalMonths += yc.totalMonths
+          for (const st of COVERAGE_STATUSES) {
+            counts[st.id] += yc.statusCounts[st.id]
+          }
+        }
+        if (statusFilter !== 'all' && counts[statusFilter] <= 0) continue
+        children.push({
+          tableId: t.id,
+          tableLabel: t.label,
+          counts,
+          totalMonths,
+        })
+      }
+      if (children.length === 0) continue
+      const parentCounts = EMPTY_COUNTS()
+      let parentTotalMonths = 0
+      for (const c of children) {
+        parentTotalMonths += c.totalMonths
+        for (const st of COVERAGE_STATUSES) {
+          parentCounts[st.id] += c.counts[st.id]
+        }
+      }
+      out.push({
+        symbol: r.symbol,
+        shortName: r.shortName,
+        companyName: r.companyName,
+        children,
+        counts: parentCounts,
+        totalMonths: parentTotalMonths,
+      })
+    }
+    return out
+  }, [rows, statusFilter])
+
+  // Lookup map by symbol for on-demand detail resolution
+  const rowBySymbol = useMemo(() => new Map(rows.map((r) => [r.symbol, r])), [rows])
+
+  // Paginate by symbol (never splitting 4 tables of a symbol across pages)
+  const totalPages = Math.max(1, Math.ceil(symbolGroups.length / pageSize))
+  const curPage = Math.min(page, totalPages)
+  const pagedGroups = useMemo(
+    () => symbolGroups.slice((curPage - 1) * pageSize, curPage * pageSize),
+    [symbolGroups, curPage, pageSize],
+  )
+
+  const toggleSymbolExpand = (sym: string) => {
+    setExpandedSymbols((cur) => {
+      const next = new Set(cur)
+      if (next.has(sym)) next.delete(sym)
+      else next.add(sym)
+      return next
+    })
+  }
+
+  // Keep detail selection valid if filters/range remove the selected symbol or reduce its matching count to zero
+  useEffect(() => {
+    setPage(1)
+    setNonExtPage(1)
+  }, [rows, statusFilter, visibleYears])
+
+  useEffect(() => {
+    if (!detail) return
+    if (!rowBySymbol.has(detail.symbol)) {
+      setDetail(null)
+      setPinnedMonthCell(null)
+      setHoveredMonthKey(null)
+    }
+  }, [detail, rowBySymbol])
+
+  // Escape key closes pinned month card first, otherwise closes Detail Side Panel
+  useEffect(() => {
+    if (!detail) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (pinnedMonthCell) {
+        setPinnedMonthCell(null)
+      } else {
+        setDetail(null)
+        setHoveredMonthKey(null)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [detail, pinnedMonthCell])
+
+  const openTableCellDetail = (symbol: string, shortName: string, tableId: CoverageTableId, status: CoverageStatus) => {
+    const reqId = ++requestSeqRef.current
+    if (
+      detail &&
+      detail.kind === 'table' &&
+      detail.symbol === symbol &&
+      detail.tableId === tableId &&
+      detail.status === status
+    ) {
+      return
+    }
+    setPinnedMonthCell(null)
+    setHoveredMonthKey(null)
+    setDetail({ kind: 'table', symbol, shortName, tableId, status, reqId })
+  }
+
+  const openSymbolCellDetail = (
+    symbol: string,
+    shortName: string,
+    status: CoverageStatus,
+    tableIds: CoverageTableId[],
+  ) => {
+    const reqId = ++requestSeqRef.current
+    if (detail && detail.kind === 'symbol' && detail.symbol === symbol && detail.status === status) {
+      return
+    }
+    setPinnedMonthCell(null)
+    setHoveredMonthKey(null)
+    setDetail({ kind: 'symbol', symbol, shortName, status, tableIds, reqId })
+  }
+
+  const openNonExtGroupDetail = (item: NonExtractedGroupItem) => {
+    const reqId = ++requestSeqRef.current
+    setPinnedMonthCell(null)
+    setHoveredMonthKey(null)
+    setDetail({
+      kind: 'group',
+      symbol: item.symbol,
+      shortName: item.shortName,
+      tableId: item.tableId,
+      status: item.status,
+      description: item.description,
+      reqId,
+    })
+  }
+
+  // On-demand detail payload computation scoped strictly to the clicked cell
+  const detailData = useMemo(() => {
+    if (!detail) return null
+    const symRow = rowBySymbol.get(detail.symbol)
+    if (!symRow) return null
+
+    const tableIds: CoverageTableId[] =
+      detail.kind === 'symbol' ? detail.tableIds : [detail.tableId]
+
+    const sections: {
+      tableId: CoverageTableId
+      tableLabel: string
+      yearMap: Map<number, Map<number, CoverageMonthCell>>
+      matchingCount: number
+      evaluatedCount: number
+      matchingRecords: CoverageMonthCell[]
+    }[] = []
+
+    const allMatchingRecords: CoverageMonthCell[] = []
+    let totalEvaluated = 0
+
+    for (const tableId of tableIds) {
+      const ycs = symRow.byTable[tableId] ?? []
+      const yearMap = new Map<number, Map<number, CoverageMonthCell>>()
+      const matchingRecords: CoverageMonthCell[] = []
+      let evaluatedCount = 0
+
+      for (const yc of ycs) {
+        const mMap = new Map<number, CoverageMonthCell>()
+        for (const m of yc.months) {
+          evaluatedCount += 1
+          mMap.set(m.monthNum, m)
+          const desc = m.checkDetail ?? m.note ?? '—'
+          const isMatch =
+            detail.kind === 'group'
+              ? m.status === detail.status && desc === detail.description
+              : m.status === detail.status
+          if (isMatch) {
+            matchingRecords.push(m)
+            allMatchingRecords.push(m)
+          }
+        }
+        yearMap.set(yc.year, mMap)
+      }
+
+      totalEvaluated += evaluatedCount
+      sections.push({
+        tableId,
+        tableLabel: TABLE_LABEL_MAP[tableId],
+        yearMap,
+        matchingCount: matchingRecords.length,
+        evaluatedCount,
+        matchingRecords,
+      })
+    }
+
+    const descSet = new Set<string>()
+    for (const m of allMatchingRecords) {
+      descSet.add(m.checkDetail ?? m.note ?? '—')
+    }
+    const distinctDescriptions = [...descSet].filter((d) => d !== '—')
+
+    const matchingCount = allMatchingRecords.length
+    const pct = totalEvaluated > 0 ? (matchingCount / totalEvaluated) * 100 : 0
+
+    return {
+      detail,
+      statusDef: COVERAGE_STATUS_MAP[detail.status],
+      sections,
+      matchingCount,
+      totalEvaluated,
+      pct,
+      matchingRecords: allMatchingRecords,
+      distinctDescriptions,
+    }
+  }, [detail, rowBySymbol])
+
+  // Clear detail panel cleanly if active range/filter caused matching count to become 0
+  useEffect(() => {
+    if (detailData && detailData.matchingCount === 0) {
+      setDetail(null)
+    }
+  }, [detailData])
+
+  // Section 2: Aggregated «موارد استخراج‌نشده» grouped by Symbol + Table + Status + Original Description
+  const allAggregatedNonExt = useMemo<NonExtractedGroupItem[]>(() => {
+    const map = new Map<string, NonExtractedGroupItem>()
+    for (const r of rows) {
+      for (const t of COVERAGE_TABLES) {
+        const ycs = r.byTable[t.id]
+        for (const yc of ycs) {
+          for (const m of yc.months) {
+            if (m.status === 'extracted') continue
+            if (statusFilter !== 'all' && m.status !== statusFilter) continue
+            const desc = m.checkDetail ?? m.note ?? '—'
+            const key = `${r.symbol}|${t.id}|${m.status}|${desc}`
+            let entry = map.get(key)
+            if (!entry) {
+              entry = {
+                id: key,
+                symbol: r.symbol,
+                shortName: r.shortName,
+                tableId: t.id,
+                tableLabel: t.label,
+                status: m.status,
+                description: desc,
+                months: [],
+                monthKeySet: new Set<string>(),
+              }
+              map.set(key, entry)
+            }
+            entry.months.push(m)
+            entry.monthKeySet.add(m.month)
+          }
+        }
+      }
+    }
+    return [...map.values()]
+  }, [rows, statusFilter])
+
+  const totalNonExtOriginalCount = useMemo(
+    () => allAggregatedNonExt.reduce((acc, item) => acc + item.months.length, 0),
+    [allAggregatedNonExt],
+  )
+
+  const filteredNonExtGroups = useMemo<NonExtractedSymbolGroup[]>(() => {
+    const q = normFa(nonExtQuery.trim())
+    const bySym = new Map<string, NonExtractedGroupItem[]>()
+
+    for (const item of allAggregatedNonExt) {
+      if (nonExtTableFilter !== 'all' && item.tableId !== nonExtTableFilter) continue
+      if (q) {
+        const hay = normFa(`${item.symbol} ${item.tableLabel} ${COVERAGE_STATUS_MAP[item.status].label} ${item.description}`)
+        if (!hay.includes(q)) continue
+      }
+      const list = bySym.get(item.symbol) ?? []
+      list.push(item)
+      bySym.set(item.symbol, list)
+    }
+
+    const result: NonExtractedSymbolGroup[] = []
+    for (const [symbol, items] of bySym.entries()) {
+      const tableOrder = new Map<CoverageTableId, number>(COVERAGE_TABLES.map((t, idx) => [t.id, idx]))
+      items.sort((a, b) => (tableOrder.get(a.tableId) ?? 0) - (tableOrder.get(b.tableId) ?? 0))
+      const tablesSeen = new Set(items.map((i) => i.tableId))
+      const statusesSeen = new Set(items.map((i) => i.status))
+      const totalMonths = items.reduce((acc, i) => acc + i.months.length, 0)
+      let primaryItem = items[0]
+      for (const it of items) {
+        const itHasDesc = it.description && it.description !== '—'
+        const primaryHasDesc = primaryItem.description && primaryItem.description !== '—'
+        if ((itHasDesc && !primaryHasDesc) || (itHasDesc === primaryHasDesc && it.months.length > primaryItem.months.length)) {
+          primaryItem = it
+        }
+      }
+      result.push({
+        symbol,
+        shortName: items[0].shortName,
+        items,
+        totalMonths,
+        distinctTablesCount: tablesSeen.size,
+        distinctStatusesCount: statusesSeen.size,
+        singleTableLabel: tablesSeen.size === 1 ? items[0].tableLabel : null,
+        singleStatus: statusesSeen.size === 1 ? items[0].status : null,
+        primaryDescription: primaryItem.description,
+        otherItemsCount: Math.max(0, items.length - 1),
+      })
+    }
+    return result
+  }, [allAggregatedNonExt, nonExtTableFilter, nonExtQuery])
+
+  const filteredNonExtGroupCount = useMemo(
+    () => filteredNonExtGroups.reduce((acc, g) => acc + g.items.length, 0),
+    [filteredNonExtGroups],
+  )
+  const filteredNonExtOriginalCount = useMemo(
+    () => filteredNonExtGroups.reduce((acc, g) => acc + g.totalMonths, 0),
+    [filteredNonExtGroups],
+  )
+
+  const nonExtTotalPages = Math.max(1, Math.ceil(filteredNonExtGroups.length / nonExtPageSize))
+  const curNonExtPage = Math.min(nonExtPage, nonExtTotalPages)
+  const pagedNonExtGroups = useMemo(
+    () => filteredNonExtGroups.slice((curNonExtPage - 1) * nonExtPageSize, curNonExtPage * nonExtPageSize),
+    [filteredNonExtGroups, curNonExtPage, nonExtPageSize],
+  )
+
+  const toggleNonExtSym = (sym: string) => {
+    setNonExtExpandedSyms((cur) => {
+      const next = new Set(cur)
+      if (next.has(sym)) next.delete(sym)
+      else next.add(sym)
+      return next
+    })
+  }
+
+  return (
+    <div className={`ind-cov-mdlayout ${detailData ? 'has-detail' : ''}`}>
+      {/* Primary Master Column */}
+      <div className="ind-cov-mdlayout__main">
+        <section className="ov-panel ind-card ind-cov-tcard" aria-labelledby="cov-table-title">
+          <header className="ov-panel__head ind-cov-tcard__head">
+            <div className="ov-panel__titles">
+              <h2 id="cov-table-title" className="ov-panel__title">
+                وضعیت هر جدول
+              </h2>
+              <p className="ov-panel__subtitle">
+                تعداد ماه‌ها در هر وضعیت در بازه <span className="n">{rangeLabel}</span>؛ شامل ماه‌های بدون گزارش
+              </p>
+            </div>
+
+            <div className="ov-panel__actions ind-tactions">
+              <button
+                type="button"
+                className="ind-btn ind-btn--sm ind-btn--soft"
+                onClick={() => downloadSummaryCsv(symbolGroups)}
+              >
+                <Download size={14} aria-hidden="true" />
+                دریافت CSV
+              </button>
+            </div>
+          </header>
+
+          <div id="cov-main-table-body">
+            {pagedGroups.length > 0 ? (
+                <div className="ind-table ind-cov-mtablewrap">
+                  <table className="ind-cov-mtable">
+                    <thead>
+                      <tr>
+                        <th scope="col" className="ind-cov-col-sym">
+                          نماد
+                        </th>
+                        {COVERAGE_STATUSES.map((s, idx) => (
+                          <th key={s.id} scope="col" className="ind-num">
+                            <span className="ind-cov-th">
+                              <span>{s.label}</span>
+                              <span
+                                className={`ov-guide ind-cov-th-guide ${idx >= COVERAGE_STATUSES.length - 2 ? 'ind-cov-th-guide--end' : ''}`}
+                                tabIndex={0}
+                                aria-label={`راهنمای ${s.label}`}
+                                aria-describedby={`cov-th-guide-${s.id}`}
+                              >
+                                <Info size={13} aria-hidden="true" />
+                                <span id={`cov-th-guide-${s.id}`} role="tooltip" className="ov-guide__pop">
+                                  عددهای غیرصفر این ستون قابل کلیک هستند؛ با کلیک، جزئیات و ماتریس ماهانه نمایش داده می‌شود.
+                                </span>
+                              </span>
+                            </span>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+
+                    {pagedGroups.map((group) => {
+                      const isExpanded = expandedSymbols.has(group.symbol)
+                      const childTableIds = group.children.map((c) => c.tableId)
+                      return (
+                        <tbody key={group.symbol} className={isExpanded ? 'is-expanded' : undefined}>
+                          {/* Parent Summary Symbol Row */}
+                          <tr className={`ind-cov-tparent ${isExpanded ? 'is-expanded' : ''}`}>
+                            <td className="ind-cov-col-sym">
+                              <button
+                                type="button"
+                                className="ind-cov-symtoggle"
+                                aria-expanded={isExpanded}
+                                aria-label={`${isExpanded ? 'بستن' : 'باز کردن'} جدول‌های ${group.shortName}`}
+                                onClick={() => toggleSymbolExpand(group.symbol)}
+                              >
+                                <ChevronLeft
+                                  size={14}
+                                  className={`ind-cov-symtoggle__chev ${isExpanded ? 'is-open' : ''}`}
+                                  aria-hidden="true"
+                                />
+                                <span className="ind-cov-symtoggle__name">{group.shortName}</span>
+                              </button>
+                            </td>
+
+                            {COVERAGE_STATUSES.map((st) => {
+                              const count = group.counts[st.id]
+                              const isSelected =
+                                detail?.kind === 'symbol' &&
+                                detail.symbol === group.symbol &&
+                                detail.status === st.id
+                              return (
+                                <td key={st.id} className="ind-num">
+                                  {count > 0 ? (
+                                    <button
+                                      type="button"
+                                      className={`ind-cov-statcell is-parent ${isSelected ? 'is-selected' : ''}`}
+                                      title="برای مشاهده جزئیات کلیک کنید."
+                                      aria-pressed={isSelected}
+                                      aria-label={`${group.shortName}، مجموع جدول‌ها، ${st.label}: ${fa(count)} رکورد. برای مشاهده جزئیات کلیک کنید.`}
+                                      onClick={() =>
+                                        openSymbolCellDetail(group.symbol, group.shortName, st.id, childTableIds)
+                                      }
+                                    >
+                                      <span className="n">{fa(count)}</span>
+                                    </button>
+                                  ) : (
+                                    <span className="ind-cov-statcell is-zero n">۰</span>
+                                  )}
+                                </td>
+                              )
+                            })}
+                          </tr>
+
+                          {/* Child Data Table Rows (indented under نماد when expanded) */}
+                          {isExpanded &&
+                            group.children.map((child, idx) => {
+                              const isLast = idx === group.children.length - 1
+                              return (
+                                <tr
+                                  key={`${group.symbol}|${child.tableId}`}
+                                  className={`ind-cov-tchild ${isLast ? 'is-last' : ''}`}
+                                >
+                                  <td className="ind-cov-col-sym ind-cov-tchild__tbl">
+                                    <span>{child.tableLabel}</span>
+                                  </td>
+                                  {COVERAGE_STATUSES.map((st) => {
+                                    const count = child.counts[st.id]
+                                    const isSelected =
+                                      detail?.kind === 'table' &&
+                                      detail.symbol === group.symbol &&
+                                      detail.tableId === child.tableId &&
+                                      detail.status === st.id
+                                    return (
+                                      <td key={st.id} className="ind-num">
+                                        {count > 0 ? (
+                                          <button
+                                            type="button"
+                                            className={`ind-cov-statcell ${isSelected ? 'is-selected' : ''}`}
+                                            title="برای مشاهده جزئیات کلیک کنید."
+                                            aria-pressed={isSelected}
+                                            aria-label={`${group.shortName}، ${child.tableLabel}، ${st.label}: ${fa(count)} ماه. برای مشاهده جزئیات کلیک کنید.`}
+                                            onClick={() =>
+                                              openTableCellDetail(group.symbol, group.shortName, child.tableId, st.id)
+                                            }
+                                          >
+                                            <span className="n">{fa(count)}</span>
+                                          </button>
+                                        ) : (
+                                          <span className="ind-cov-statcell is-zero n">۰</span>
+                                        )}
+                                      </td>
+                                    )
+                                  })}
+                                </tr>
+                              )
+                            })}
+                        </tbody>
+                      )
+                    })}
+                  </table>
+                </div>
+              ) : (
+                <div className="ind-empty ind-cov-empty ind-cov-empty--sm">
+                  <p className="ind-cov-empty__sub">نماد یا جدولی با فیلترهای انتخاب‌شده یافت نشد.</p>
+                  <button type="button" className="ind-btn ind-btn--sm" onClick={onClearFilters}>
+                    پاک کردن فیلترها
+                  </button>
+                </div>
+              )}
+
+              <TablePager
+                page={curPage}
+                pages={totalPages}
+                size={pageSize}
+                unitLabel="نماد / صفحه"
+                disabled={symbolGroups.length === 0}
+                onPage={setPage}
+                onSize={(s) => {
+                  setPageSize(s)
+                  setPage(1)
+                }}
+              />
+              <p className="ind-tfoot">
+                <span className="n">{fa(symbolGroups.length)}</span> نماد ·{' '}
+                <span className="n">{fa(symbolGroups.reduce((a, g) => a + g.children.length, 0))}</span> جدول (برای
+                مشاهده ماتریس ماهانه روی هر عدد غیرصفر کلیک کنید)
+              </p>
+          </div>
+        </section>
+
+        {/* Section 2: Aggregated «موارد استخراج‌نشده» (collapsed by default) */}
+        <section className="ov-panel ind-card ind-cov-nonextcard" aria-labelledby="cov-nonext-title">
+          <header className="ov-panel__head ind-cov-nonext__bar">
+            <div className="ov-panel__titles">
+              <h2 id="cov-nonext-title" className="ov-panel__title">
+                موارد استخراج‌نشده
+              </h2>
+              <p className="ov-panel__subtitle">
+                <span className="n">{fa(totalNonExtOriginalCount)}</span> رکورد ماهانه در{' '}
+                <span className="n">{fa(allAggregatedNonExt.length)}</span> علت مجزا
+              </p>
+            </div>
+
+            <div className="ov-panel__actions ind-tactions">
+              <button
+                type="button"
+                className="ind-dq-close ind-cov-sectoggle"
+                aria-expanded={nonExtOpen}
+                aria-controls="cov-nonext-body"
+                aria-label={nonExtOpen ? 'بستن موارد استخراج‌نشده' : 'باز کردن موارد استخراج‌نشده'}
+                title={nonExtOpen ? 'بستن فهرست' : 'باز کردن فهرست'}
+                onClick={() => setNonExtOpen((v) => !v)}
+              >
+                <ChevronDown
+                  size={16}
+                  className={`ind-cov-sectoggle__icon ${nonExtOpen ? 'is-open' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </header>
+
+          {nonExtOpen && (
+            <div id="cov-nonext-body" className="ind-cov-nonext__body">
+              {/* Independent filters & symbol expand controls for non-extracted groups */}
+              <div className="ind-cov-nonext__tools">
+                <div className="ind-cov-tsearch">
+                  <Search size={15} className="ind-cov-tsearch__icon" aria-hidden="true" />
+                  <input
+                    type="text"
+                    className="ind-cov-tsearch__input"
+                    placeholder="جست‌وجو در نماد، جدول یا توضیحات..."
+                    aria-label="جست‌وجو در موارد استخراج‌نشده"
+                    value={nonExtQuery}
+                    onChange={(e) => {
+                      setNonExtQuery(e.target.value)
+                      setNonExtPage(1)
+                    }}
+                    autoComplete="off"
+                  />
+                  {nonExtQuery && (
+                    <button
+                      type="button"
+                      className="ind-cov-tsearch__clear"
+                      aria-label="پاک کردن جست‌وجو"
+                      onClick={() => {
+                        setNonExtQuery('')
+                        setNonExtPage(1)
+                      }}
+                    >
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="ind-cov-nonext__tablechips" role="group" aria-label="فیلتر نوع جدول">
+                  <button
+                    type="button"
+                    className={`ind-chip ${nonExtTableFilter === 'all' ? 'is-on' : ''}`}
+                    onClick={() => {
+                      setNonExtTableFilter('all')
+                      setNonExtPage(1)
+                    }}
+                  >
+                    همه جدول‌ها
+                  </button>
+                  {COVERAGE_TABLES.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`ind-chip ${nonExtTableFilter === t.id ? 'is-on' : ''}`}
+                      onClick={() => {
+                        setNonExtTableFilter(t.id)
+                        setNonExtPage(1)
+                      }}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {pagedNonExtGroups.length > 0 ? (
+                <div className="ind-table ind-cov-mtablewrap">
+                  <table className="ind-cov-nonexttable">
+                    <thead>
+                      <tr>
+                        <th scope="col" className="ind-cov-col-sym">
+                          نماد
+                        </th>
+                        <th scope="col" className="ind-cov-col-tbl">
+                          جدول
+                        </th>
+                        <th scope="col" className="ind-num">
+                          <span className="ind-cov-th">
+                            <span>ماه</span>
+                            <span
+                              className="ov-guide ind-cov-th-guide"
+                              tabIndex={0}
+                              aria-label="راهنمای تعداد ماه"
+                              aria-describedby="cov-nonext-month-guide"
+                            >
+                              <Info size={13} aria-hidden="true" />
+                              <span id="cov-nonext-month-guide" role="tooltip" className="ov-guide__pop">
+                                عددهای ستون ماه قابل کلیک هستند و ماتریس ماهانه را باز می‌کنند.
+                              </span>
+                            </span>
+                          </span>
+                        </th>
+                        <th scope="col">وضعیت</th>
+                        <th scope="col">توضیحات</th>
+                      </tr>
+                    </thead>
+
+                    {pagedNonExtGroups.map((symGroup) => {
+                      const isExpanded = nonExtExpandedSyms.has(symGroup.symbol)
+                      return (
+                        <tbody key={symGroup.symbol} className={isExpanded ? 'is-expanded' : undefined}>
+                          <tr className={`ind-cov-tparent ${isExpanded ? 'is-expanded' : ''}`}>
+                            <td className="ind-cov-col-sym">
+                              <button
+                                type="button"
+                                className="ind-cov-symtoggle"
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleNonExtSym(symGroup.symbol)}
+                              >
+                                <ChevronLeft
+                                  size={14}
+                                  className={`ind-cov-symtoggle__chev ${isExpanded ? 'is-open' : ''}`}
+                                  aria-hidden="true"
+                                />
+                                <span className="ind-cov-symtoggle__name">{symGroup.shortName}</span>
+                              </button>
+                            </td>
+                            <td className="ind-cov-col-tbl">
+                              <span className="ind-cov-tblcount">
+                                {symGroup.singleTableLabel ? (
+                                  symGroup.singleTableLabel
+                                ) : (
+                                  <>
+                                    <span className="n">{fa(symGroup.distinctTablesCount)}</span> جدول
+                                  </>
+                                )}
+                              </span>
+                            </td>
+                            <td className="ind-num">
+                              <span className="ind-cov-nonext__sum">
+                                <span className="n">{fa(symGroup.totalMonths)}</span> ماه
+                              </span>
+                            </td>
+                            <td>
+                              {symGroup.singleStatus ? (
+                                <span className="ind-cov-nonext__tag">
+                                  <span
+                                    className="ind-cov-swatch ind-cov-swatch--sm"
+                                    style={{ background: COVERAGE_STATUS_MAP[symGroup.singleStatus].color }}
+                                    aria-hidden="true"
+                                  />
+                                  {COVERAGE_STATUS_MAP[symGroup.singleStatus].label}
+                                </span>
+                              ) : (
+                                <span className="ind-cov-tblcount">
+                                  <span className="n">{fa(symGroup.distinctStatusesCount)}</span> وضعیت
+                                </span>
+                              )}
+                            </td>
+                            <td className="ind-cov-detailcol">
+                              <span className="ind-cov-nonext__hint">
+                                {symGroup.primaryDescription}
+                                {symGroup.otherItemsCount > 0 && (
+                                  <span className="ind-cov-nonext__more">
+                                    {' '}
+                                    (و <span className="n">{fa(symGroup.otherItemsCount)}</span> مورد دیگر)
+                                  </span>
+                                )}
+                              </span>
+                            </td>
+                          </tr>
+
+                          {isExpanded &&
+                            symGroup.items.map((item, idx) => {
+                              const prev = idx > 0 ? symGroup.items[idx - 1] : null
+                              const showTableName = !prev || prev.tableId !== item.tableId
+                              const st = COVERAGE_STATUS_MAP[item.status]
+                              const isSelected =
+                                detail?.kind === 'group' &&
+                                detail.symbol === item.symbol &&
+                                detail.tableId === item.tableId &&
+                                detail.status === item.status &&
+                                detail.description === item.description
+                              const isLast = idx === symGroup.items.length - 1
+                              return (
+                                <tr key={item.id} className={`ind-cov-tchild ${isLast ? 'is-last' : ''}`}>
+                                  <td className="ind-cov-col-sym ind-cov-tchild__sym" aria-hidden="true" />
+                                  <td className="ind-cov-col-tbl ind-cov-tchild__tbl">
+                                    {showTableName ? (
+                                      <span>{item.tableLabel}</span>
+                                    ) : (
+                                      <span className="ind-cov-tchild__cont" aria-hidden="true">
+                                        —
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="ind-num">
+                                    <button
+                                      type="button"
+                                      className={`ind-cov-statcell ${isSelected ? 'is-selected' : ''}`}
+                                      title="برای مشاهده جزئیات کلیک کنید."
+                                      aria-pressed={isSelected}
+                                      aria-label={`${item.shortName}، ${item.tableLabel}، ${st.label}: ${fa(item.months.length)} ماه`}
+                                      onClick={() => openNonExtGroupDetail(item)}
+                                    >
+                                      <span>
+                                        <span className="n">{fa(item.months.length)}</span> ماه
+                                      </span>
+                                    </button>
+                                  </td>
+                                  <td>
+                                    <span className="ind-cov-nonext__tag">
+                                      <span
+                                        className="ind-cov-swatch ind-cov-swatch--sm"
+                                        style={{ background: st.color }}
+                                        aria-hidden="true"
+                                      />
+                                      {st.label}
+                                    </span>
+                                  </td>
+                                  <td className="ind-cov-detailcol">{item.description}</td>
+                                </tr>
+                              )
+                            })}
+                        </tbody>
+                      )
+                    })}
+                  </table>
+                </div>
+              ) : (
+                <div className="ind-empty ind-cov-empty ind-cov-empty--sm">
+                  <p className="ind-cov-empty__sub">موردی با فیلترهای انتخاب‌شده یافت نشد.</p>
+                </div>
+              )}
+
+              <TablePager
+                page={curNonExtPage}
+                pages={nonExtTotalPages}
+                size={nonExtPageSize}
+                unitLabel="نماد / صفحه"
+                disabled={filteredNonExtGroups.length === 0}
+                onPage={setNonExtPage}
+                onSize={(s) => {
+                  setNonExtPageSize(s)
+                  setNonExtPage(1)
+                }}
+              />
+              <p className="ind-tfoot">
+                <span className="n">{fa(filteredNonExtGroupCount)}</span> علت مجزا (معادل{' '}
+                <span className="n">{fa(filteredNonExtOriginalCount)}</span> رکورد ماهانه اصلی)
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Master-Detail Left Side Panel (non-modal split view on wide desktop, drawer on smaller screens) */}
+      {detailData && (
+        <>
+          <div
+            className="ind-cov-dpanel-scrim"
+            aria-hidden="true"
+            onClick={() => {
+              setDetail(null)
+              setPinnedMonthCell(null)
+              setHoveredMonthKey(null)
+            }}
+          />
+          <aside className="ov-panel ind-card ind-cov-dpanel" aria-label="جزئیات وضعیت استخراج">
+            {/* Fixed Panel Header */}
+            <header className="ind-cov-dpanel__head">
+              <div className="ind-cov-dpanel__titleblock">
+                <h3 className="ind-cov-dpanel__title">جزئیات وضعیت استخراج</h3>
+                <p className="ind-cov-dpanel__sub">
+                  <span>{detailData.detail.shortName}</span>
+                  <span aria-hidden="true">/</span>
+                  <span>
+                    {detailData.detail.kind === 'symbol'
+                      ? `تفکیک ${fa(detailData.sections.length)} جدول`
+                      : TABLE_LABEL_MAP[detailData.detail.tableId]}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                className="ind-dq-close"
+                aria-label="بستن پنل جزئیات"
+                onClick={() => {
+                  setDetail(null)
+                  setPinnedMonthCell(null)
+                  setHoveredMonthKey(null)
+                }}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </header>
+
+            {/* Scrollable Body */}
+            <div className="ind-cov-dpanel__body">
+              {/* Status Summary */}
+              <div className="ind-cov-dpanel__summary">
+                <div className="ind-cov-dpanel__sumtop">
+                  <span className="ind-cov-dpanel__stlabel">
+                    <span
+                      className="ind-cov-swatch ind-cov-swatch--sm"
+                      style={{ background: detailData.statusDef.color }}
+                      aria-hidden="true"
+                    />
+                    <strong>{detailData.statusDef.label}</strong>
+                  </span>
+                  <span className="ind-cov-dpanel__range n">{rangeLabel}</span>
+                </div>
+
+                <div className="ind-cov-dpanel__sumstats">
+                  <span className="ind-cov-dpanel__statcount">
+                    <span className="n">
+                      <strong>{fa(detailData.matchingCount)}</strong> / {fa(detailData.totalEvaluated)}
+                    </span>{' '}
+                    <span>{detailData.detail.kind === 'symbol' ? 'رکورد' : 'ماه'}</span>
+                  </span>
+                  <strong className="n" style={{ color: statusColorTone(detailData.detail.status) }}>
+                    {fa(detailData.pct, 1)}٪
+                  </strong>
+                </div>
+
+                <div className="ind-cov-dpanel__bar" aria-hidden="true">
+                  <span
+                    style={{
+                      width: `${Math.min(100, Math.max(2, detailData.pct))}%`,
+                      backgroundColor: detailData.statusDef.color,
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Single shared description OR notice of multiple descriptions */}
+              {detailData.distinctDescriptions.length > 0 && (
+                <div className="ind-cov-dpanel__desc">
+                  {detailData.distinctDescriptions.length === 1 ? (
+                    <p>{detailData.distinctDescriptions[0]}</p>
+                  ) : (
+                    <p className="ind-cov-dpanel__multidesc">
+                      <AlertTriangle size={14} aria-hidden="true" />
+                      <span>
+                        <strong className="n">{fa(detailData.distinctDescriptions.length)}</strong> توضیح متفاوت
+                        در ماه‌های این وضعیت ثبت شده است؛ برای دیدن توضیح هر دوره نشانگر را روی ماه نگه دارید.
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* 4-Column Table Breakdown Strip above Matrix Legend */}
+              {detailData.detail.kind === 'symbol' && (
+                <div className="ind-cov-dpanel__breakdown" role="list" aria-label="تفکیک بر اساس جدول">
+                  {detailData.sections.map((sec) => (
+                    <div
+                      key={sec.tableId}
+                      className={`ind-cov-dpanel__bkitem ${sec.matchingCount === 0 ? 'is-zero' : ''}`}
+                      role="listitem"
+                    >
+                      <span>{sec.tableLabel}</span>
+                      <strong>
+                        <span className="n">{fa(sec.matchingCount)}</span> ماه
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Compact Legend */}
+              <div className="ind-cov-mxlegend" aria-label="راهنمای وضعیت ماه‌ها">
+                <span className="ind-cov-mxlegend__item">
+                  <span
+                    className="ind-cov-mxlegend__box is-match"
+                    style={{ backgroundColor: detailData.statusDef.color }}
+                    aria-hidden="true"
+                  />
+                  {detailData.statusDef.label}
+                </span>
+                <span className="ind-cov-mxlegend__item">
+                  <span className="ind-cov-mxlegend__box is-other" aria-hidden="true" />
+                  سایر وضعیت‌ها
+                </span>
+                <span className="ind-cov-mxlegend__item">
+                  <span className="ind-cov-mxlegend__box is-outside" aria-hidden="true" />
+                  خارج از بازه / ثبت‌نشده
+                </span>
+              </div>
+
+              {/* Monthly Coverage Matrices (full matrix only for tables with data; compact text for zero-count tables) */}
+              <div className="ind-cov-mxlist">
+                {(detailData.detail.kind === 'symbol'
+                  ? [...detailData.sections].sort((a, b) => (b.matchingCount > 0 ? 1 : 0) - (a.matchingCount > 0 ? 1 : 0))
+                  : detailData.sections
+                ).map((sec) => {
+                  const isEmptySymbolSection = detailData.detail.kind === 'symbol' && sec.matchingCount === 0
+                  return (
+                    <div key={sec.tableId} className={`ind-cov-mxblock ${isEmptySymbolSection ? 'is-empty' : ''}`}>
+                      {detailData.detail.kind === 'symbol' && (
+                        <div className="ind-cov-mxblock__head">
+                          <h4>{sec.tableLabel}</h4>
+                          <span>
+                            <span className="n">{fa(sec.matchingCount)}</span> ماه
+                          </span>
+                        </div>
+                      )}
+
+                      {isEmptySymbolSection ? (
+                        <p className="ind-cov-mxempty">
+                          موردی با وضعیت «{detailData.statusDef.label}» در جدول {sec.tableLabel} ثبت نشده است.
+                        </p>
+                      ) : (
+                        <div className="ind-cov-mx" role="grid" aria-label={`ماتریس پوشش ماهانه ${sec.tableLabel}`}>
+                          {/* Shared Sticky 12-Month RTL Header (01..12) */}
+                          <div className="ind-cov-mx__head" role="row">
+                            <span className="ind-cov-mx__yrhead" role="columnheader">
+                              سال
+                            </span>
+                            {MATRIX_MONTH_NUMS.map((m) => (
+                              <span
+                                key={m.num}
+                                className="ind-cov-mx__mhead n"
+                                role="columnheader"
+                                title={m.fullName}
+                              >
+                                {m.label}
+                              </span>
+                            ))}
+                          </div>
+
+                          {/* One Row Per Calendar Year */}
+                          <div className="ind-cov-mx__rows">
+                            {visibleYears.map((yr) => {
+                              const mMap = sec.yearMap.get(yr)
+                              return (
+                                <div key={yr} className="ind-cov-mx__row" role="row">
+                                  <span className="ind-cov-mx__yr n" role="rowheader">
+                                    {faDigits(String(yr))}
+                                  </span>
+
+                                  {MATRIX_MONTH_NUMS.map((mMeta) => {
+                                    const mNum = mMeta.num
+                                    const mCell = mMap?.get(mNum)
+                                    if (!mCell) {
+                                      return (
+                                        <span
+                                          key={mNum}
+                                          className="ind-cov-mxcell is-outside"
+                                          title={`${mMeta.fullName} ${faDigits(String(yr))} — خارج از بازه ارزیابی`}
+                                          aria-label={`${mMeta.fullName} ${faDigits(String(yr))}: خارج از بازه ارزیابی`}
+                                        />
+                                      )
+                                    }
+
+                                    const desc = mCell.checkDetail ?? mCell.note ?? '—'
+                                    const isMatch =
+                                      detailData.detail.kind === 'group'
+                                        ? mCell.status === detailData.detail.status &&
+                                          desc === detailData.detail.description
+                                        : mCell.status === detailData.detail.status
+                                    const actualSt = COVERAGE_STATUS_MAP[mCell.status]
+                                    const hoverKey = `${sec.tableId}|${mCell.month}`
+                                    const isHovered = hoveredMonthKey === hoverKey
+                                    const isPinned =
+                                      pinnedMonthCell?.tableId === mCell.tableId && pinnedMonthCell?.month === mCell.month
+                                    const alignClass = mNum <= 3 ? 'is-edge-start' : mNum >= 10 ? 'is-edge-end' : ''
+
+                                    return (
+                                      <div key={mNum} className="ind-cov-mxcellwrap">
+                                        <button
+                                          type="button"
+                                          className={`ind-cov-mxcell ${isMatch ? 'is-match' : 'is-other'} ${isPinned ? 'is-pinned' : ''}`}
+                                          style={
+                                            isMatch
+                                              ? {
+                                                  backgroundColor: detailData.statusDef.color,
+                                                  color: detailData.statusDef.textColor,
+                                                }
+                                              : undefined
+                                          }
+                                          aria-pressed={isPinned}
+                                          aria-label={`${mMeta.fullName} ${faDigits(String(yr))} (${faDigits(mCell.month)}) — ${actualSt.label}${mCell.checkDetail || mCell.note ? `: ${mCell.checkDetail ?? mCell.note}` : ''}`}
+                                          onClick={() =>
+                                            setPinnedMonthCell((cur) =>
+                                              cur && cur.tableId === mCell.tableId && cur.month === mCell.month
+                                                ? null
+                                                : mCell,
+                                            )
+                                          }
+                                          onMouseEnter={() => setHoveredMonthKey(hoverKey)}
+                                          onMouseLeave={() => setHoveredMonthKey((cur) => (cur === hoverKey ? null : cur))}
+                                          onFocus={() => setHoveredMonthKey(hoverKey)}
+                                          onBlur={() => setHoveredMonthKey((cur) => (cur === hoverKey ? null : cur))}
+                                        />
+
+                                        {isHovered && (
+                                          <div className={`ind-cov-mxtip ${alignClass}`} role="tooltip">
+                                            <div className="ind-cov-mxtip__date">
+                                              <strong>
+                                                {mMeta.fullName} {faDigits(String(yr))}
+                                              </strong>
+                                              <span className="n">{faDigits(mCell.month)}</span>
+                                            </div>
+                                            <div className="ind-cov-mxtip__status">
+                                              <span
+                                                className="ind-cov-swatch ind-cov-swatch--sm"
+                                                style={{ background: actualSt.color }}
+                                                aria-hidden="true"
+                                              />
+                                              <span>{actualSt.label}</span>
+                                            </div>
+                                            {(mCell.checkDetail || mCell.note) && (
+                                              <p className="ind-cov-mxtip__desc" dir="auto">
+                                                {mCell.checkDetail ?? mCell.note}
+                                              </p>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Compact Record Detail Card when clicking a specific month cell */}
+              {pinnedMonthCell && (
+                <div className="ind-cov-mdetail ind-cov-dpanel__pinned" role="region" aria-label="جزئیات دوره انتخاب‌شده">
+                  <div className="ind-cov-mdetail__head">
+                    <div className="ind-cov-mdetail__meta">
+                      <span>{pinnedMonthCell.monthLabel}</span>
+                      <span aria-hidden="true">—</span>
+                      <span className="n">{faDigits(pinnedMonthCell.month)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span style={{ color: statusColorTone(pinnedMonthCell.status) }}>
+                        {COVERAGE_STATUS_MAP[pinnedMonthCell.status].label}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="ind-ypop__close"
+                      aria-label="بستن جزئیات ماه"
+                      onClick={() => setPinnedMonthCell(null)}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                  {(pinnedMonthCell.checkDetail || pinnedMonthCell.note) && (
+                    <p className="ind-cov-mdetail__note" dir="auto">
+                      {pinnedMonthCell.checkDetail ?? pinnedMonthCell.note}
+                    </p>
+                  )}
+                  <div className="ind-cov-dpanel__pinnedfoot">
+                    <span className="ind-cov-dpanel__ver">
+                      {TABLE_LABEL_MAP[pinnedMonthCell.tableId]} · نسخه {pinnedMonthCell.versionLabel}
+                    </span>
+                    <a
+                      className="ind-link ind-cov-codal"
+                      href={pinnedMonthCell.codalUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      گزارش کدال
+                      <ExternalLink size={12} aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Fixed Panel Footer */}
+            <footer className="ind-cov-dpanel__foot">
+              <span className="ind-cov-dpanel__count">
+                تعداد موارد: <strong className="n">{fa(detailData.matchingRecords.length)}</strong>
+              </span>
+              <button
+                type="button"
+                className="ind-btn ind-btn--sm ind-btn--soft"
+                onClick={() =>
+                  downloadDetailRecordsCsv(
+                    detailData.matchingRecords,
+                    `coverage-${detailData.detail.shortName}-${detailData.detail.status}`,
+                  )
+                }
+              >
+                <Download size={14} aria-hidden="true" />
+                دریافت CSV
+              </button>
+            </footer>
+          </aside>
+        </>
+      )}
+    </div>
+  )
+}

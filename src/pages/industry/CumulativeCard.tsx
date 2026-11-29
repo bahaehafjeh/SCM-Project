@@ -43,7 +43,7 @@ export function CumulativeCard({ ctx }: { ctx: CardCtx }) {
       state={stateOf(ctx, n > 0)}
       title="تجمعی سال مالی و همان دوره سال قبل"
       subtitle="میلیارد ریال؛ تجمعی به دلار تبدیل نمی‌شود"
-      guide={`رشد تجمعی ماه پایان: ${fa(CUMULATIVE.growth, 1)}٪. بخشی از مبالغ تجمعی از جمع ردیف‌های جزئیات محاسبه شده‌اند. این مقادیر نمونه‌اند تا داده‌ی سامانه برسد.`}
+      guide="مقایسه جمع خرید از ابتدای سال مالی تا هر ماه با مدت مشابه سال قبل."
       actions={<HeaderStat label="رشد تجمعی" value={`${fa(CUMULATIVE.growth, 1)}٪`} />}
     >
       <ChartContainer

@@ -123,6 +123,7 @@ export function DetailsTable({ ctx }: { ctx: CardCtx }) {
       emptyText="برای این بازه و سال داده‌ای ثبت نشده است."
       title="جدول جزئیات ماهانه"
       subtitle="نرخ و مقدار گزارش‌شده؛ تغییرها بر اساس هویت تجمیع‌شده همان قلم در ماه قبل"
+      guide="جزئیات ماهانه خرید مواد اولیه با امکان مرتب‌سازی، فیلتر سال و دریافت فایل CSV."
       actions={
         <div className="ind-tactions">
           <button type="button" className="ind-btn ind-btn--sm ind-btn--soft" onClick={() => download(rows)} disabled={!rows.length}>

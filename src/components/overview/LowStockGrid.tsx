@@ -63,12 +63,7 @@ export function LowStockGrid() {
           مشاهده همه
         </Link>
       }
-      guide={
-        <>
-          {formatNumber(shown.length)} از {formatNumber(items.length)} قلم{warehouse === ALL ? '' : ` در ${warehouse}`} · زیر ۵۰٪ حد ایمن بحرانی
-          است و در اولویت تأمین قرار می‌گیرد
-        </>
-      }
+      guide="موجودی کمتر از ۵۰٪ حد ایمن «بحرانی» است و در اولویت تأمین قرار می‌گیرد."
     >
       {/* Filters on their own row under the title, as in the alerts card: status chips first, warehouse at the far end */}
       <div className="alerts-filters stock-filters">

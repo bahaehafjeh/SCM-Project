@@ -128,6 +128,7 @@ export function EnergyDetailsTable({ ctx, energy }: { ctx: CardCtx; energy: Ener
       emptyText="برای این بازه و سال داده‌ای ثبت نشده است."
       title="جدول جزئیات انرژی"
       subtitle="تغییرها نسبت به همان انرژی و همان واحد در ماه قبل"
+      guide="جزئیات ماهانه مقدار، نرخ و هزینه حامل‌های انرژی با امکان مرتب‌سازی و خروجی CSV."
       actions={
         <div className="ind-tactions">
           <button type="button" className="ind-btn ind-btn--sm ind-btn--soft" onClick={() => download(rows)} disabled={!rows.length}>

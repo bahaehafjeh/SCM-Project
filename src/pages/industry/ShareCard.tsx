@@ -26,7 +26,7 @@ export function ShareCard({ ctx }: { ctx: CardCtx }) {
       state={stateOf(ctx, !!s)}
       title={`سهم مواد در ${month ?? AXIS[ctx.range.to]}`}
       subtitle="سهم از مبلغ کل خرید ماه پایان"
-      guide={`سهم هر قلم از مبلغ کل خرید ${month ?? ''} به ${unit}؛ طول هر نوار همان سهم از کل ماه است تا اقلام دو گروه با هم مقایسه شوند.`}
+      guide={`سهم هر قلم از کل خرید ${month ?? 'ماه'} به تفکیک وارداتی و داخلی.`}
       actions={s && <HeaderStat label="جمع خرید ماه" value={amount(s.total)} unit={unit} />}
     >
       {s && (

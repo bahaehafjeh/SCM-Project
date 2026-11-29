@@ -3,11 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { parseCsv } from './data'
 import { DEFAULT_RANGE, indexRecords } from './derive'
 import { sampleHistory } from './sample'
-<<<<<<< HEAD
-import { salesRecords, salesYearCounts, SALES_PRODUCTS, productValue, topProducts, salesCsv, salesTableRows, compareYears, fiscalLines, fiscalStart, fiscalYearOf, monthOfYear, salesKpis, sampleSales, yearCompareRows, yearMonthNames } from './sales'
-=======
 import { monthlySalesRows, PROD_SALES_PRODUCTS, productionVsSalesRows, salesRecords, salesYearCounts, SALES_PRODUCTS, productValue, topProducts, salesCsv, salesTableRows, compareYears, fiscalLines, fiscalStart, fiscalYearOf, monthOfYear, salesKpis, sampleSales, yearCompareRows, yearMonthNames } from './sales'
->>>>>>> scm-v1/main
 
 const real = parseCsv(csv)
 const ds = indexRecords([...real, ...sampleHistory(real)])
@@ -124,8 +120,6 @@ describe('«جزئیات فروش در بازه»', () => {
     expect(salesRecords(sales, ds, DEFAULT_RANGE, 1404).every((x) => x.month.startsWith('1404'))).toBe(true)
   })
 })
-<<<<<<< HEAD
-=======
 
 describe('«فروش ماهانه» & «تولید در برابر فروش»', () => {
   it('breaks monthly sales into positive streams and negative returns + discounts', () => {
@@ -158,4 +152,3 @@ describe('«فروش ماهانه» & «تولید در برابر فروش»', 
     expect(mo.rows[mo.rows.length - 1].topLabel).toBe('۱۴۰۵')
   })
 })
->>>>>>> scm-v1/main

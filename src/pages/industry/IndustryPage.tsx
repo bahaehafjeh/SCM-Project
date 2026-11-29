@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-<<<<<<< HEAD
-import { ArrowLeftRight, ChartColumn, FileText, Package, Zap } from 'lucide-react'
-=======
-import { ArrowLeftRight, ArrowRight, ChartColumn, FileText, Package, Zap } from 'lucide-react'
->>>>>>> scm-v1/main
+import { ArrowLeftRight, ArrowRight, ChartColumn, ClipboardCheck, Package, Zap } from 'lucide-react'
 import { routeById } from '../../config/routes'
 import { PageHeader } from '../../components/PageHeader'
 import { Panel } from '../../components/overview/Panel'
@@ -23,17 +19,6 @@ import { RateCard } from './RateCard'
 import { BridgeCard } from './BridgeCard'
 import { DetailsTable } from './DetailsTable'
 import { SalesKpis } from './SalesKpis'
-<<<<<<< HEAD
-import { YearCompareCard } from './YearCompareCard'
-import { SalesTable } from './SalesTable'
-import { SalesRateCard } from './SalesRateCard'
-import { SalesDetailsTable } from './SalesDetailsTable'
-import { FxRateCard } from './FxRateCard'
-import { FxKpis } from './FxKpis'
-import { FxDetailsTable } from './FxDetailsTable'
-import { fxSeries } from '../../lib/industry/fx'
-import { fxRecords } from '../../lib/industry/fxflows'
-=======
 import { MonthlySalesCard } from './MonthlySalesCard'
 import { YearCompareCard } from './YearCompareCard'
 import { SalesTable } from './SalesTable'
@@ -55,7 +40,6 @@ import { FxDetailsTable } from './FxDetailsTable'
 import { fxSeries } from '../../lib/industry/fx'
 import { fxRecords } from '../../lib/industry/fxflows'
 import { sampleEnergy } from '../../lib/industry/energy'
->>>>>>> scm-v1/main
 import { sampleSales } from '../../lib/industry/sales'
 import type { CardCtx } from './parts'
 import { AXIS } from '../../lib/industry/months'
@@ -67,11 +51,6 @@ const TABS = [
   { label: 'تولید و فروش', icon: ChartColumn },
   { label: 'انرژی', icon: Zap },
   { label: 'منابع و مصارف ارزی', icon: ArrowLeftRight },
-<<<<<<< HEAD
-  { label: 'پوشش داده و کنترل کیفیت', icon: FileText },
-]
-
-=======
 ]
 
 function initialTab(): number {
@@ -88,7 +67,6 @@ function initialQualityView(): boolean {
   return v === 'quality' || v === 'coverage'
 }
 
->>>>>>> scm-v1/main
 /**
  * «داشبورد تحلیلی صنعت» › «خرید مواد اولیه» (page-prompt): monthly raw-material purchases of one
  * listed company from its Codal reports. One filter drives every card; «بازنشانی» returns the filter
@@ -103,17 +81,11 @@ export function IndustryPage() {
   const [unit, setUnit] = useState<Unit>('usd')
   const [symbol, setSymbol] = useState<Symbol>(DATA_SYMBOL)
   const [pickerOpen, setPickerOpen] = useState(false)
-<<<<<<< HEAD
-  // Remounting the cards brings back each one's default controls
-  const [generation, setGeneration] = useState(0)
-  const [tab, setTab] = useState(0)
-=======
   const [qualityOpen, setQualityOpen] = useState<boolean>(initialQualityView)
   const dqBtnRef = useRef<HTMLButtonElement>(null)
   // Remounting the cards brings back each one's default controls
   const [generation, setGeneration] = useState(0)
   const [tab, setTab] = useState<number>(initialTab)
->>>>>>> scm-v1/main
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   // Arrow keys move between tabs (RTL: left is next), Home/End jump to the ends
   const onTabKey = (e: ReactKeyboardEvent) => {
@@ -144,14 +116,9 @@ export function IndustryPage() {
   const noSymbolData = symbol !== DATA_SYMBOL
   const data = useMemo(() => (ds && noSymbolData ? indexRecords([]) : ds), [ds, noSymbolData])
   const end = data ? endMonth(data, range) : null
-<<<<<<< HEAD
-  // Sales: sample rows until a sales file exists (labelled beside the symbol)
-  const sales = useMemo(() => (data ? sampleSales(data) : null), [data])
-=======
   // Sales & Energy: sample rows until dedicated Codal reports exist (labelled beside the symbol)
   const sales = useMemo(() => (data ? sampleSales(data) : null), [data])
   const energy = useMemo(() => (data ? sampleEnergy(data) : null), [data])
->>>>>>> scm-v1/main
   // Currency sources and uses: sample rows built on the purchase file and the sample export sales
   const fx = useMemo(() => (data ? fxSeries(data) : null), [data])
   const fxRecs = useMemo(() => (data && fx ? fxRecords(data, fx, (m) => sales?.byMonth.get(m)?.export ?? null) : []), [data, fx, sales])
@@ -170,68 +137,6 @@ export function IndustryPage() {
 
   return (
     <div className="ind-page">
-<<<<<<< HEAD
-      <PageHeader title={route.label} description="گزارش فعالیت ماهانه شرکت‌ها در کدال" />
-      <FilterBar ds={data} symbol={symbol} onSymbol={setSymbol} range={range} onRange={setRange} unit={unit} onUnit={setUnit} onReset={reset} pickerOpen={pickerOpen} onPicker={setPickerOpen} />
-      <SymbolInfo symbol={symbol} hasData={!noSymbolData} end={end} version={data ? reportVersionOf(data, end) : null} to={AXIS[range.to]} sampleNote={tab === 1 ? 'داده فروش' : tab === 3 ? 'نرخ ارز شرکت' : null} />
-
-      <div className="ind-tabs" role="tablist" aria-label="بخش‌های داشبورد" onKeyDown={onTabKey}>
-        {TABS.map((t, i) => (
-          <button
-            key={t.label}
-            ref={(el) => {
-              tabRefs.current[i] = el
-            }}
-            type="button"
-            role="tab"
-            id={`ind-tab-${i}`}
-            aria-selected={i === tab}
-            aria-controls="ind-tabpanel"
-            tabIndex={i === tab ? 0 : -1}
-            className="ind-tab"
-            onClick={() => setTab(i)}
-          >
-            <t.icon size={16} aria-hidden="true" />
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 1 ? (
-        <div key={generation} id="ind-tabpanel" className="ind-body" role="tabpanel" aria-labelledby="ind-tab-1">
-          <SalesKpis ctx={ctx} sales={sales} />
-          <YearCompareCard ctx={ctx} sales={sales} />
-          <SalesRateCard ctx={ctx} sales={sales} />
-          <SalesTable ctx={ctx} sales={sales} />
-          <SalesDetailsTable ctx={ctx} sales={sales} />
-        </div>
-      ) : tab === 3 ? (
-        <div key={generation} id="ind-tabpanel" className="ind-body" role="tabpanel" aria-labelledby="ind-tab-3">
-          <FxKpis ctx={ctx} rows={fxRecs} fx={fx} />
-          <FxRateCard ctx={ctx} fx={fx} />
-          <FxDetailsTable ctx={ctx} records={fxRecs} />
-        </div>
-      ) : tab > 0 ? (
-        <div id="ind-tabpanel" className="ind-body" role="tabpanel" aria-labelledby={`ind-tab-${tab}`}>
-          <Panel title={TABS[tab].label} state="empty" emptyText="محتوای این بخش به‌زودی اضافه می‌شود.">
-            {null}
-          </Panel>
-        </div>
-      ) : (
-        <div key={generation} id="ind-tabpanel" className="ind-body" role="tabpanel" aria-labelledby="ind-tab-0">
-          <KpiCards ctx={ctx} />
-          <TrendCard ctx={ctx} />
-          <CompositionCard ctx={ctx} />
-          <ShareCard ctx={ctx} />
-          <div className="ind-two">
-            <SplitCard ctx={ctx} />
-            <CumulativeCard ctx={ctx} />
-          </div>
-          <RateCard ctx={ctx} />
-          <BridgeCard ctx={ctx} />
-          <DetailsTable ctx={ctx} />
-        </div>
-=======
       <PageHeader
         title={qualityOpen ? 'پوشش داده و کنترل کیفیت' : route.label}
         description={qualityOpen ? 'پایش استخراج جدول‌های کدال، نسخه‌های گزارش و کنترل‌های کیفی از ۱۳۹۵/۰۷ تا ۱۴۰۵/۰۶' : 'گزارش فعالیت ماهانه شرکت‌ها در کدال'}
@@ -250,7 +155,7 @@ export function IndustryPage() {
               </>
             ) : (
               <>
-                <FileText size={16} aria-hidden="true" />
+                <ClipboardCheck size={16} aria-hidden="true" />
                 پوشش داده و کنترل کیفیت
               </>
             )}
@@ -346,7 +251,6 @@ export function IndustryPage() {
             </div>
           )}
         </>
->>>>>>> scm-v1/main
       )}
     </div>
   )

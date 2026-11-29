@@ -61,7 +61,12 @@ function Tile({ k, i }: { k: Kpi; i: number }) {
 
 export function KpiStrip() {
   return (
-    <Panel title="شاخص‌های کلیدی زنجیره تأمین" index={0} className="kpi-panel">
+    <Panel
+      title="شاخص‌های کلیدی زنجیره تأمین"
+      index={0}
+      className="kpi-panel"
+      guide="خلاصه وضعیت امروز: هشدارهای باز، تحویل به‌موقع، اقلام زیر حد ایمن و ارزش کل تجارت."
+    >
       <div className="kpi-grid">
         {kpis.map((k, i) => (
           <Tile key={k.id} k={k} i={i} />

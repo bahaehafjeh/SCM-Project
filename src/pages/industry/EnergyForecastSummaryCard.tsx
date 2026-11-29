@@ -19,7 +19,7 @@ export function EnergyForecastSummaryCard({ ctx, energy }: { ctx: CardCtx; energ
       state={stateOf(ctx, !!f)}
       title={`پیش‌بینی مصرف تا پایان سال مالی${end ? ` — ${faDigits(end)}` : ''}`}
       subtitle="مصرف از ابتدای سال به‌اضافه مانده پیش‌بینی‌شده در همین گزارش"
-      guide="مقادیر واقعی مصرف از ابتدای سال مالی تا ماه پایان به همراه مانده پیش‌بینی‌شده توسط شرکت در گزارش کدال؛ این پیش‌بینی برآورد مدل سامانه نیست."
+      guide="مصرف واقعی از ابتدای سال مالی تا این ماه در کنار مانده پیش‌بینی شرکت در کدال."
       actions={
         f && (
           <a className="ind-efsum__src" href="https://codal.ir" target="_blank" rel="noreferrer">

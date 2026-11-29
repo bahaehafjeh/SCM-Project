@@ -143,7 +143,7 @@ export const shipments = {
     { id: 'delayed', label: 'با تأخیر', count: 11, tone: 'warning' },
     { id: 'disrupted', label: 'دچار اختلال', count: 4, tone: 'danger' },
   ] as const,
-  definition: 'با تأخیر: بیش از ۲۴ ساعت دیرتر از برنامه به اسکله مقصد · دچار اختلال: بیش از ۲۴ ساعت بی‌خبری از موقعیت یا توقف حرکت',
+  definition: 'با تأخیر: بیش از ۲۴ ساعت دیرکرد · دچار اختلال: توقف حرکت یا قطع اطلاعات بیش از ۲۴ ساعت.',
 }
 
 // ── Alerts: see ./alerts (re-exported so existing imports keep working) ──────

@@ -416,7 +416,7 @@ function ScenarioWorkspace({ alert, detail, m, draft: raw, from, navigate, title
                 <span className="ov-guide" tabIndex={0} aria-label="راهنما" aria-describedby="scn-chart-guide">
                   <Info size={16} aria-hidden="true" />
                   <span id="scn-chart-guide" role="tooltip" className="ov-guide__pop">
-                    خط پررنگ سناریوی انتخاب‌شده است و نوار رنگی دورش بازهٔ برآوردی. نشانگر را روی نمودار ببرید تا عدد هر سناریو در آن روز را ببینید.
+                    خط پررنگ سناریوی انتخاب‌شده و نوار کمرنگ دامنه برآوردی آن را نشان می‌دهد.
                   </span>
                 </span>
               </h3>

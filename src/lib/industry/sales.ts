@@ -433,8 +433,6 @@ export function salesRecordsCsv(rows: SalesRecord[]): string {
   const lines = rows.map((r) => [r.month, r.product, r.type, r.unit, r.qty, r.qtyChangePct, r.rateMr, r.rateChangePct, r.amountBr, r.amountChangePct, r.usdThousand, r.usdChangePct, r.usdPerUnit, 'نمونه'])
   return '﻿' + [head, ...lines].map((l) => l.map(csvCell).join(',')).join('\n')
 }
-<<<<<<< HEAD
-=======
 
 // ── «فروش ماهانه»: breakdown by market type (returns and discounts below zero) ──
 export type MonthlySalesMode = 'monthly' | 'cumulative'
@@ -601,4 +599,3 @@ export function productionVsSalesRows(s: SalesSet, ds: Dataset, r: Range, produc
 }
 
 
->>>>>>> scm-v1/main

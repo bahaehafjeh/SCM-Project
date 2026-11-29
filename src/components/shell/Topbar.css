@@ -128,7 +128,7 @@
   inset-inline-end: 0;
   top: calc(100% + var(--space-8));
   z-index: 30;
-  width: 280px;
+  width: min(280px, calc(100vw - 32px));
   padding: var(--space-12) var(--space-16);
   border: 1px solid var(--color-border);
   border-radius: var(--rounded-xl);
@@ -161,8 +161,18 @@
   }
 }
 @media (max-width: 767px) {
+  .tb-crumbs {
+    min-width: 0;
+    overflow: hidden;
+  }
   .tb-crumbs li:not([aria-current]) {
     display: none;
+  }
+  .tb-crumbs [aria-current='page'] {
+    display: block;
+    max-width: 38vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tb-btn__label {
     display: none;
@@ -175,6 +185,7 @@
   .tb-actions .route-search {
     width: auto;
     flex: 1;
+    min-width: 0;
   }
 }
 

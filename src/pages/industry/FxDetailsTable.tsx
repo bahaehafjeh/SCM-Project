@@ -96,6 +96,7 @@ export function FxDetailsTable({ ctx, records }: { ctx: CardCtx; records: FxReco
       emptyText="برای این بازه و سال داده‌ای ثبت نشده است."
       title="جدول جزئیات منابع و مصارف ارزی"
       subtitle="ردیف‌های هر بخش، شرح و ارز؛ تغییرها نسبت به همان ردیف در ماه قبل"
+      guide="جزئیات ماهانه منابع و مصارف به تفکیک ارز همراه با نرخ گزارش‌شده و مانده پیش‌بینی."
       actions={
         <div className="ind-tactions">
           <button type="button" className="ind-btn ind-btn--sm ind-btn--soft" onClick={() => download(rows)} disabled={!rows.length}>

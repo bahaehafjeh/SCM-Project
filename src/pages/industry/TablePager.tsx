@@ -21,10 +21,31 @@ export function TableChange({ v }: { v: number | null }) {
 export const Num = ({ v, d = 0 }: { v: number | null; d?: number }) => (v == null ? <span className="ind-muted">—</span> : <span className="n">{fa(v, d)}</span>)
 
 /** The tables' footer: «صفحه x از y», rows per page, and the page numbers */
-export function TablePager({ page, pages, size, disabled, onPage, onSize }: { page: number; pages: number; size: PageSize; disabled: boolean; onPage: (p: number) => void; onSize: (s: PageSize) => void }) {
+export function TablePager<S extends number = PageSize>({
+  page,
+  pages,
+  size,
+  sizes,
+  unitLabel,
+  disabled,
+  onPage,
+  onSize,
+}: {
+  page: number
+  pages: number
+  size: S
+  sizes?: readonly S[]
+  unitLabel?: string
+  disabled: boolean
+  onPage: (p: number) => void
+  onSize: (s: S) => void
+}) {
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const sizeBtn = useRef<HTMLButtonElement>(null)
+  const options = (sizes ?? PAGE_SIZES) as readonly S[]
+  const sizeText = (s: S) => (unitLabel ? `${fa(s)} ${unitLabel}` : `${fa(s)} / صفحه`)
+
   useEffect(() => {
     if (!menu) return
     const key = (e: KeyboardEvent) => {
@@ -47,12 +68,12 @@ export function TablePager({ page, pages, size, disabled, onPage, onSize }: { pa
         </span>
         <div ref={menuRef} className="ind-pos">
           <button ref={sizeBtn} type="button" className="ind-btn ind-btn--sm ind-size" aria-haspopup="listbox" aria-expanded={menu} disabled={disabled} onClick={() => setMenu(!menu)}>
-            {fa(size)} / صفحه
+            {sizeText(size)}
             <ChevronDown size={16} aria-hidden="true" />
           </button>
           {menu && (
             <ul className="ind-menu ind-menu--up" role="listbox" aria-label="تعداد در صفحه">
-              {PAGE_SIZES.map((s) => (
+              {options.map((s) => (
                 <li key={s} role="option" aria-selected={s === size}>
                   <button
                     type="button"
@@ -63,7 +84,7 @@ export function TablePager({ page, pages, size, disabled, onPage, onSize }: { pa
                       sizeBtn.current?.focus()
                     }}
                   >
-                    {fa(s)} / صفحه
+                    {sizeText(s)}
                   </button>
                 </li>
               ))}

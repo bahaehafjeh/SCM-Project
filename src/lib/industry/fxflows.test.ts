@@ -4,11 +4,7 @@ import { parseCsv } from './data'
 import { DEFAULT_RANGE, indexRecords, totalsOf } from './derive'
 import { sampleHistory } from './sample'
 import { fxSeries } from './fx'
-<<<<<<< HEAD
-import { fxCsv, fxKpis, fxRecords, fxTableRows, fxYearCounts } from './fxflows'
-=======
 import { fxBalanceRows, fxBalanceYears, fxCsv, fxKpis, fxRecords, fxTableRows, fxUseTrendRows, fxYearCounts } from './fxflows'
->>>>>>> scm-v1/main
 import { sampleSales } from './sales'
 
 const real = parseCsv(csv)
@@ -42,8 +38,6 @@ describe('«منابع و مصارف ارزی»', () => {
     expect(fxYearCounts(rows, ds, DEFAULT_RANGE).reduce((a, y) => a + y.n, 0)).toBe(t.length)
     expect(fxCsv(t).split('\n')).toHaveLength(t.length + 1)
   })
-<<<<<<< HEAD
-=======
   it('builds 4-item FX use trends honoring global unit and keeping missing USD months null', () => {
     const usd = fxUseTrendRows(rows, ds, DEFAULT_RANGE, 'amount', 'usd')
     const mr = fxUseTrendRows(rows, ds, DEFAULT_RANGE, 'amount', 'mr')
@@ -66,7 +60,6 @@ describe('«منابع و مصارف ارزی»', () => {
     expect(years.length).toBeGreaterThan(1)
     expect(years.every((y) => !y.hatched && y.net != null)).toBe(true)
   })
->>>>>>> scm-v1/main
 })
 
 describe('the rate KPI and the rate chart agree', () => {
