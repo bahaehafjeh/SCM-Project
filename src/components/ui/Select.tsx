@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, Search, X } from 'lucide-react'
 import './Select.css'
 
 export interface SelectOption {
@@ -77,7 +77,11 @@ export function Select({
       if (shown[active]) pick(shown[active].value)
     } else if (e.key === 'Escape') {
       e.preventDefault()
-      close()
+      if (query) {
+        setQuery('')
+      } else {
+        close()
+      }
     } else if (e.key === 'Tab') {
       setOpen(false)
     }
@@ -101,24 +105,41 @@ export function Select({
       </button>
       {open && (
         <div className="ds-select__pop">
-          <input
-            ref={searchRef}
-            type="text"
-            className="ds-select__search"
-            placeholder={searchPlaceholder}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setActive(0)
-            }}
-            onKeyDown={onSearchKey}
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={`${id}-list`}
-            aria-activedescendant={shown[active] ? `${id}-${shown[active].value}` : undefined}
-            aria-label={searchPlaceholder}
-            autoComplete="off"
-          />
+          <div className="ds-select__searchwrap">
+            <Search size={14} className="ds-select__searchicon" aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="text"
+              className="ds-select__search"
+              placeholder={searchPlaceholder}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActive(0)
+              }}
+              onKeyDown={onSearchKey}
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={`${id}-list`}
+              aria-activedescendant={shown[active] ? `${id}-${shown[active].value}` : undefined}
+              aria-label={searchPlaceholder}
+              autoComplete="off"
+            />
+            {query && (
+              <button
+                type="button"
+                className="ds-select__searchclear"
+                aria-label="پاک کردن جستجو"
+                onClick={() => {
+                  setQuery('')
+                  setActive(0)
+                  searchRef.current?.focus()
+                }}
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            )}
+          </div>
           <ul id={`${id}-list`} role="listbox" aria-label={label} className="ds-select__list">
             {shown.map((o, i) => (
               <li

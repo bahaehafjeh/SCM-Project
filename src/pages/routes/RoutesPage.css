@@ -293,10 +293,28 @@
   gap: var(--space-6);
   height: 34px;
   margin-block-end: var(--space-6);
-  padding-inline: var(--space-8);
-  border: 1px solid var(--color-border);
+  padding-inline: var(--space-10, 10px);
+  border: 1px solid transparent;
   border-radius: var(--rounded-lg);
+  background: var(--color-muted);
   color: var(--color-muted-foreground);
+  transition:
+    border-color 160ms var(--ext-ease),
+    background-color 160ms var(--ext-ease),
+    color 160ms var(--ext-ease);
+}
+.rfield__search:hover:not(:focus-within),
+.rsearch:hover:not(:focus-within) {
+  background: color-mix(in srgb, var(--brand-neutrals-200) 38%, var(--color-muted));
+}
+.rfield__search:focus-within,
+.rsearch:focus-within {
+  border-color: color-mix(in srgb, var(--brand-shades-300) 65%, var(--color-border));
+  background: var(--rcard);
+}
+.rfield__search:focus-within svg,
+.rsearch:focus-within svg {
+  color: var(--ext-primary-strong);
 }
 .rfield__search input,
 .rsearch input {
@@ -306,6 +324,13 @@
   background: none;
   color: var(--color-foreground);
   font: inherit;
+  font-size: var(--type-paragraph-mini-size);
+  outline: none;
+}
+.routes-page .rfield__search input:focus,
+.routes-page .rfield__search input:focus-visible,
+.routes-page .rsearch input:focus,
+.routes-page .rsearch input:focus-visible {
   outline: none;
 }
 .rfield__none {
@@ -1480,6 +1505,7 @@
   text-align: start;
 }
 .rgoods thead th {
+  padding-block: 14px;
   color: var(--color-muted-foreground);
   font-weight: 500;
 }
@@ -1552,6 +1578,7 @@
 .rtable thead th {
   position: sticky;
   inset-block-start: 0;
+  padding: 14px var(--space-8);
   background: var(--rcard);
 }
 .rtable thead button {

@@ -442,6 +442,7 @@
   text-align: start;
 }
 .actcmp thead th {
+  padding: 14px var(--space-8);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
   font-weight: 500;

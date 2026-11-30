@@ -66,7 +66,7 @@ function KpiBody({ k, id, unit, months }: { k: Kpi; id: KpiId; unit: string; mon
       cursor={false}
       position={{ y: -84 }}
       allowEscapeViewBox={{ x: true, y: true }}
-      wrapperStyle={{ zIndex: 15 }}
+      wrapperStyle={{ zIndex: 95 }}
       content={({ active, payload }) => <Tip active={active} label={payload?.[0] ? String(payload[0].payload.tip) : null} items={payload?.[0] && payload[0].value != null ? [{ key: 'v', name: m.label, color: m.color, value: `${fa(Number(payload[0].value), m.d)} ${unit}` }] : []} />}
     />
   )

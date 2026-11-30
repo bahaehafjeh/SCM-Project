@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -16,6 +16,8 @@ import {
   Eye,
   FileText,
   Funnel,
+  Info,
+  Lightbulb,
   MousePointerClick,
   RefreshCw,
   Search,
@@ -382,7 +384,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
   const [hoverStop, setHoverStop] = useState<string | null>(null)
   const [legendOpen, setLegendOpen] = useState(false)
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null)
+  const [hoveredTip, setHoveredTip] = useState<{ key: string; cell: CoverageYearCell; anchor: HTMLElement } | null>(null)
 
   // Filters, sorting, year range & pagination (20 items first page)
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>([])
@@ -578,7 +580,8 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
   // Reset to page 1 when filters/sort/range/view change
   useEffect(() => {
     setPage(1)
-  }, [selectedSymbols, statusFilter, sortMode, yearFrom, yearTo, view])
+    setHoveredTip(null)
+  }, [selectedSymbols, statusFilter, sortMode, yearFrom, yearTo, view, activeTab])
 
   const getCellByKey = (key: string): CoverageYearCell | null =>
     model.byKey.get(key) ?? extraPreview.byKey.get(key) ?? null
@@ -826,7 +829,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                   cursor={false}
                   position={{ y: -84 }}
                   allowEscapeViewBox={{ x: true, y: true }}
-                  wrapperStyle={{ zIndex: 35 }}
+                  wrapperStyle={{ zIndex: 95 }}
                   content={({ active, payload }) => {
                     const row = payload?.[0]?.payload as (typeof yearSeries)[number] | undefined
                     return (
@@ -882,7 +885,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                   cursor={false}
                   position={{ y: -84 }}
                   allowEscapeViewBox={{ x: true, y: true }}
-                  wrapperStyle={{ zIndex: 35 }}
+                  wrapperStyle={{ zIndex: 95 }}
                   content={({ active, payload }) => {
                     const row = payload?.[0]?.payload as (typeof yearSeries)[number] | undefined
                     return (
@@ -932,7 +935,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                   cursor={false}
                   position={{ y: -84 }}
                   allowEscapeViewBox={{ x: true, y: true }}
-                  wrapperStyle={{ zIndex: 35 }}
+                  wrapperStyle={{ zIndex: 95 }}
                   content={({ active, payload }) => {
                     const row = payload?.[0]?.payload as (typeof tableCheckSeries)[number] | undefined
                     return (
@@ -1424,15 +1427,6 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                         <strong>نماد</strong>
                         <span className="ind-cov-uhead__count n">({fa(filteredUnifiedRows.length)})</span>
                       </div>
-                      <span className="ind-cov-uhead__range">
-                        <span className="n">{faDigits(String(visibleYears[0]))}</span>
-                        {visibleYears.length > 1 && (
-                          <>
-                            <ArrowLeft size={11} className="ind-cov-uhead__arrow" aria-hidden="true" />
-                            <span className="n">{faDigits(String(visibleYears[visibleYears.length - 1]))}</span>
-                          </>
-                        )}
-                      </span>
                     </div>
 
                     {COVERAGE_TABLES.map((table) => (
@@ -1459,12 +1453,8 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                           aria-controls="cov-legend-popover"
                           onClick={() => setLegendOpen((v) => !v)}
                         >
-                          <span>راهنما</span>
-                          <span className="ind-cov-legendbtn__dots" aria-hidden="true">
-                            <span style={{ background: 'var(--raw-emerald-600)' }} />
-                            <span style={{ background: 'var(--raw-amber-400)' }} />
-                            <span style={{ background: 'var(--raw-red-600)' }} />
-                          </span>
+                          <Lightbulb size={13} className="ind-cov-legendbtn__icon" aria-hidden="true" />
+                          <span>راهنمای رنگ‌ها</span>
                         </button>
 
                         {legendOpen && (
@@ -1487,9 +1477,8 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                             </div>
 
                             <p className="ind-cov-legendpop__note">
-                              هر مربع نماینده‌ی <b>یک سال</b> (از{' '}
-                              <span className="n">{faDigits(String(MIN_YEAR))}</span> تا{' '}
-                              <span className="n">{faDigits(String(MAX_YEAR))}</span>) است؛ برای دیدن ۱۲ ماه و لینک کدال، روی هر مربع کلیک کنید.
+                              <Info size={13} className="ind-cov-legendpop__noteicon" aria-hidden="true" />
+                              <span>هر مربع یک سال است؛ برای مشاهده جزئیات کلیک کنید.</span>
                             </p>
 
                             <div className="ind-cov-spectrum__bar" role="group" aria-label="رنگ‌های وضعیت پوشش">
@@ -1539,7 +1528,19 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                           </div>
                         )}
                       </div>
-                      <span className="ind-cov-uhead__yearhint">هر خانه = ۱ سال</span>
+                      <div className="ind-cov-uhead__meta">
+                        <span className="ind-cov-uhead__yearhint">هر خانه = ۱ سال</span>
+                        <span className="ind-cov-uhead__sep" aria-hidden="true">·</span>
+                        <span className="ind-cov-uhead__range">
+                          <span className="n">{faDigits(String(visibleYears[0]))}</span>
+                          {visibleYears.length > 1 && (
+                            <>
+                              <ArrowLeft size={11} className="ind-cov-uhead__arrow" aria-hidden="true" />
+                              <span className="n">{faDigits(String(visibleYears[visibleYears.length - 1]))}</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -1580,7 +1581,6 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                                         statusFilter !== 'all' &&
                                         yc.statusCounts[statusFilter] <= 0
                                       const dimmed = dimmedByLegend || dimmedByStatus
-                                      const showTip = hoveredKey === key
 
                                       return (
                                         <div key={yc.year} className="ind-cov-grid__cellwrap">
@@ -1591,13 +1591,11 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                                             aria-pressed={isSelected}
                                             aria-label={`${table.label}، ${row.shortName}، سال ${faDigits(String(yc.year))}: وضعیت غالب ${st.label} (${fa(yc.extractedCount)} از ${fa(yc.totalMonths)} ماه استخراج شده)`}
                                             onClick={() => toggleYearCell(key)}
-                                            onMouseEnter={() => setHoveredKey(key)}
-                                            onMouseLeave={() => setHoveredKey((cur) => (cur === key ? null : cur))}
-                                            onFocus={() => setHoveredKey(key)}
-                                            onBlur={() => setHoveredKey((cur) => (cur === key ? null : cur))}
+                                            onMouseEnter={(e) => setHoveredTip({ key, cell: yc, anchor: e.currentTarget })}
+                                            onMouseLeave={() => setHoveredTip((cur) => (cur?.key === key ? null : cur))}
+                                            onFocus={(e) => setHoveredTip({ key, cell: yc, anchor: e.currentTarget })}
+                                            onBlur={() => setHoveredTip((cur) => (cur?.key === key ? null : cur))}
                                           />
-
-                                          {showTip && <YearHoverTip cell={yc} />}
                                         </div>
                                       )
                                     })}
@@ -1753,7 +1751,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                               : activeMonthCell.status === 'needs_review'
                                 ? 'var(--raw-amber-700)'
                                 : activeMonthCell.status === 'no_table'
-                                  ? 'var(--raw-orange-700)'
+                                  ? 'var(--raw-orange-500)'
                                   : activeMonthCell.status === 'failed'
                                     ? 'var(--raw-red-600)'
                                     : 'var(--color-muted-foreground)',
@@ -1827,13 +1825,70 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
           </div>,
           document.body,
         )}
+      {hoveredTip && (
+        <YearHoverTip
+          cell={hoveredTip.cell}
+          anchor={hoveredTip.anchor}
+          onDismiss={() => setHoveredTip(null)}
+        />
+      )}
     </div>
   )
 }
 
-function YearHoverTip({ cell }: { cell: CoverageYearCell }) {
-  return (
-    <div className="ind-cov-tip" role="tooltip">
+function YearHoverTip({
+  cell,
+  anchor,
+  onDismiss,
+}: {
+  cell: CoverageYearCell
+  anchor: HTMLElement
+  onDismiss: () => void
+}) {
+  const tipRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; left: number; placeBelow: boolean } | null>(null)
+
+  useLayoutEffect(() => {
+    const update = () => {
+      if (!anchor.isConnected) {
+        onDismiss()
+        return
+      }
+      const rect = anchor.getBoundingClientRect()
+      const tipW = tipRef.current?.offsetWidth || 224
+      const tipH = tipRef.current?.offsetHeight || 128
+      const idealLeft = rect.left + rect.width / 2 - tipW / 2
+      const left = Math.min(Math.max(12, idealLeft), Math.max(12, window.innerWidth - tipW - 12))
+      const safeTop = 76
+      const fitsAbove = rect.top - tipH - 8 >= safeTop
+      const fitsBelow = rect.bottom + tipH + 8 <= window.innerHeight - 12
+      const placeBelow = !fitsAbove && (fitsBelow || window.innerHeight - rect.bottom > rect.top - safeTop)
+      const top = placeBelow
+        ? Math.min(window.innerHeight - tipH - 12, rect.bottom + 8)
+        : Math.max(12, rect.top - tipH - 8)
+      setPos({ top, left, placeBelow })
+    }
+    update()
+    window.addEventListener('scroll', onDismiss, true)
+    window.addEventListener('resize', onDismiss)
+    return () => {
+      window.removeEventListener('scroll', onDismiss, true)
+      window.removeEventListener('resize', onDismiss)
+    }
+  }, [anchor, cell, onDismiss])
+
+  return createPortal(
+    <div
+      ref={tipRef}
+      dir="rtl"
+      className={`ind-cov-tip ${pos?.placeBelow ? 'is-below' : 'is-above'}`}
+      role="tooltip"
+      style={
+        pos
+          ? { top: pos.top, left: pos.left }
+          : { top: 0, left: 0, visibility: 'hidden' }
+      }
+    >
       <div className="ind-cov-tip__head">
         <strong>{cell.symbol.split(' — ')[0]}</strong>
         <span className="ind-cov-tip__yr">
@@ -1860,6 +1915,7 @@ function YearHoverTip({ cell }: { cell: CoverageYearCell }) {
       <p className="chart-tip__foot ind-cov-tip__hint">
         <MousePointerClick size={13} aria-hidden="true" /> کلیک برای دیدن ماه‌ها
       </p>
-    </div>
+    </div>,
+    document.body,
   )
 }

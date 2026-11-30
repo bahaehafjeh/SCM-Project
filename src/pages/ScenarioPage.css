@@ -317,7 +317,7 @@
   font-size: var(--type-paragraph-small-size);
 }
 .scn-table thead th {
-  padding: var(--space-10, 10px) var(--space-12);
+  padding: 14px var(--space-12);
   border-bottom: 1px solid var(--color-unofficial-border-1);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
@@ -1377,7 +1377,7 @@
   width: 40px;
 }
 .scn-table--v4 thead th {
-  padding: var(--space-10, 10px) var(--space-8);
+  padding: 14px var(--space-8);
   background: var(--color-unofficial-accent-0);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
@@ -1975,6 +1975,7 @@
   width: 44px;
 }
 .scn-table--v5 thead th {
+  padding-block: 14px;
   background: var(--color-muted);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);

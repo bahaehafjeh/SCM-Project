@@ -78,31 +78,74 @@
     transform: translateY(-4px) scale(0.98);
   }
 }
-/* Search: a soft filled field, clearly apart from the options; on focus a thin brand edge (no thick ring) */
+/* Search: a soft filled field with subtle focus border (no harsh outline ring) */
+.ds-select__searchwrap {
+  position: relative;
+  margin-block-end: var(--space-8);
+}
+.ds-select__searchicon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--s10, 10px);
+  color: var(--color-muted-foreground);
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: color 160ms var(--ext-ease);
+}
+.ds-select__searchwrap:focus-within .ds-select__searchicon {
+  color: var(--ext-primary-strong);
+}
 .ds-select__search {
   width: 100%;
   height: 34px;
-  margin-block-end: var(--space-8);
-  padding: 0 var(--space-10, 10px);
-  border: 0;
+  padding-inline: 30px 28px;
+  border: 1px solid transparent;
   border-radius: var(--rounded-lg);
   background: var(--color-muted);
+  box-shadow: none;
   color: var(--color-foreground);
   font: inherit;
   font-size: var(--type-paragraph-mini-size);
   outline: none;
   transition:
-    box-shadow 160ms var(--ext-ease),
+    border-color 160ms var(--ext-ease),
     background-color 160ms var(--ext-ease);
+}
+.ds-select__search:hover:not(:focus) {
+  background: color-mix(in srgb, var(--brand-neutrals-200) 38%, var(--color-muted));
 }
 .ds-select__search:focus,
 .ds-select__search:focus-visible {
   outline: none;
+  border-color: color-mix(in srgb, var(--brand-shades-300) 65%, var(--color-border));
   background: var(--color-card);
-  box-shadow: inset 0 0 0 1px var(--brand-shades-400);
+  box-shadow: none;
 }
 .ds-select__search::placeholder {
   color: var(--color-muted-foreground);
+}
+.ds-select__searchclear {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--color-muted-foreground);
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ext-ease),
+    color 140ms var(--ext-ease);
+}
+.ds-select__searchclear:hover {
+  background: var(--color-unofficial-border-1, rgb(0 0 0 / 0.06));
+  color: var(--color-foreground);
 }
 .ds-select__list {
   display: grid;

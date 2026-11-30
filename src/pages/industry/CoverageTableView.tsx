@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   ChevronDown,
@@ -103,6 +104,14 @@ interface NonExtractedGroupItem {
   monthKeySet: Set<string>
 }
 
+interface StatusBreakdownSegment {
+  status: CoverageStatus
+  label: string
+  color: string
+  count: number
+  pct: number
+}
+
 interface NonExtractedSymbolGroup {
   symbol: string
   shortName: string
@@ -112,8 +121,7 @@ interface NonExtractedSymbolGroup {
   distinctStatusesCount: number
   singleTableLabel: string | null
   singleStatus: CoverageStatus | null
-  primaryDescription: string
-  otherItemsCount: number
+  statusBreakdown: StatusBreakdownSegment[]
 }
 
 interface MatrixCardData {
@@ -158,7 +166,7 @@ function statusColorTone(status: CoverageStatus): string {
     case 'needs_review':
       return 'var(--raw-amber-700)'
     case 'no_table':
-      return 'var(--raw-orange-700)'
+      return 'var(--raw-orange-500)'
     case 'failed':
       return 'var(--raw-red-600)'
     case 'unprocessed':
@@ -284,21 +292,23 @@ export function CoverageTableView({
 
     const cellRect = cellEl.getBoundingClientRect()
     const bodyRect = bodyEl.getBoundingClientRect()
-    const cardWidth = Math.min(264, Math.max(240, bodyRect.width - 24))
-    const cardHeight = matrixCardRef.current?.offsetHeight || 156
+    const cardWidth = Math.min(272, Math.max(236, Math.min(window.innerWidth - 24, bodyRect.width - 12)))
+    const cardHeight = matrixCardRef.current?.offsetHeight || 164
 
-    const minLeft = Math.max(12, bodyRect.left + 8)
-    const maxLeft = Math.max(minLeft, Math.min(window.innerWidth - cardWidth - 12, bodyRect.right - cardWidth - 8))
+    const minLeft = 12
+    const maxLeft = Math.max(minLeft, window.innerWidth - cardWidth - 12)
     const idealLeft = cellRect.left + cellRect.width / 2 - cardWidth / 2
     const left = Math.min(Math.max(minLeft, idealLeft), maxLeft)
 
-    const safeTopBound = Math.max(12, bodyRect.top + 30)
-    const safeBottomBound = Math.min(window.innerHeight - 12, bodyRect.bottom - 8)
+    const safeTopBound = window.innerWidth >= 1024 ? 76 : 12
+    const safeBottomBound = window.innerHeight - 12
     const fitsAbove = cellRect.top - 8 - cardHeight >= safeTopBound
     const fitsBelow = cellRect.bottom + 8 + cardHeight <= safeBottomBound
 
     const placeBelow = !fitsAbove && (fitsBelow || safeBottomBound - cellRect.bottom > cellRect.top - safeTopBound)
-    const top = placeBelow ? cellRect.bottom + 8 : cellRect.top - 8
+    const top = placeBelow
+      ? Math.min(safeBottomBound - cardHeight, cellRect.bottom + 8)
+      : Math.max(safeTopBound + cardHeight, cellRect.top - 8)
 
     setCardPos({ top, left, width: cardWidth, placeBelow })
   }, [activeCard])
@@ -312,9 +322,11 @@ export function CoverageTableView({
     const bodyEl = dpanelBodyRef.current
     const onScrollOrResize = () => updateCardPosition()
     bodyEl?.addEventListener('scroll', onScrollOrResize, { passive: true })
+    window.addEventListener('scroll', onScrollOrResize, { passive: true, capture: true })
     window.addEventListener('resize', onScrollOrResize)
     return () => {
       bodyEl?.removeEventListener('scroll', onScrollOrResize)
+      window.removeEventListener('scroll', onScrollOrResize, { capture: true })
       window.removeEventListener('resize', onScrollOrResize)
     }
   }, [activeCard, updateCardPosition])
@@ -354,9 +366,43 @@ export function CoverageTableView({
   const [nonExtOpen, setNonExtOpen] = useState(false)
   const [nonExtExpandedSyms, setNonExtExpandedSyms] = useState<Set<string>>(() => new Set())
   const [nonExtTableFilter, setNonExtTableFilter] = useState<TableFilter>('all')
+  const [nonExtTableMenuOpen, setNonExtTableMenuOpen] = useState(false)
+  const nonExtTableMenuRef = useRef<HTMLDivElement>(null)
+  const nonExtTableBtnRef = useRef<HTMLButtonElement>(null)
   const [nonExtQuery, setNonExtQuery] = useState('')
   const [nonExtPage, setNonExtPage] = useState(1)
   const [nonExtPageSize, setNonExtPageSize] = useState<PageSize>(10)
+  const [nonExtStatusTip, setNonExtStatusTip] = useState<{ group: NonExtractedSymbolGroup; anchor: HTMLElement } | null>(null)
+
+  const activeNonExtTableLabel = useMemo(
+    () =>
+      nonExtTableFilter === 'all'
+        ? 'همه جدول‌ها'
+        : (COVERAGE_TABLES.find((t) => t.id === nonExtTableFilter)?.label ?? 'همه جدول‌ها'),
+    [nonExtTableFilter],
+  )
+
+  useEffect(() => {
+    if (!nonExtTableMenuOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!nonExtTableMenuRef.current?.contains(e.target as Node)) {
+        setNonExtTableMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setNonExtTableMenuOpen(false)
+        nonExtTableBtnRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [nonExtTableMenuOpen])
 
   // Build symbol parent-child table groups; parent totals always equal exact sum of displayed child tables
   const symbolGroups = useMemo<SymbolGroupModel[]>(() => {
@@ -632,32 +678,40 @@ export function CoverageTableView({
       bySym.set(item.symbol, list)
     }
 
+    const statusOrder = new Map<CoverageStatus, number>(COVERAGE_STATUSES.map((s, idx) => [s.id, idx]))
     const result: NonExtractedSymbolGroup[] = []
     for (const [symbol, items] of bySym.entries()) {
       const tableOrder = new Map<CoverageTableId, number>(COVERAGE_TABLES.map((t, idx) => [t.id, idx]))
       items.sort((a, b) => (tableOrder.get(a.tableId) ?? 0) - (tableOrder.get(b.tableId) ?? 0))
       const tablesSeen = new Set(items.map((i) => i.tableId))
-      const statusesSeen = new Set(items.map((i) => i.status))
-      const totalMonths = items.reduce((acc, i) => acc + i.months.length, 0)
-      let primaryItem = items[0]
+      const statusCounts = new Map<CoverageStatus, number>()
+      let totalMonths = 0
       for (const it of items) {
-        const itHasDesc = it.description && it.description !== '—'
-        const primaryHasDesc = primaryItem.description && primaryItem.description !== '—'
-        if ((itHasDesc && !primaryHasDesc) || (itHasDesc === primaryHasDesc && it.months.length > primaryItem.months.length)) {
-          primaryItem = it
-        }
+        totalMonths += it.months.length
+        statusCounts.set(it.status, (statusCounts.get(it.status) ?? 0) + it.months.length)
       }
+      const statusBreakdown: StatusBreakdownSegment[] = [...statusCounts.entries()]
+        .sort((a, b) => b[1] - a[1] || (statusOrder.get(a[0]) ?? 0) - (statusOrder.get(b[0]) ?? 0))
+        .map(([status, count]) => {
+          const def = COVERAGE_STATUS_MAP[status]
+          return {
+            status,
+            label: def.label,
+            color: def.color,
+            count,
+            pct: totalMonths > 0 ? Math.round((count / totalMonths) * 100) : 0,
+          }
+        })
       result.push({
         symbol,
         shortName: items[0].shortName,
         items,
         totalMonths,
         distinctTablesCount: tablesSeen.size,
-        distinctStatusesCount: statusesSeen.size,
+        distinctStatusesCount: statusCounts.size,
         singleTableLabel: tablesSeen.size === 1 ? items[0].tableLabel : null,
-        singleStatus: statusesSeen.size === 1 ? items[0].status : null,
-        primaryDescription: primaryItem.description,
-        otherItemsCount: Math.max(0, items.length - 1),
+        singleStatus: statusCounts.size === 1 ? items[0].status : null,
+        statusBreakdown,
       })
     }
     return result
@@ -742,7 +796,13 @@ export function CoverageTableView({
                       return (
                         <tbody key={group.symbol} className={isExpanded ? 'is-expanded' : undefined}>
                           {/* Parent Summary Symbol Row */}
-                          <tr className={`ind-cov-tparent ${isExpanded ? 'is-expanded' : ''}`}>
+                          <tr
+                            className={`ind-cov-tparent ${isExpanded ? 'is-expanded' : ''}`}
+                            onClick={(e) => {
+                              if ((e.target as HTMLElement).closest('button, a, input')) return
+                              toggleSymbolExpand(group.symbol)
+                            }}
+                          >
                             <td className="ind-cov-col-sym">
                               <button
                                 type="button"
@@ -868,8 +928,34 @@ export function CoverageTableView({
         </section>
 
         {/* Section 2: Aggregated «موارد استخراج‌نشده» (collapsed by default) */}
-        <section className="ov-panel ind-card ind-cov-nonextcard" aria-labelledby="cov-nonext-title">
-          <header className="ov-panel__head ind-cov-nonext__bar">
+        <section
+          className={`ov-panel ind-card ind-cov-nonextcard ${!nonExtOpen ? 'is-collapsed' : ''}`}
+          aria-labelledby="cov-nonext-title"
+          onClick={
+            !nonExtOpen
+              ? (e) => {
+                  if ((e.target as HTMLElement).closest('button, a, input')) return
+                  setDetail(null)
+                  resetMatrixCards()
+                  setNonExtOpen(true)
+                }
+              : undefined
+          }
+        >
+          <header
+            className="ov-panel__head ind-cov-nonext__bar"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('button, a, input')) return
+              if (!nonExtOpen) {
+                e.stopPropagation()
+                setDetail(null)
+                resetMatrixCards()
+                setNonExtOpen(true)
+              } else {
+                setNonExtOpen(false)
+              }
+            }}
+          >
             <div className="ov-panel__titles">
               <h2 id="cov-nonext-title" className="ov-panel__title">
                 موارد استخراج‌نشده
@@ -888,7 +974,15 @@ export function CoverageTableView({
                 aria-controls="cov-nonext-body"
                 aria-label={nonExtOpen ? 'بستن موارد استخراج‌نشده' : 'باز کردن موارد استخراج‌نشده'}
                 title={nonExtOpen ? 'بستن فهرست' : 'باز کردن فهرست'}
-                onClick={() => setNonExtOpen((v) => !v)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  const nextOpen = !nonExtOpen
+                  if (nextOpen) {
+                    setDetail(null)
+                    resetMatrixCards()
+                  }
+                  setNonExtOpen(nextOpen)
+                }}
               >
                 <ChevronDown
                   size={16}
@@ -932,30 +1026,57 @@ export function CoverageTableView({
                   )}
                 </div>
 
-                <div className="ind-cov-nonext__tablechips" role="group" aria-label="فیلتر نوع جدول">
+                <div ref={nonExtTableMenuRef} className="ind-pos ind-cov-nonext__tdrop">
                   <button
+                    ref={nonExtTableBtnRef}
                     type="button"
-                    className={`ind-chip ${nonExtTableFilter === 'all' ? 'is-on' : ''}`}
-                    onClick={() => {
-                      setNonExtTableFilter('all')
-                      setNonExtPage(1)
-                    }}
+                    className={`ind-field ${nonExtTableMenuOpen ? 'is-open' : ''}`}
+                    aria-haspopup="listbox"
+                    aria-expanded={nonExtTableMenuOpen}
+                    onClick={() => setNonExtTableMenuOpen((o) => !o)}
                   >
-                    همه جدول‌ها
+                    <span className="ind-field__label">جدول</span>
+                    <span className="ind-field__value">{activeNonExtTableLabel}</span>
+                    <ChevronDown size={16} className="ind-field__icon" aria-hidden="true" />
                   </button>
-                  {COVERAGE_TABLES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className={`ind-chip ${nonExtTableFilter === t.id ? 'is-on' : ''}`}
-                      onClick={() => {
-                        setNonExtTableFilter(t.id)
-                        setNonExtPage(1)
-                      }}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
+
+                  {nonExtTableMenuOpen && (
+                    <ul className="ind-menu ind-cov-nonext__tmenu" role="listbox" aria-label="فیلتر نوع جدول">
+                      <li role="option" aria-selected={nonExtTableFilter === 'all'}>
+                        <button
+                          type="button"
+                          className={nonExtTableFilter === 'all' ? 'is-on' : ''}
+                          onClick={() => {
+                            setNonExtTableFilter('all')
+                            setNonExtPage(1)
+                            setNonExtTableMenuOpen(false)
+                            nonExtTableBtnRef.current?.focus()
+                          }}
+                        >
+                          <span className="ind-menu__name">همه جدول‌ها</span>
+                        </button>
+                      </li>
+                      {COVERAGE_TABLES.map((t) => {
+                        const isOn = nonExtTableFilter === t.id
+                        return (
+                          <li key={t.id} role="option" aria-selected={isOn}>
+                            <button
+                              type="button"
+                              className={isOn ? 'is-on' : ''}
+                              onClick={() => {
+                                setNonExtTableFilter(t.id)
+                                setNonExtPage(1)
+                                setNonExtTableMenuOpen(false)
+                                nonExtTableBtnRef.current?.focus()
+                              }}
+                            >
+                              <span className="ind-menu__name">{t.label}</span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
                 </div>
               </div>
 
@@ -974,7 +1095,7 @@ export function CoverageTableView({
                           ماه
                         </th>
                         <th scope="col">وضعیت</th>
-                        <th scope="col">توضیحات</th>
+                        <th scope="col" aria-label="توضیحات" />
                       </tr>
                     </thead>
 
@@ -982,7 +1103,13 @@ export function CoverageTableView({
                       const isExpanded = nonExtExpandedSyms.has(symGroup.symbol)
                       return (
                         <tbody key={symGroup.symbol} className={isExpanded ? 'is-expanded' : undefined}>
-                          <tr className={`ind-cov-tparent ${isExpanded ? 'is-expanded' : ''}`}>
+                          <tr
+                            className={`ind-cov-tparent ${isExpanded ? 'is-expanded' : ''}`}
+                            onClick={(e) => {
+                              if ((e.target as HTMLElement).closest('button, a, input')) return
+                              toggleNonExtSym(symGroup.symbol)
+                            }}
+                          >
                             <td className="ind-cov-col-sym">
                               <button
                                 type="button"
@@ -1025,35 +1152,47 @@ export function CoverageTableView({
                                   {COVERAGE_STATUS_MAP[symGroup.singleStatus].label}
                                 </span>
                               ) : (
-                                <span className="ind-cov-tblcount">
-                                  <span className="n">{fa(symGroup.distinctStatusesCount)}</span> وضعیت
-                                </span>
+                                <div className="ind-cov-nonext__statuschart">
+                                  <div
+                                    className="ind-cov-nonext__segbar"
+                                    tabIndex={0}
+                                    role="img"
+                                    aria-label={symGroup.statusBreakdown
+                                      .map((s) => `${s.label}: ${fa(s.count)} ماه`)
+                                      .join('، ')}
+                                    onMouseEnter={(e) =>
+                                      setNonExtStatusTip({ group: symGroup, anchor: e.currentTarget })
+                                    }
+                                    onMouseLeave={() =>
+                                      setNonExtStatusTip((cur) => (cur?.group.symbol === symGroup.symbol ? null : cur))
+                                    }
+                                    onFocus={(e) => setNonExtStatusTip({ group: symGroup, anchor: e.currentTarget })}
+                                    onBlur={() =>
+                                      setNonExtStatusTip((cur) => (cur?.group.symbol === symGroup.symbol ? null : cur))
+                                    }
+                                  >
+                                    {symGroup.statusBreakdown.map((seg) => (
+                                      <span
+                                        key={seg.status}
+                                        className="ind-cov-nonext__seg"
+                                        style={{
+                                          flexGrow: seg.count,
+                                          backgroundColor: seg.color,
+                                        }}
+                                      />
+                                    ))}
+                                  </div>
+                                </div>
                               )}
                             </td>
-                            <td className="ind-cov-detailcol">
-                              <span className="ind-cov-nonext__hint">
-                                {symGroup.primaryDescription}
-                                {symGroup.otherItemsCount > 0 && (
-                                  <span className="ind-cov-nonext__more">
-                                    {' '}
-                                    (و <span className="n">{fa(symGroup.otherItemsCount)}</span> مورد دیگر)
-                                  </span>
-                                )}
-                              </span>
-                            </td>
+                            <td className="ind-cov-detailcol" />
                           </tr>
 
                           {isExpanded &&
                             (() => {
-                              const tableStats = new Map<CoverageTableId, { count: number; statuses: Set<CoverageStatus> }>()
+                              const tableCounts = new Map<CoverageTableId, number>()
                               for (const it of symGroup.items) {
-                                let entry = tableStats.get(it.tableId)
-                                if (!entry) {
-                                  entry = { count: 0, statuses: new Set<CoverageStatus>() }
-                                  tableStats.set(it.tableId, entry)
-                                }
-                                entry.count += 1
-                                entry.statuses.add(it.status)
+                                tableCounts.set(it.tableId, (tableCounts.get(it.tableId) ?? 0) + 1)
                               }
 
                               return symGroup.items.map((item, idx) => {
@@ -1061,10 +1200,7 @@ export function CoverageTableView({
                                 const next = idx < symGroup.items.length - 1 ? symGroup.items[idx + 1] : null
                                 const isTableStart = !prev || prev.tableId !== item.tableId
                                 const isTableEnd = !next || next.tableId !== item.tableId
-                                const tStat = tableStats.get(item.tableId)
-                                const tableItemCount = tStat?.count ?? 1
-                                const tableStatusCount = tStat?.statuses.size ?? 1
-                                const isTableMulti = tableItemCount > 1
+                                const tableItemCount = tableCounts.get(item.tableId) ?? 1
 
                                 const st = COVERAGE_STATUS_MAP[item.status]
                                 const isSelected =
@@ -1074,46 +1210,23 @@ export function CoverageTableView({
                                   detail.status === item.status &&
                                   detail.description === item.description
                                 const isLast = idx === symGroup.items.length - 1
-
-                                const tblCellClasses = [
-                                  'ind-cov-col-tbl',
-                                  'ind-cov-tchild__tbl',
-                                  isTableMulti ? 'is-table-multi' : '',
-                                  isTableStart ? 'is-table-start' : 'is-table-cont',
-                                  isTableEnd ? 'is-table-end' : '',
-                                ]
-                                  .filter(Boolean)
-                                  .join(' ')
+                                const isFinalTableOfGroup =
+                                  isTableStart && !symGroup.items.slice(idx).some((x) => x.tableId !== item.tableId)
 
                                 return (
-                                  <tr key={item.id} className={`ind-cov-tchild ${isLast ? 'is-last' : ''}`}>
+                                  <tr
+                                    key={item.id}
+                                    className={`ind-cov-tchild ${isTableEnd ? 'is-table-end' : 'is-table-mid'} ${isLast ? 'is-last' : ''}`}
+                                  >
                                     <td className="ind-cov-col-sym ind-cov-tchild__sym" aria-hidden="true" />
-                                    <td className={tblCellClasses} aria-label={isTableStart ? undefined : item.tableLabel}>
-                                      {isTableStart ? (
-                                        <div className="ind-cov-tchild__tblhead">
-                                          <span className="ind-cov-tchild__tblname">{item.tableLabel}</span>
-                                          {isTableMulti && (
-                                            <span className="ind-cov-tchild__tblmeta">
-                                              {tableStatusCount > 1 ? (
-                                                <>
-                                                  <span className="n">{fa(tableStatusCount)}</span> وضعیت
-                                                  {tableItemCount > tableStatusCount && (
-                                                    <>
-                                                      {' · '}
-                                                      <span className="n">{fa(tableItemCount)}</span> مورد
-                                                    </>
-                                                  )}
-                                                </>
-                                              ) : (
-                                                <>
-                                                  <span className="n">{fa(tableItemCount)}</span> علت مجزا
-                                                </>
-                                              )}
-                                            </span>
-                                          )}
-                                        </div>
-                                      ) : null}
-                                    </td>
+                                    {isTableStart && (
+                                      <td
+                                        rowSpan={tableItemCount}
+                                        className={`ind-cov-col-tbl ind-cov-tchild__tbl ${isFinalTableOfGroup ? 'is-final-tbl' : ''}`}
+                                      >
+                                        <span className="ind-cov-tchild__tblname">{item.tableLabel}</span>
+                                      </td>
+                                    )}
                                     <td className="ind-num">
                                       <button
                                         type="button"
@@ -1515,112 +1628,195 @@ export function CoverageTableView({
               </button>
             </footer>
 
-            {activeCard && (
-              <div
-                ref={matrixCardRef}
-                role={pinnedCard ? 'dialog' : 'tooltip'}
-                aria-label={`جزئیات ${activeCard.monthLabel}`}
-                className={`ind-cov-mxcard ${cardPos?.placeBelow ? 'is-below' : 'is-above'} ${pinnedCard ? 'is-pinned' : ''} ${cardPos ? 'is-ready' : ''}`}
-                style={
-                  cardPos
-                    ? {
-                        top: cardPos.top,
-                        left: cardPos.left,
-                        width: cardPos.width,
+            {activeCard &&
+              createPortal(
+                <div
+                  ref={matrixCardRef}
+                  dir="rtl"
+                  role={pinnedCard ? 'dialog' : 'tooltip'}
+                  aria-label={`جزئیات ${activeCard.monthLabel}`}
+                  className={`ind-cov-mxcard ${cardPos?.placeBelow ? 'is-below' : 'is-above'} ${pinnedCard ? 'is-pinned' : ''} ${cardPos ? 'is-ready' : ''}`}
+                  style={
+                    cardPos
+                      ? {
+                          top: cardPos.top,
+                          left: cardPos.left,
+                          width: cardPos.width,
+                        }
+                      : { visibility: 'hidden', top: 0, left: 0 }
+                  }
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === 'touch') return
+                    pointerInCardRef.current = true
+                    clearCardTimers()
+                  }}
+                  onPointerLeave={(e) => {
+                    if (e.pointerType === 'touch') return
+                    pointerInCardRef.current = false
+                    if (pinnedCard) return
+                    if (closeTimerRef.current !== null) {
+                      window.clearTimeout(closeTimerRef.current)
+                    }
+                    closeTimerRef.current = window.setTimeout(() => {
+                      closeTimerRef.current = null
+                      if (!pointerInCardRef.current) {
+                        setHoveredCard(null)
                       }
-                    : { visibility: 'hidden', top: 0, left: 0 }
-                }
-                onPointerEnter={(e) => {
-                  if (e.pointerType === 'touch') return
-                  pointerInCardRef.current = true
-                  clearCardTimers()
-                }}
-                onPointerLeave={(e) => {
-                  if (e.pointerType === 'touch') return
-                  pointerInCardRef.current = false
-                  if (pinnedCard) return
-                  if (closeTimerRef.current !== null) {
-                    window.clearTimeout(closeTimerRef.current)
-                  }
-                  closeTimerRef.current = window.setTimeout(() => {
-                    closeTimerRef.current = null
-                    if (!pointerInCardRef.current) {
-                      setHoveredCard(null)
+                    }, 300)
+                  }}
+                  onBlur={(e) => {
+                    if (pinnedCard) return
+                    const next = e.relatedTarget as Node | null
+                    if (next && matrixCardRef.current?.contains(next)) return
+                    if (next && cellRefs.current.get(activeCard.key) === next) return
+                    if (closeTimerRef.current !== null) {
+                      window.clearTimeout(closeTimerRef.current)
                     }
-                  }, 300)
-                }}
-                onBlur={(e) => {
-                  if (pinnedCard) return
-                  const next = e.relatedTarget as Node | null
-                  if (next && matrixCardRef.current?.contains(next)) return
-                  if (next && cellRefs.current.get(activeCard.key) === next) return
-                  if (closeTimerRef.current !== null) {
-                    window.clearTimeout(closeTimerRef.current)
-                  }
-                  closeTimerRef.current = window.setTimeout(() => {
-                    closeTimerRef.current = null
-                    if (!pointerInCardRef.current) {
-                      setHoveredCard(null)
-                    }
-                  }, 180)
-                }}
-              >
-                <div className="ind-cov-mxcard__head">
-                  <div className="ind-cov-mxcard__date">
-                    <strong>{activeCard.monthLabel}</strong>
-                    <span className="n">{activeCard.monthCode}</span>
+                    closeTimerRef.current = window.setTimeout(() => {
+                      closeTimerRef.current = null
+                      if (!pointerInCardRef.current) {
+                        setHoveredCard(null)
+                      }
+                    }, 180)
+                  }}
+                >
+                  <div className="ind-cov-mxcard__head">
+                    <div className="ind-cov-mxcard__date">
+                      <strong>{activeCard.monthLabel}</strong>
+                    </div>
+                    {pinnedCard && (
+                      <button
+                        type="button"
+                        className="ind-cov-mxcard__close"
+                        aria-label="بستن کارت جزئیات ماه"
+                        onClick={() => {
+                          const restoreKey = pinnedCard.key
+                          resetMatrixCards()
+                          queueMicrotask(() => cellRefs.current.get(restoreKey)?.focus({ preventScroll: true }))
+                        }}
+                      >
+                        <X size={13} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
-                  {pinnedCard && (
-                    <button
-                      type="button"
-                      className="ind-cov-mxcard__close"
-                      aria-label="بستن کارت جزئیات ماه"
-                      onClick={() => {
-                        const restoreKey = pinnedCard.key
-                        resetMatrixCards()
-                        queueMicrotask(() => cellRefs.current.get(restoreKey)?.focus({ preventScroll: true }))
-                      }}
-                    >
-                      <X size={13} aria-hidden="true" />
-                    </button>
+
+                  <div className="ind-cov-mxcard__status">
+                    <span
+                      className="ind-cov-swatch ind-cov-swatch--sm"
+                      style={{ background: activeCard.statusColor }}
+                      aria-hidden="true"
+                    />
+                    <span>{activeCard.statusLabel}</span>
+                  </div>
+
+                  {activeCard.description && (
+                    <p className="ind-cov-mxcard__desc" dir="auto">
+                      {activeCard.description}
+                    </p>
                   )}
-                </div>
 
-                <div className="ind-cov-mxcard__status">
-                  <span
-                    className="ind-cov-swatch ind-cov-swatch--sm"
-                    style={{ background: activeCard.statusColor }}
-                    aria-hidden="true"
-                  />
-                  <span>{activeCard.statusLabel}</span>
-                </div>
-
-                {activeCard.description && (
-                  <p className="ind-cov-mxcard__desc" dir="auto">
-                    {activeCard.description}
-                  </p>
-                )}
-
-                <div className="ind-cov-mxcard__foot">
-                  {activeCard.codalUrl ? (
-                    <a
-                      className="ind-cov-mxcard__link"
-                      href={activeCard.codalUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <span>مشاهده گزارش کدال</span>
-                      <ExternalLink size={14} aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <span className="ind-cov-mxcard__nolink">گزارش در دسترس نیست</span>
-                  )}
-                </div>
-              </div>
-            )}
+                  <div className="ind-cov-mxcard__foot">
+                    {activeCard.codalUrl ? (
+                      <a
+                        className="ind-cov-mxcard__link"
+                        href={activeCard.codalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <span>گزارش کدال</span>
+                        <ExternalLink size={14} aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="ind-cov-mxcard__nolink">گزارش در دسترس نیست</span>
+                    )}
+                  </div>
+                </div>,
+                document.body,
+              )}
           </aside>
         </>
       )}
+
+      {nonExtStatusTip && (
+        <NonExtStatusTip
+          group={nonExtStatusTip.group}
+          anchor={nonExtStatusTip.anchor}
+          onDismiss={() => setNonExtStatusTip(null)}
+        />
+      )}
     </div>
+  )
+}
+
+function NonExtStatusTip({
+  group,
+  anchor,
+  onDismiss,
+}: {
+  group: NonExtractedSymbolGroup
+  anchor: HTMLElement
+  onDismiss: () => void
+}) {
+  const tipRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const update = () => {
+      if (!anchor.isConnected) {
+        onDismiss()
+        return
+      }
+      const rect = anchor.getBoundingClientRect()
+      const tipW = tipRef.current?.offsetWidth || 216
+      const tipH = tipRef.current?.offsetHeight || 110
+      const idealLeft = rect.left + rect.width / 2 - tipW / 2
+      const left = Math.min(Math.max(12, idealLeft), Math.max(12, window.innerWidth - tipW - 12))
+      const safeTop = 76
+      const fitsAbove = rect.top - tipH - 8 >= safeTop
+      const fitsBelow = rect.bottom + tipH + 8 <= window.innerHeight - 12
+      const placeBelow = !fitsAbove && (fitsBelow || window.innerHeight - rect.bottom > rect.top - safeTop)
+      const top = placeBelow
+        ? Math.min(window.innerHeight - tipH - 12, rect.bottom + 8)
+        : Math.max(12, rect.top - tipH - 8)
+      setPos({ top, left })
+    }
+    update()
+    window.addEventListener('scroll', onDismiss, true)
+    window.addEventListener('resize', onDismiss)
+    return () => {
+      window.removeEventListener('scroll', onDismiss, true)
+      window.removeEventListener('resize', onDismiss)
+    }
+  }, [anchor, group, onDismiss])
+
+  return createPortal(
+    <div
+      ref={tipRef}
+      dir="rtl"
+      role="tooltip"
+      className="ind-cov-nonexttip"
+      style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
+    >
+      <div className="ind-cov-nonexttip__head">
+        <strong>{group.shortName}</strong>
+        <span>
+          <span className="n">{fa(group.totalMonths)}</span> ماه
+        </span>
+      </div>
+      <div className="ind-cov-nonexttip__list">
+        {group.statusBreakdown.map((seg) => (
+          <div key={seg.status} className="ind-cov-nonexttip__row">
+            <span className="ind-cov-nonexttip__lbl">
+              <span className="ind-cov-swatch ind-cov-swatch--sm" style={{ background: seg.color }} aria-hidden="true" />
+              {seg.label}
+            </span>
+            <strong>
+              <span className="n">{fa(seg.count)}</span> ماه ({fa(seg.pct)}٪)
+            </strong>
+          </div>
+        ))}
+      </div>
+    </div>,
+    document.body,
   )
 }

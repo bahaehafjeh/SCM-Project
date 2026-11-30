@@ -62,6 +62,11 @@
   border-color: var(--color-unofficial-border-1);
   box-shadow: var(--ext-shadow-hover);
 }
+.ov-panel:has(.ov-guide:hover),
+.ov-panel:has(.ov-guide:focus-visible) {
+  position: relative;
+  z-index: 45;
+}
 @keyframes ov-reveal {
   from {
     opacity: 0;
@@ -122,10 +127,10 @@
   top: calc(100% + var(--space-8));
   /* Opens from the icon toward the card's inside, so it stays on screen even for cards at the page edge */
   inset-inline-end: 0;
-  z-index: 20;
+  z-index: 95;
   width: max-content;
   max-width: 300px;
-  padding: var(--space-10, 10px) var(--space-14, 14px);
+  padding: var(--space-16);
   border: 1px solid var(--color-unofficial-border-1);
   border-radius: var(--rounded-xl);
   background: var(--color-card);
@@ -1427,7 +1432,7 @@
   font-size: var(--type-paragraph-small-size);
 }
 .stock-table thead th {
-  padding: var(--space-8) var(--space-16);
+  padding: 14px var(--space-16);
   background: var(--color-unofficial-accent-0);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);

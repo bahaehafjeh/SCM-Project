@@ -1,17 +1,19 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Panel } from '../../components/overview/Panel'
 import type { CoverageModel } from '../../lib/industry/coverage'
 import { buildCoverageReportsModel } from '../../lib/industry/coverageReports'
+import type { InternalCheckRow } from '../../lib/industry/coverageReports'
 import { fa, signed } from '../../lib/industry/format'
 import { AXIS, AXIS_END, AXIS_START, MONTH_NAMES, faDigits, monthName, yearOf } from '../../lib/industry/months'
 import { Num, TablePager } from './TablePager'
 import type { PageSize } from './TablePager'
 
 type VersionSortKey = 'shortName' | 'month' | 'version' | 'statusLabel'
-type CheckSortKey = 'shortName' | 'control' | 'diff' | 'statusLabel'
-type ContSortKey = 'shortName' | 'diff'
+type CheckSortKey = 'shortName' | 'tableLabel' | 'control' | 'diff' | 'statusLabel'
+type ContSortKey = 'shortName' | 'tableLabel' | 'diff'
 type Sort<K extends string> = { key: K; dir: 'asc' | 'desc' } | null
 
 interface MonthRange {
@@ -226,13 +228,13 @@ function ReportFilterBar({
               <div className="ind-cov-fpop__grid">{children}</div>
 
               <footer className="ind-cov-fpop__foot">
+                {activeFilterCount > 0 && (
+                  <button type="button" className="ind-cov-fclear" onClick={onClearAll}>
+                    <X size={13} aria-hidden="true" />
+                    پاک کردن همه
+                  </button>
+                )}
                 <div className="ind-cov-fpop__actions">
-                  {activeFilterCount > 0 && (
-                    <button type="button" className="ind-cov-fclear" onClick={onClearAll}>
-                      <X size={13} aria-hidden="true" />
-                      پاک کردن همه
-                    </button>
-                  )}
                   <button type="button" className="ind-btn ind-btn--primary" onClick={() => closePopover(true)}>
                     اعمال
                   </button>
@@ -718,69 +720,6 @@ function EmptyRevisionIllustration() {
   )
 }
 
-function TruncatedDetail({ text }: { text: string }) {
-  const pRef = useRef<HTMLParagraphElement>(null)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const [tipPos, setTipPos] = useState<{ top: number; left: number; width: number; placeAbove: boolean } | null>(null)
-
-  const openIfTruncated = () => {
-    const p = pRef.current
-    const wrap = wrapRef.current
-    if (!p || !wrap) return
-    if (p.scrollHeight <= p.clientHeight + 1) return
-    const rect = wrap.getBoundingClientRect()
-    const tipWidth = Math.min(360, window.innerWidth - 24)
-    const left = Math.min(Math.max(12, rect.left + rect.width / 2 - tipWidth / 2), window.innerWidth - tipWidth - 12)
-    const placeAbove = rect.bottom + 140 > window.innerHeight && rect.top > 150
-    setTipPos({
-      top: placeAbove ? rect.top - 6 : rect.bottom + 6,
-      left,
-      width: tipWidth,
-      placeAbove,
-    })
-  }
-
-  useEffect(() => {
-    if (!tipPos) return
-    const close = () => setTipPos(null)
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('resize', close)
-    return () => {
-      window.removeEventListener('scroll', close, true)
-      window.removeEventListener('resize', close)
-    }
-  }, [tipPos])
-
-  return (
-    <div
-      ref={wrapRef}
-      className="ind-cov-detailwrap"
-      tabIndex={text.length > 55 ? 0 : undefined}
-      onMouseEnter={openIfTruncated}
-      onMouseLeave={() => setTipPos(null)}
-      onFocus={openIfTruncated}
-      onBlur={() => setTipPos(null)}
-    >
-      <p ref={pRef} className="ind-cov-detailtext" dir="auto">
-        {text}
-      </p>
-      {tipPos && (
-        <div
-          role="tooltip"
-          dir="auto"
-          className={`ind-cov-detailtip ${tipPos.placeAbove ? 'is-above' : ''}`}
-          style={{
-            top: tipPos.top,
-            left: tipPos.left,
-            maxWidth: tipPos.width,
-          }}
-        >
-          {text}
-        </div>
-      )}
-    </div>
-  )
-}
 
 /**
  * «گزارش‌ها» tab inside Data Coverage:
@@ -837,6 +776,22 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
   const [chkSort, setChkSort] = useState<Sort<CheckSortKey>>(null)
   const [chkPage, setChkPage] = useState(1)
   const [chkSize, setChkSize] = useState<PageSize>(10)
+  const [activeCheckRow, setActiveCheckRow] = useState<InternalCheckRow | null>(null)
+  const chkModalTriggerRef = useRef<HTMLButtonElement | null>(null)
+
+  const closeCheckModal = () => {
+    setActiveCheckRow(null)
+    queueMicrotask(() => chkModalTriggerRef.current?.focus())
+  }
+
+  useEffect(() => {
+    if (!activeCheckRow) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeCheckModal()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [activeCheckRow])
 
   const chkSymOpts = useMemo(() => buildOptions(reports.checks, (r) => r.shortName), [reports.checks])
   const chkTableOpts = useMemo(() => buildOptions(reports.checks, (r) => r.tableLabel), [reports.checks])
@@ -1277,53 +1232,41 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
           />
         </ReportFilterBar>
 
-        <div className="ind-table ind-cov-rpttable ind-cov-rpttable--wide ind-cov-rpttable--grouped">
+        <div className="ind-table ind-cov-rpttable ind-cov-rpttable--wide">
           <table>
             <thead>
-              <tr className="ind-cov-grphead">
-                <th scope="colgroup" colSpan={1} className="ind-cov-grp">
-                  موقعیت داده
-                </th>
-                <th scope="colgroup" colSpan={2} className="ind-cov-grp ind-cov-grp--sep">
-                  مشخصات کنترل
-                </th>
-                <th scope="colgroup" colSpan={3} className="ind-cov-grp ind-cov-grp--sep">
-                  نتیجه کنترل
-                </th>
-                <th scope="colgroup" colSpan={3} className="ind-cov-grp ind-cov-grp--sep">
-                  اطلاعات گزارش
-                </th>
-              </tr>
-              <tr className="ind-cov-colhead">
-                <th scope="col" style={{ width: '15%' }} aria-sort={chkSort?.key === 'shortName' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+              <tr>
+                <th scope="col" style={{ width: '10%' }} aria-sort={chkSort?.key === 'shortName' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'shortName')); setChkPage(1) }}>
-                    نماد · جدول · ماه
+                    نماد · ماه
                     <SortIcon dir={chkSort?.key === 'shortName' ? chkSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" className="ind-cov-grp--sep" style={{ width: '11%' }} aria-sort={chkSort?.key === 'control' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '13.5%' }}>
+                  جدول
+                </th>
+                <th scope="col" style={{ width: '12.5%' }} aria-sort={chkSort?.key === 'control' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'control')); setChkPage(1) }}>
                     کنترل
                     <SortIcon dir={chkSort?.key === 'control' ? chkSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '14%' }}>قلم · ستون</th>
-                <th scope="col" style={{ width: '10%' }} className="ind-num ind-cov-grp--sep">گزارش‌شده / انتظار</th>
-                <th scope="col" style={{ width: '8.5%' }} className="ind-num" aria-sort={chkSort?.key === 'diff' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '16%' }}>قلم · ستون</th>
+                <th scope="col" style={{ width: '13%' }} className="ind-num">گزارش‌شده / انتظار</th>
+                <th scope="col" style={{ width: '9.5%' }} className="ind-num" aria-sort={chkSort?.key === 'diff' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'diff')); setChkPage(1) }}>
                     اختلاف
                     <SortIcon dir={chkSort?.key === 'diff' ? chkSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '16.5%' }}>توضیح</th>
-                <th scope="col" className="ind-cov-grp--sep" style={{ width: '9%' }} aria-sort={chkSort?.key === 'statusLabel' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '9%' }} aria-sort={chkSort?.key === 'statusLabel' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'statusLabel')); setChkPage(1) }}>
                     وضعیت
                     <SortIcon dir={chkSort?.key === 'statusLabel' ? chkSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '10%' }}>نسخه · پیگیری</th>
                 <th scope="col" style={{ width: '6%' }}>منبع</th>
+                <th scope="col" style={{ width: '10.5%' }} aria-label="جزئیات" />
               </tr>
             </thead>
             <tbody>
@@ -1333,15 +1276,16 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                     <div className="ind-item">
                       <p className="ind-item__name ind-cov-item__name">
                         <span className="ind-strong">{r.shortName}</span>
-                        <span className="ind-muted" aria-hidden="true">·</span>
-                        <span>{r.tableLabel}</span>
                       </p>
                       <p className="ind-item__meta">
                         <span className="n">{faDigits(r.month)}</span>
                       </p>
                     </div>
                   </td>
-                  <td className="ind-cov-grp--sep">
+                  <td>
+                    <span className="ind-cov-chktbl">{r.tableLabel}</span>
+                  </td>
+                  <td>
                     <span className="ind-cov-code" dir="ltr">{r.control}</span>
                   </td>
                   <td>
@@ -1355,7 +1299,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                       </p>
                     </div>
                   </td>
-                  <td className="ind-num ind-cov-grp--sep">
+                  <td className="ind-num">
                     <div className="ind-item">
                       <p className="ind-item__name ind-cov-item__name">
                         <Num v={r.reported} />
@@ -1372,29 +1316,28 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                       <span className={`n ind-strong ${r.diff < 0 ? 'is-down' : 'is-up'}`}>{signed(r.diff)}</span>
                     )}
                   </td>
-                  <td className="ind-cov-detailcol">
-                    <TruncatedDetail text={r.detail} />
-                  </td>
-                  <td className="ind-cov-grp--sep">
+                  <td>
                     <span className={`ind-src ${r.statusLabel === 'نسخه جاری' ? 'is-source' : 'is-service'}`}>
                       {r.statusLabel}
                     </span>
-                  </td>
-                  <td>
-                    <div className="ind-item">
-                      <p className="ind-item__name ind-cov-item__name">
-                        <span>{r.version}</span>
-                      </p>
-                      <p className="ind-item__meta">
-                        پیگیری <span className="n">{faDigits(r.trackingNo)}</span>
-                      </p>
-                    </div>
                   </td>
                   <td>
                     <a className="ind-link ind-cov-codal" href={r.codalUrl} target="_blank" rel="noreferrer">
                       کدال
                       <ExternalLink size={12} aria-hidden="true" />
                     </a>
+                  </td>
+                  <td className="ind-cov-morecell">
+                    <button
+                      type="button"
+                      className="ind-cov-morebtn"
+                      onClick={(e) => {
+                        chkModalTriggerRef.current = e.currentTarget
+                        setActiveCheckRow(r)
+                      }}
+                    >
+                      جزئیات
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -1576,23 +1519,26 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
           <table>
             <thead>
               <tr>
-                <th scope="col" style={{ width: '19%' }} aria-sort={contSort?.key === 'shortName' ? (contSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '10%' }} aria-sort={contSort?.key === 'shortName' ? (contSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setContSort((s) => nextSort(s, 'shortName')); setContPage(1) }}>
-                    نماد · جدول · ماه
+                    نماد · ماه
                     <SortIcon dir={contSort?.key === 'shortName' ? contSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '20%' }}>قلم · بخش</th>
-                <th scope="col" style={{ width: '13%' }}>شاخص</th>
-                <th scope="col" style={{ width: '12%' }} className="ind-num">تجمعی ماه قبل</th>
-                <th scope="col" style={{ width: '12%' }} className="ind-num">ابتدای دوره جاری</th>
-                <th scope="col" style={{ width: '10%' }} className="ind-num" aria-sort={contSort?.key === 'diff' ? (contSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <th scope="col" style={{ width: '14%' }}>
+                  جدول
+                </th>
+                <th scope="col" style={{ width: '18%' }}>قلم · بخش</th>
+                <th scope="col" style={{ width: '12%' }}>شاخص</th>
+                <th scope="col" style={{ width: '11.5%' }} className="ind-num">تجمعی ماه قبل</th>
+                <th scope="col" style={{ width: '11.5%' }} className="ind-num">ابتدای دوره جاری</th>
+                <th scope="col" style={{ width: '9.5%' }} className="ind-num" aria-sort={contSort?.key === 'diff' ? (contSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setContSort((s) => nextSort(s, 'diff', 'desc')); setContPage(1) }}>
                     اختلاف
                     <SortIcon dir={contSort?.key === 'diff' ? contSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '14%' }}>گزارش‌ها و پیگیری</th>
+                <th scope="col" style={{ width: '13.5%' }}>گزارش‌ها و پیگیری</th>
               </tr>
             </thead>
             <tbody>
@@ -1602,13 +1548,14 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                     <div className="ind-item">
                       <p className="ind-item__name ind-cov-item__name">
                         <span className="ind-strong">{r.shortName}</span>
-                        <span className="ind-muted" aria-hidden="true">·</span>
-                        <span>{r.tableLabel}</span>
                       </p>
                       <p className="ind-item__meta">
                         <span className="n">{faDigits(r.month)}</span>
                       </p>
                     </div>
+                  </td>
+                  <td>
+                    <span className="ind-cov-chktbl">{r.tableLabel}</span>
                   </td>
                   <td>
                     <div className="ind-item">
@@ -1682,45 +1629,47 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
             setContPage(1)
           }}
         />
-        <p className="ind-tfoot">
-          <span className="n">{fa(contRows.length)}</span> ردیف · تغییر سال مالی، نبود ماه قبل، قلم نامنطبق و مقادیر خالی به صفر تبدیل نمی‌شوند؛ اختلاف می‌تواند ناشی از تجدید ارائه باشد و نیاز به بررسی کارشناس دارد.
-        </p>
+        <div className="ind-cov-contfoot">
+          <p className="ind-tfoot">
+            <span className="n">{fa(contRows.length)}</span> ردیف · تغییر سال مالی، نبود ماه قبل، قلم نامنطبق و مقادیر خالی به صفر تبدیل نمی‌شوند؛ اختلاف می‌تواند ناشی از تجدید ارائه باشد و نیاز به بررسی کارشناس دارد.
+          </p>
 
-        <div className="ind-cov-nonext">
-          <button
-            type="button"
-            className="ind-cov-nonext__btn"
-            aria-expanded={skipReasonOpen}
-            onClick={() => setSkipReasonOpen((v) => !v)}
-          >
-            <span>
-              دلیل انجام نشدن مقایسه (<span className="n">{fa(reports.stats.waivedContinuity)}</span> مورد)
-            </span>
-            <ChevronLeft size={14} className={skipReasonOpen ? 'is-open' : undefined} aria-hidden="true" />
-          </button>
+          <div className="ind-cov-nonext">
+            <button
+              type="button"
+              className="ind-cov-nonext__btn"
+              aria-expanded={skipReasonOpen}
+              onClick={() => setSkipReasonOpen((v) => !v)}
+            >
+              <span>
+                چرا مقایسه انجام نشد؟ (<span className="n">{fa(reports.stats.waivedContinuity)}</span> مورد)
+              </span>
+              <ChevronDown size={14} className={skipReasonOpen ? 'is-open' : undefined} aria-hidden="true" />
+            </button>
 
-          {skipReasonOpen && (
-            <ul className="ind-cov-reasons">
-              <li>
-                <span>اولین ماه سال مالی جدید (نبود مانده تجمعی ماه قبل در همان سال مالی)</span>
-                <span>
-                  <b className="n">{fa(2140)}</b> مورد
-                </span>
-              </li>
-              <li>
-                <span>نبود گزارش ماه قبل یا تغییر عنوان قلم در فایل اکسل کدال</span>
-                <span>
-                  <b className="n">{fa(1482)}</b> مورد
-                </span>
-              </li>
-              <li>
-                <span>اقلام تعدیلی و ردیف‌های خالی بدون مقدار تجمعی</span>
-                <span>
-                  <b className="n">{fa(986)}</b> مورد
-                </span>
-              </li>
-            </ul>
-          )}
+            {skipReasonOpen && (
+              <ul className="ind-cov-reasons">
+                <li>
+                  <span>اولین ماه سال مالی جدید (نبود مانده تجمعی ماه قبل در همان سال مالی)</span>
+                  <span className="ind-cov-reasons__count">
+                    (<b className="n">{fa(2140)}</b> مورد)
+                  </span>
+                </li>
+                <li>
+                  <span>نبود گزارش ماه قبل یا تغییر عنوان قلم در فایل اکسل کدال</span>
+                  <span className="ind-cov-reasons__count">
+                    (<b className="n">{fa(1482)}</b> مورد)
+                  </span>
+                </li>
+                <li>
+                  <span>اقلام تعدیلی و ردیف‌های خالی بدون مقدار تجمعی</span>
+                  <span className="ind-cov-reasons__count">
+                    (<b className="n">{fa(986)}</b> مورد)
+                  </span>
+                </li>
+              </ul>
+            )}
+          </div>
         </div>
       </Panel>
 
@@ -1808,6 +1757,94 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
           این بررسی بر اساس ارجاع‌های موجود در داده‌های بارگذاری‌شده است؛ جستجوی اضافی اصلاحیه‌های جدید در کدال انجام نمی‌شود.
         </p>
       </Panel>
+
+      {activeCheckRow &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="ind-cov-ymodal-layer" dir="rtl">
+            <div className="ind-cov-ymodal-scrim" aria-hidden="true" onClick={closeCheckModal} />
+            <div
+              className="ind-cov-ymodal ind-cov-chkmodal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ind-cov-chkmodal-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <header className="ind-cov-inspector__head">
+                <div>
+                  <p className="ind-cov-inspector__kicker">
+                    <span>{activeCheckRow.shortName}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeCheckRow.tableLabel}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="n">{faDigits(activeCheckRow.month)}</span>
+                  </p>
+                  <h2 id="ind-cov-chkmodal-title" className="ind-cov-inspector__title">
+                    جزئیات کنترل گزارش
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="ind-dq-close"
+                  aria-label="بستن جزئیات کنترل"
+                  onClick={closeCheckModal}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </header>
+
+              <div className="ind-cov-chkmodal__box">
+                <span className="ind-cov-chkmodal__lbl">توضیحات</span>
+                <p className="ind-cov-chkmodal__desc" dir="auto">
+                  {activeCheckRow.detail}
+                </p>
+              </div>
+
+              <div className="ind-cov-chkmodal__grid">
+                <div className="ind-cov-chkmodal__field">
+                  <span className="ind-cov-chkmodal__lbl">نسخه گزارش</span>
+                  <div className="ind-cov-chkmodal__valrow">
+                    <strong>{activeCheckRow.version}</strong>
+                    <span className={`ind-src ${activeCheckRow.statusLabel === 'نسخه جاری' ? 'is-source' : 'is-service'}`}>
+                      {activeCheckRow.statusLabel}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ind-cov-chkmodal__field">
+                  <span className="ind-cov-chkmodal__lbl">شماره پیگیری</span>
+                  <strong className="n">{faDigits(activeCheckRow.trackingNo)}</strong>
+                </div>
+
+                <div className="ind-cov-chkmodal__field">
+                  <span className="ind-cov-chkmodal__lbl">کد کنترل</span>
+                  <div>
+                    <span className="ind-cov-code" dir="ltr">{activeCheckRow.control}</span>
+                  </div>
+                </div>
+
+                <div className="ind-cov-chkmodal__field">
+                  <span className="ind-cov-chkmodal__lbl">قلم و ستون</span>
+                  <strong>
+                    {activeCheckRow.item} · ردیف{' '}
+                    <span className="n">{activeCheckRow.rowNum == null ? '—' : fa(activeCheckRow.rowNum)}</span>
+                  </strong>
+                </div>
+              </div>
+
+              <footer className="ind-cov-chkmodal__foot">
+                <a className="ind-link ind-cov-codal" href={activeCheckRow.codalUrl} target="_blank" rel="noreferrer">
+                  مشاهده گزارش در کدال
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+                <button type="button" className="ind-btn ind-btn--sm" onClick={closeCheckModal}>
+                  بستن
+                </button>
+              </footer>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
