@@ -19,6 +19,7 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
 
 // «نقشه مسیرها» carries the map library (about 1 MB): loaded only when the page is opened
 const RoutesPage = lazy(() => import('./pages/routes/RoutesPage').then((m) => ({ default: m.RoutesPage })))
+const TradeTrendsPage = lazy(() => import('./pages/trends/TradeTrendsPage').then((m) => ({ default: m.TradeTrendsPage })))
 const IndustryPage = lazy(() => import('./pages/industry/IndustryPage').then((m) => ({ default: m.IndustryPage })))
 
 // Pages built in later phases replace PendingPage here, keyed by route id.
@@ -31,6 +32,11 @@ const built: Record<string, () => React.JSX.Element> = {
   'trade-routes': () => (
     <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری نقشه مسیرها" />}>
       <RoutesPage />
+    </Suspense>
+  ),
+  'trade-trends': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری تحلیل جریان تجارت" />}>
+      <TradeTrendsPage />
     </Suspense>
   ),
   'trade-industry': () => (

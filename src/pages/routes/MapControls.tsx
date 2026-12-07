@@ -14,28 +14,49 @@ const VIEWS: { key: View; label: string; icon: typeof MapIcon }[] = [
 ]
 
 /** «به سمت ایران» and the view segment (top, routes-map-prompt §5-4) */
-export function ViewBar({ view, onView, iran, onIran, iranAvailable }: { view: View; onView: (v: View) => void; iran: boolean; onIran: (on: boolean) => void; iranAvailable: boolean }) {
+export function ViewBar({
+  view,
+  onView,
+  iran,
+  onIran,
+  iranAvailable,
+  showIran = true,
+  showTable = true,
+}: {
+  view: View
+  onView: (v: View) => void
+  iran: boolean
+  onIran: (on: boolean) => void
+  iranAvailable: boolean
+  showIran?: boolean
+  showTable?: boolean
+}) {
+  const views = showTable ? VIEWS : VIEWS.filter((v) => v.key !== 'table')
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
   const onKey = (e: KeyboardEvent) => {
-    const i = VIEWS.findIndex((v) => v.key === view)
+    const i = views.findIndex((v) => v.key === view)
     const to = e.key === 'ArrowLeft' ? i + 1 : e.key === 'ArrowRight' ? i - 1 : null
     if (to === null) return
     e.preventDefault()
-    const v = VIEWS[(to + VIEWS.length) % VIEWS.length].key
+    const v = views[(to + views.length) % views.length].key
     onView(v)
     refs.current[v]?.focus()
   }
   return (
     <div className="rctl rctl--bar">
-      <label className={`rswitch ${iranAvailable ? '' : 'is-off'}`}>
-        <button type="button" role="switch" aria-checked={iran} disabled={!iranAvailable} className="rswitch__track" onClick={() => onIran(!iran)}>
-          <span className="rswitch__thumb" aria-hidden="true" />
-        </button>
-        به سمت ایران
-      </label>
-      <span className="rctl__sep" aria-hidden="true" />
+      {showIran && (
+        <>
+          <label className={`rswitch ${iranAvailable ? '' : 'is-off'}`}>
+            <button type="button" role="switch" aria-checked={iran} disabled={!iranAvailable} className="rswitch__track" onClick={() => onIran(!iran)}>
+              <span className="rswitch__thumb" aria-hidden="true" />
+            </button>
+            به سمت ایران
+          </label>
+          <span className="rctl__sep" aria-hidden="true" />
+        </>
+      )}
       <div className="rseg" role="radiogroup" aria-label="نما" onKeyDown={onKey}>
-        {VIEWS.map((v) => (
+        {views.map((v) => (
           <button
             key={v.key}
             ref={(el) => {

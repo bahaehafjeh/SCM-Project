@@ -10,8 +10,8 @@ import { MONTH_AXIS, Card, Seg, Tip, barPath, stateOf, tipLabel } from './parts'
 import type { CardCtx } from './parts'
 
 const H = 300
-const IMP = 'var(--raw-orange-500)'
-const DOM = 'var(--raw-blue-600)'
+const IMP = 'var(--raw-blue-950)'
+const DOM = 'var(--raw-lime-600)'
 const POP_W = 390
 
 /** Rounded only at the outer end: the top above the axis, the bottom below it */

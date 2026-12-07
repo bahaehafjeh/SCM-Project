@@ -15,8 +15,8 @@ const POS_KEYS: SeriesKey[] = ['domestic', 'export', 'services', 'unclassified']
 const NEG_KEYS: SeriesKey[] = ['returns', 'discounts']
 
 const SERIES: { key: SeriesKey; label: string; color: string; neg?: boolean }[] = [
-  { key: 'domestic', label: 'فروش داخلی', color: 'var(--raw-blue-600)' },
-  { key: 'export', label: 'فروش صادراتی', color: 'var(--raw-orange-500)' },
+  { key: 'domestic', label: 'فروش داخلی', color: 'var(--raw-lime-600)' },
+  { key: 'export', label: 'فروش صادراتی', color: 'var(--raw-blue-950)' },
   { key: 'services', label: 'خدمات', color: 'var(--raw-emerald-600)' },
   { key: 'returns', label: 'برگشت از فروش', color: 'var(--raw-red-600)', neg: true },
   { key: 'discounts', label: 'تخفیفات', color: 'var(--raw-rose-500)', neg: true },

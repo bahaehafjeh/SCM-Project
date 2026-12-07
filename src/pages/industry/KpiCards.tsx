@@ -10,7 +10,7 @@ import { Arrow, Tip } from './parts'
 const META: Record<KpiId, { label: string; caption: string; color: string; d: number }> = {
   amount: { label: 'مبلغ کل خرید', caption: 'نسبت به ماه قبل', color: 'var(--raw-blue-600)', d: 1 },
   qty: { label: 'مقدار اقلام با واحد تن', caption: 'فقط اقلام با واحد قابل مقایسه', color: 'var(--raw-emerald-600)', d: 0 },
-  importShare: { label: 'سهم مواد وارداتی', caption: 'از مبلغ خرید', color: 'var(--raw-orange-500)', d: 1 },
+  importShare: { label: 'سهم مواد وارداتی', caption: 'از مبلغ خرید', color: 'var(--raw-blue-950)', d: 1 },
   rate: { label: 'نرخ دلار بازار', caption: 'آخرین نرخ موجود تا پایان ماه', color: 'var(--raw-violet-500)', d: 0 },
 }
 const unitOf = (id: KpiId, ctx: CardCtx) => (id === 'amount' ? UNIT_LABEL[ctx.unit] : id === 'qty' ? 'تن' : id === 'importShare' ? '٪ از مبلغ خرید' : 'ریال')

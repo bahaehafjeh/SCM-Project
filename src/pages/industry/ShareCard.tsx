@@ -8,7 +8,7 @@ import { Card, stateOf } from './parts'
 import type { CardCtx } from './parts'
 
 /** Source colours: the same as the two crude-oil series (a light tint for the boxes, the full colour for the group rule) */
-const TONE: Record<ShareGroup['source'], string> = { وارداتی: 'var(--raw-orange-500)', داخلی: 'var(--raw-blue-600)' }
+const TONE: Record<ShareGroup['source'], string> = { وارداتی: 'var(--raw-blue-950)', داخلی: 'var(--raw-lime-600)' }
 const pc = (v: number | null) => (v == null ? '—' : `${fa(v, 1)}٪`)
 
 /** «سهم مواد در {ماه پایان}»: the import/domestic split on top, then each source's items with their share beside the bar; amounts in the page's unit */

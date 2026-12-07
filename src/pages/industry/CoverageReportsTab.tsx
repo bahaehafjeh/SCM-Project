@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Panel } from '../../components/overview/Panel'
 import type { CoverageModel } from '../../lib/industry/coverage'
 import { buildCoverageReportsModel } from '../../lib/industry/coverageReports'
@@ -22,6 +22,15 @@ interface MonthRange {
 }
 
 const RANGE_YEARS = [yearOf(AXIS_START), yearOf(AXIS_END)]
+
+const CONTROL_TITLES: Record<string, string> = {
+  adjustment: 'تطبیق اصلاحیه',
+  rollforward: 'تداوم مانده و گردش تجمعی',
+  first_month_opening: 'مانده افتتاحیه ماه اول',
+  fx_rate_missing: 'نبود نرخ یا معادل ارزی',
+  title_in_items: 'عنوان در ستون اقلام',
+  consistency: 'کنترل سازگاری داخلی جدول',
+}
 
 const normSearch = (s: string) =>
   s
@@ -777,11 +786,21 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
   const [chkPage, setChkPage] = useState(1)
   const [chkSize, setChkSize] = useState<PageSize>(10)
   const [activeCheckRow, setActiveCheckRow] = useState<InternalCheckRow | null>(null)
+  const [copiedTracking, setCopiedTracking] = useState(false)
   const chkModalTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const closeCheckModal = () => {
     setActiveCheckRow(null)
+    setCopiedTracking(false)
     queueMicrotask(() => chkModalTriggerRef.current?.focus())
+  }
+
+  const copyTrackingNo = (trackingNo: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(trackingNo).catch(() => {})
+    }
+    setCopiedTracking(true)
+    window.setTimeout(() => setCopiedTracking(false), 1600)
   }
 
   useEffect(() => {
@@ -1772,6 +1791,9 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
             >
               <header className="ind-cov-inspector__head">
                 <div>
+                  <h2 id="ind-cov-chkmodal-title" className="ind-cov-inspector__title">
+                    جزئیات کنترل گزارش
+                  </h2>
                   <p className="ind-cov-inspector__kicker">
                     <span>{activeCheckRow.shortName}</span>
                     <span aria-hidden="true">·</span>
@@ -1779,9 +1801,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                     <span aria-hidden="true">·</span>
                     <span className="n">{faDigits(activeCheckRow.month)}</span>
                   </p>
-                  <h2 id="ind-cov-chkmodal-title" className="ind-cov-inspector__title">
-                    جزئیات کنترل گزارش
-                  </h2>
                 </div>
                 <button
                   type="button"
@@ -1793,53 +1812,118 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                 </button>
               </header>
 
-              <div className="ind-cov-chkmodal__box">
-                <span className="ind-cov-chkmodal__lbl">توضیحات</span>
-                <p className="ind-cov-chkmodal__desc" dir="auto">
-                  {activeCheckRow.detail}
+              <div className="ind-cov-chkmodal__subject">
+                <h3 className="ind-cov-chkmodal__ctrltitle">
+                  {CONTROL_TITLES[activeCheckRow.control] ?? activeCheckRow.control}
+                </h3>
+                <p className="ind-cov-chkmodal__item">
+                  قلم مورد بررسی: {activeCheckRow.item === '—' ? 'کل جدول' : activeCheckRow.item}
                 </p>
               </div>
 
-              <div className="ind-cov-chkmodal__grid">
-                <div className="ind-cov-chkmodal__field">
-                  <span className="ind-cov-chkmodal__lbl">نسخه گزارش</span>
-                  <div className="ind-cov-chkmodal__valrow">
-                    <strong>{activeCheckRow.version}</strong>
-                    <span className={`ind-src ${activeCheckRow.statusLabel === 'نسخه جاری' ? 'is-source' : 'is-service'}`}>
-                      {activeCheckRow.statusLabel}
-                    </span>
+              <div className="ind-cov-chkmodal__summary">
+                <div className="ind-cov-chkmodal__metrics">
+                  <div className="ind-cov-chkmodal__metric">
+                    <span className="ind-cov-chkmodal__lbl">گزارش‌شده</span>
+                    <strong className="ind-cov-chkmodal__mval n">
+                      {activeCheckRow.reported == null ? '—' : fa(activeCheckRow.reported)}
+                    </strong>
+                  </div>
+                  <div className="ind-cov-chkmodal__metric">
+                    <span className="ind-cov-chkmodal__lbl">مورد انتظار</span>
+                    <strong className="ind-cov-chkmodal__mval n">
+                      {activeCheckRow.expected == null ? '—' : fa(activeCheckRow.expected)}
+                    </strong>
+                  </div>
+                  <div className="ind-cov-chkmodal__metric">
+                    <span className="ind-cov-chkmodal__lbl">اختلاف</span>
+                    <strong
+                      className={`ind-cov-chkmodal__mval n ${
+                        activeCheckRow.diff == null
+                          ? ''
+                          : activeCheckRow.diff < 0
+                            ? 'is-warn'
+                            : 'is-ok'
+                      }`}
+                    >
+                      {activeCheckRow.diff == null ? '—' : signed(activeCheckRow.diff)}
+                    </strong>
                   </div>
                 </div>
 
-                <div className="ind-cov-chkmodal__field">
-                  <span className="ind-cov-chkmodal__lbl">شماره پیگیری</span>
-                  <strong className="n">{faDigits(activeCheckRow.trackingNo)}</strong>
-                </div>
-
-                <div className="ind-cov-chkmodal__field">
-                  <span className="ind-cov-chkmodal__lbl">کد کنترل</span>
-                  <div>
-                    <span className="ind-cov-code" dir="ltr">{activeCheckRow.control}</span>
-                  </div>
-                </div>
-
-                <div className="ind-cov-chkmodal__field">
-                  <span className="ind-cov-chkmodal__lbl">قلم و ستون</span>
-                  <strong>
-                    {activeCheckRow.item} · ردیف{' '}
-                    <span className="n">{activeCheckRow.rowNum == null ? '—' : fa(activeCheckRow.rowNum)}</span>
-                  </strong>
+                <div className="ind-cov-chkmodal__result">
+                  <span className="ind-cov-chkmodal__lbl">شرح نتیجه</span>
+                  <p className="ind-cov-chkmodal__desc" dir="auto">
+                    {activeCheckRow.detail}
+                  </p>
                 </div>
               </div>
 
+              <div className="ind-cov-chkmodal__cols">
+                <section className="ind-cov-chkmodal__section" aria-label="اطلاعات گزارش">
+                  <h4 className="ind-cov-chkmodal__sectitle">اطلاعات گزارش</h4>
+                  <dl className="ind-cov-chkmodal__list">
+                    <div className="ind-cov-chkmodal__row">
+                      <dt>وضعیت نسخه</dt>
+                      <dd className={activeCheckRow.statusLabel === 'نسخه جاری' ? 'is-current' : 'is-prev'}>
+                        {activeCheckRow.statusLabel}
+                      </dd>
+                    </div>
+                    <div className="ind-cov-chkmodal__row">
+                      <dt>نوع نسخه</dt>
+                      <dd>{activeCheckRow.version}</dd>
+                    </div>
+                    <div className="ind-cov-chkmodal__row">
+                      <dt>شماره پیگیری</dt>
+                      <dd className="ind-cov-chkmodal__track">
+                        <span className="n">{faDigits(activeCheckRow.trackingNo)}</span>
+                        <button
+                          type="button"
+                          className="ind-cov-chkmodal__copy"
+                          aria-label={copiedTracking ? 'شماره پیگیری کپی شد' : 'کپی شماره پیگیری'}
+                          title={copiedTracking ? 'کپی شد' : 'کپی شماره پیگیری'}
+                          onClick={() => copyTrackingNo(activeCheckRow.trackingNo)}
+                        >
+                          {copiedTracking ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                        </button>
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section className="ind-cov-chkmodal__section" aria-label="مشخصات فنی کنترل">
+                  <h4 className="ind-cov-chkmodal__sectitle">مشخصات فنی کنترل</h4>
+                  <dl className="ind-cov-chkmodal__list">
+                    <div className="ind-cov-chkmodal__row">
+                      <dt>شماره ردیف</dt>
+                      <dd className="n">{activeCheckRow.rowNum == null ? '—' : fa(activeCheckRow.rowNum)}</dd>
+                    </div>
+                    <div className="ind-cov-chkmodal__row">
+                      <dt>نام ستون</dt>
+                      <dd className="ind-cov-chkmodal__mono" dir="ltr">
+                        {activeCheckRow.column}
+                      </dd>
+                    </div>
+                    <div className="ind-cov-chkmodal__row">
+                      <dt>کد کنترل</dt>
+                      <dd className="ind-cov-chkmodal__mono" dir="ltr">
+                        {activeCheckRow.control}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+              </div>
+
               <footer className="ind-cov-chkmodal__foot">
-                <a className="ind-link ind-cov-codal" href={activeCheckRow.codalUrl} target="_blank" rel="noreferrer">
+                <a
+                  className="ind-btn ind-btn--sm ind-btn--soft ind-cov-chkmodal__codal"
+                  href={activeCheckRow.codalUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   مشاهده گزارش در کدال
                   <ExternalLink size={13} aria-hidden="true" />
                 </a>
-                <button type="button" className="ind-btn ind-btn--sm" onClick={closeCheckModal}>
-                  بستن
-                </button>
               </footer>
             </div>
           </div>,

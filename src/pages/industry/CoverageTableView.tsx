@@ -164,7 +164,7 @@ function statusColorTone(status: CoverageStatus): string {
     case 'extracted':
       return 'var(--raw-emerald-700)'
     case 'needs_review':
-      return 'var(--raw-amber-700)'
+      return 'var(--raw-amber-500)'
     case 'no_table':
       return 'var(--raw-orange-500)'
     case 'failed':

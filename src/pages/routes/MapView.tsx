@@ -63,6 +63,7 @@ export interface MapViewProps {
   onSelectCp: (id: string) => void
   onSelectRoute: (id: string) => void
   onMapError: () => void
+  metric?: 'value' | 'weight'
   /** Overlays drawn over the map (controls, time-lapse, banners) with the map's own handle */
   children?: (api: { zoomIn: () => void; zoomOut: () => void; locate: () => void }) => ReactNode
 }
@@ -86,9 +87,10 @@ export function MapView(p: MapViewProps) {
   const selected = p.route ? routeById(p.route) : undefined
 
   // ── Data ──
-  const valueOf = (r: TradeRoute) => routeValue(r, p.f)
+  const metric = p.metric ?? 'value'
+  const amountOf = (r: TradeRoute) => (metric === 'weight' ? (r.value > 0 ? (routeValue(r, p.f) / r.value) * r.tonnes : 0) : routeValue(r, p.f))
   const corridors = useMemo(() => {
-    const fc = buildCorridors(p.routes, valueOf)
+    const fc = buildCorridors(p.routes, amountOf)
     const max = Math.max(0, ...fc.features.map((x) => x.properties.value))
     const byId = new globalThis.Map(ROUTES.map((r) => [r.id, r]))
     return {
@@ -101,7 +103,7 @@ export function MapView(p: MapViewProps) {
       }),
     } as FeatureCollection<LineString>
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.routes, p.f])
+  }, [p.routes, p.f, metric])
   const zones: FeatureCollection<Polygon> = useMemo(() => ({ type: 'FeatureCollection', features: CHOKEPOINTS.map((c) => ({ type: 'Feature', properties: { id: c.id, color: colors.level[dependencyOf(c).level] }, geometry: c.zone })) }), [colors])
   const alternatives: FeatureCollection<LineString> = useMemo(() => {
     const src = selected ? [selected] : p.routes
@@ -329,7 +331,7 @@ export function MapView(p: MapViewProps) {
         <div className="rtip" style={{ insetInlineStart: hover.x + 12, insetBlockStart: hover.y + 12 }} role="tooltip">
           <strong>{corridorName(hover.c)}</strong>
           <span>
-            {money(hover.c.value)} · {fa1(hover.c.routes.length)} مسیر · {hover.c.mainGood}
+            {metric === 'weight' ? `${fa1(hover.c.value)} م‌تن` : money(hover.c.value)} · {fa1(hover.c.routes.length)} مسیر · {hover.c.mainGood}
           </span>
           <span className="rtip__hint">کلیک برای دیدن مسیرها</span>
         </div>
@@ -344,7 +346,7 @@ export function MapView(p: MapViewProps) {
                 <span>
                   {r.from.name.replace('بندر ', '')} ← {r.to.name.replace('بندر ', '')}
                 </span>
-                <span className="rpick__v">{money(routeValue(r, p.f))}</span>
+                <span className="rpick__v">{metric === 'weight' ? `${fa1(amountOf(r))} م‌تن` : money(routeValue(r, p.f))}</span>
               </button>
             )
           })}
