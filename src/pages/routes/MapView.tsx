@@ -16,10 +16,29 @@ import type { CorridorProps } from '../../lib/routes/corridors'
 import { LEVEL_LABEL, cpValue, dependencyOf, routeValue, shareOf } from '../../lib/routes/metrics'
 import type { Filters } from '../../lib/routes/metrics'
 import type { Layer as LayerKey, View } from '../../lib/routes/url'
-import { CAMERA_PADDING, GLOBE_CENTER, MAP_COLORS, MAP_FILES, SKY, WORLD_BOUNDS, baseStyle, chokepointSize, corridorWidth, dataColors } from './mapStyle'
+import { CAMERA_PADDING, GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS, baseStyle, chokepointSize, corridorWidth, dataColors } from './mapStyle'
 import { fa1, money } from './format'
 
 maplibregl.setWorkerUrl(workerUrl)
+
+const DEG = Math.PI / 180
+function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number, zoom = 1): boolean {
+  const phi1 = lat * DEG
+  const phi2 = centerLat * DEG
+  const dLambda = (lng - centerLng) * DEG
+  const cosTheta = Math.sin(phi1) * Math.sin(phi2) + Math.cos(phi1) * Math.cos(phi2) * Math.cos(dLambda)
+  const minCos = zoom < 2.2 ? 0.36 : 0.22
+  return cosTheta > minCos
+}
+
+const ROUTES_GLOBE_SKY = {
+  'sky-color': '#eef2f7',
+  'horizon-color': '#b4c6dc',
+  'fog-color': '#e2e8f0',
+  'sky-horizon-blend': 0.25,
+  'horizon-fog-blend': 0.25,
+  'atmosphere-blend': 0.12,
+} as const
 
 type Bounds = [[number, number], [number, number]]
 const boundsOf = (coords: Position[]): Bounds => {
@@ -58,6 +77,7 @@ export interface MapViewProps {
   route: string | null
   layers: LayerKey[]
   iran: boolean
+  cardsOpen?: boolean
   hoverCp: string | null
   onHoverCp: (id: string | null) => void
   onSelectCp: (id: string) => void
@@ -78,13 +98,28 @@ export function MapView(p: MapViewProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [loaded, setLoaded] = useState(false)
   const [zoom, setZoom] = useState(1)
+  const [center, setCenter] = useState<[number, number]>([GLOBE_CENTER.longitude, GLOBE_CENTER.latitude])
   const [labels, setLabels] = useState<{ iso: string; name: string; lng: number; lat: number }[]>([])
   const [hover, setHover] = useState<{ x: number; y: number; c: CorridorProps } | null>(null)
   const [pick, setPick] = useState<{ x: number; y: number; routes: string[] } | null>(null)
   const colors = useMemo(dataColors, [])
   // The projection the map starts with is part of the style; later switches wait for the style (below)
-  const style = useMemo(() => ({ ...baseStyle(p.iran), projection: { type: p.view === '3d' ? 'globe' : 'mercator' }, ...(p.view === '3d' ? { sky: SKY } : {}) }), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const style = useMemo(
+    () => ({
+      ...baseStyle(p.iran),
+      projection: { type: p.view === '3d' ? 'globe' : 'mercator' },
+      ...(p.view === '3d' ? { sky: ROUTES_GLOBE_SKY } : {}),
+    }),
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const selected = p.route ? routeById(p.route) : undefined
+
+  const getPad = () => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1100 && p.cardsOpen !== false) {
+      return { top: 64, bottom: 250, left: 24, right: 344 }
+    }
+    return CAMERA_PADDING
+  }
 
   // ── Data ──
   const metric = p.metric ?? 'value'
@@ -119,7 +154,7 @@ export function MapView(p: MapViewProps) {
           .map((x) => x.properties)
           .filter((x) => names[x.iso])
           .sort((a, b) => b.pop - a.pop)
-          .slice(0, 20)
+          .slice(0, 22)
         setLabels(top.map((x) => ({ iso: x.iso, name: names[x.iso], lng: x.lx, lat: x.ly })))
       })
       .catch(() => setLabels([]))
@@ -130,7 +165,7 @@ export function MapView(p: MapViewProps) {
     const m = mapRef.current?.getMap()
     if (!loaded || !m) return
     m.setProjection({ type: p.view === '3d' ? 'globe' : 'mercator' })
-    m.setSky(p.view === '3d' ? SKY : {})
+    m.setSky(p.view === '3d' ? ROUTES_GLOBE_SKY : {})
   }, [p.view, loaded])
 
   // ── «به سمت ایران»: fill Iran ──
@@ -154,7 +189,8 @@ export function MapView(p: MapViewProps) {
   useEffect(() => {
     const m = mapRef.current
     if (!loaded || !m) return
-    const opts = { padding: CAMERA_PADDING, duration: p.view === '3d' ? 1200 : 600 }
+    const pad = getPad()
+    const opts = { padding: pad, duration: p.view === '3d' ? 1200 : 600 }
     if (selected) {
       const coords = [...selected.geometry.coordinates, ...(p.layers.includes('alt') && selected.alternative ? selected.alternative.geometry.coordinates : [])]
       m.fitBounds(boundsOf(coords), opts)
@@ -166,8 +202,8 @@ export function MapView(p: MapViewProps) {
         .slice(0, 3)
       const coords: Position[] = [c.lngLat, ...main.flatMap((r) => r.geometry.coordinates)]
       if (coords.length > 1) m.fitBounds(boundsOf(coords), opts)
-      else m.flyTo({ center: c.lngLat, zoom: 4, duration: opts.duration })
-    } else if (p.view === '3d') m.flyTo({ center: [GLOBE_CENTER.longitude, GLOBE_CENTER.latitude], zoom: GLOBE_CENTER.zoom, duration: opts.duration })
+      else m.flyTo({ center: c.lngLat, zoom: 4, padding: pad, duration: opts.duration })
+    } else if (p.view === '3d') m.flyTo({ center: [GLOBE_CENTER.longitude, GLOBE_CENTER.latitude], zoom: GLOBE_CENTER.zoom, padding: pad, duration: opts.duration })
     else m.fitBounds(WORLD_BOUNDS, opts)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, p.cp, p.route])
@@ -203,10 +239,11 @@ export function MapView(p: MapViewProps) {
     locate: () => {
       const m = mapRef.current
       if (!m) return
-      if (selected) m.fitBounds(boundsOf(selected.geometry.coordinates), { padding: CAMERA_PADDING })
-      else if (p.cp) m.flyTo({ center: CHOKEPOINTS.find((x) => x.id === p.cp)!.lngLat, zoom: 3.5 })
-      else if (p.view === '3d') m.flyTo({ center: [GLOBE_CENTER.longitude, GLOBE_CENTER.latitude], zoom: GLOBE_CENTER.zoom })
-      else m.fitBounds(WORLD_BOUNDS, { padding: CAMERA_PADDING })
+      const pad = getPad()
+      if (selected) m.fitBounds(boundsOf(selected.geometry.coordinates), { padding: pad })
+      else if (p.cp) m.flyTo({ center: CHOKEPOINTS.find((x) => x.id === p.cp)!.lngLat, zoom: 3.5, padding: pad })
+      else if (p.view === '3d') m.flyTo({ center: [GLOBE_CENTER.longitude, GLOBE_CENTER.latitude], zoom: GLOBE_CENTER.zoom, padding: pad })
+      else m.fitBounds(WORLD_BOUNDS, { padding: pad })
     },
   }
 
@@ -218,17 +255,21 @@ export function MapView(p: MapViewProps) {
       <Map
         ref={mapRef}
         mapLib={maplibregl}
-        initialViewState={p.view === '3d' ? GLOBE_CENTER : { bounds: WORLD_BOUNDS, fitBoundsOptions: { padding: CAMERA_PADDING } }}
+        initialViewState={p.view === '3d' ? GLOBE_CENTER : { bounds: WORLD_BOUNDS, fitBoundsOptions: { padding: getPad() } }}
         mapStyle={style}
         interactiveLayerIds={['corridors']}
+        renderWorldCopies={false}
         cursor={hover ? 'pointer' : 'grab'}
         attributionControl={false}
         onLoad={(e) => {
           const m = e.target
           if (!m.hasImage('route-arrow')) m.addImage('route-arrow', arrowImage())
+          const c = m.getCenter()
           setLoaded(true)
           setZoom(m.getZoom())
+          setCenter([c.lng, c.lat])
         }}
+        onMove={(e) => setCenter([e.viewState.longitude, e.viewState.latitude])}
         onZoom={(e) => setZoom(e.viewState.zoom)}
         onError={(e) => {
           if (/webgl/i.test(String(e.error?.message ?? ''))) p.onMapError()
@@ -263,27 +304,31 @@ export function MapView(p: MapViewProps) {
           <Layer id="selected-arrows" type="symbol" layout={{ 'symbol-placement': 'line', 'symbol-spacing': 80, 'icon-image': 'route-arrow', 'icon-size': 0.55, 'icon-allow-overlap': true, 'icon-rotation-alignment': 'map' }} />
         </Source>
 
-        {/* Country names: HTML with the app's own font (no glyphs to build), from zoom 1.5 */}
-        {zoom >= 1.5 &&
+        {/* Country names: HTML with the app's own font (no glyphs to build) */}
+        {zoom >= (p.view === '3d' ? 1.05 : 1.25) &&
           p.layers.includes('names') &&
-          labels.map((l) => (
-            <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" style={{ pointerEvents: 'none' }}>
-              <span className="rmap__country">{l.name}</span>
+          labels
+            .filter((l) => p.view === '2d' || isFrontHemisphere(l.lng, l.lat, center[0], center[1], zoom))
+            .map((l) => (
+              <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" opacityWhenCovered="0" style={{ pointerEvents: 'none' }}>
+                <span className="rmap__country">{l.name}</span>
+              </Marker>
+            ))}
+
+        {ports
+          .filter((port) => p.view === '2d' || isFrontHemisphere(port.lngLat[0], port.lngLat[1], center[0], center[1], zoom))
+          .map((port) => (
+            <Marker key={port.id} longitude={port.lngLat[0]} latitude={port.lngLat[1]} anchor="center" opacityWhenCovered="0">
+              <span className="rport" title={`${port.name} · ${port.code}`}>
+                <span className="rport__icon">
+                  <Anchor size={12} aria-hidden="true" />
+                </span>
+                <span className="rport__name">{port.name}</span>
+              </span>
             </Marker>
           ))}
 
-        {ports.map((port) => (
-          <Marker key={port.id} longitude={port.lngLat[0]} latitude={port.lngLat[1]} anchor="center">
-            <span className="rport" title={`${port.name} · ${port.code}`}>
-              <span className="rport__icon">
-                <Anchor size={12} aria-hidden="true" />
-              </span>
-              <span className="rport__name">{port.name}</span>
-            </span>
-          </Marker>
-        ))}
-
-        {CHOKEPOINTS.map((c) => {
+        {CHOKEPOINTS.filter((c) => p.view === '2d' || isFrontHemisphere(c.lngLat[0], c.lngLat[1], center[0], center[1], zoom)).map((c) => {
           const v = cpValue(c, p.f)
           const d = dependencyOf(c)
           const share = shareOf(c, p.f)
@@ -292,7 +337,7 @@ export function MapView(p: MapViewProps) {
           const n = order.indexOf(c.id)
           const dim = (selected && n < 0) || (!selected && p.cp && !on)
           return (
-            <Marker key={c.id} longitude={c.lngLat[0]} latitude={c.lngLat[1]} anchor="center">
+            <Marker key={c.id} longitude={c.lngLat[0]} latitude={c.lngLat[1]} anchor="center" opacityWhenCovered="0">
               <button
                 type="button"
                 className={`rcp rcp--${d.level} ${on ? 'is-on' : ''} ${p.hoverCp === c.id ? 'is-hover' : ''} ${dim ? 'is-dim' : ''}`}
@@ -326,9 +371,17 @@ export function MapView(p: MapViewProps) {
         })}
       </Map>
 
-      {/* Corridor tooltip (§12) */}
+      {/* Corridor tooltip (§12), clamped cleanly inside stage */}
       {hover && !pick && (
-        <div className="rtip chart-tip" dir="rtl" style={{ insetInlineStart: hover.x + 12, insetBlockStart: hover.y + 12 }} role="tooltip">
+        <div
+          className="rtip chart-tip"
+          dir="rtl"
+          style={{
+            left: Math.max(12, Math.min(hover.x + 12, (wrapRef.current?.clientWidth ?? 600) - 248)),
+            top: Math.max(12, Math.min(hover.y + 12, (wrapRef.current?.clientHeight ?? 400) - 140)),
+          }}
+          role="tooltip"
+        >
           <p className="chart-tip__label">{corridorName(hover.c)}</p>
           <ul className="chart-tip__list">
             <li>
@@ -351,7 +404,15 @@ export function MapView(p: MapViewProps) {
       )}
       {/* Several routes on one stretch: pick one */}
       {pick && (
-        <div className="rpick" style={{ insetInlineStart: pick.x + 8, insetBlockStart: pick.y + 8 }} role="menu" aria-label="مسیرهای این کریدور">
+        <div
+          className="rpick"
+          style={{
+            left: Math.max(12, Math.min(pick.x + 8, (wrapRef.current?.clientWidth ?? 600) - 250)),
+            top: Math.max(12, Math.min(pick.y + 8, (wrapRef.current?.clientHeight ?? 400) - 180)),
+          }}
+          role="menu"
+          aria-label="مسیرهای این کریدور"
+        >
           {pick.routes.map((id) => {
             const r = routeById(id)!
             return (

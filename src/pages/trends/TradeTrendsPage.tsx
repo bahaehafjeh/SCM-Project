@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { BarChart3, Globe2 } from 'lucide-react'
+import { BarChart3, Columns2, Globe2, Layers, PanelBottom } from 'lucide-react'
 import { routeById as routeConfigById } from '../../config/routes'
 import { PageHeader } from '../../components/PageHeader'
 import { AlertToast } from '../../components/overview/AlertRow'
@@ -21,7 +21,7 @@ import '../../components/overview/alerts-flow.css'
 import '../routes/RoutesPage.css'
 import './TradeTrendsPage.css'
 
-type TrendsTab = 'commodity' | 'performance'
+type TrendsTab = 'commodity' | 'overview-alt' | 'overview-stack' | 'overview-dock' | 'performance'
 
 const SLUG_TO_GOOD = Object.fromEntries(Object.entries(GOOD_SLUG).map(([name, slug]) => [slug, name])) as Record<string, (typeof GOODS)[number]>
 const ALL_MONTH_INDICES = MONTHS.map((_, i) => i)
@@ -35,7 +35,17 @@ export function TradeTrendsPage() {
   const [params, setParams] = useSearchParams()
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 767px)').matches)
 
-  const tab: TrendsTab = params.get('tab') === 'performance' ? 'performance' : 'commodity'
+  const rawTab = params.get('tab')
+  const tab: TrendsTab =
+    rawTab === 'performance'
+      ? 'performance'
+      : rawTab === 'overview-alt'
+        ? 'overview-alt'
+        : rawTab === 'overview-stack'
+          ? 'overview-stack'
+          : rawTab === 'overview-dock'
+            ? 'overview-dock'
+            : 'commodity'
   const view: '2d' | '3d' = params.get('view') === '3d' ? '3d' : '2d'
   const flow: TradeFlow = params.get('flow') === 'export' ? 'export' : 'import'
   const basis: CalcBasis = params.get('basis') === 'weight' ? 'weight' : 'value'
@@ -153,6 +163,39 @@ export function TradeTrendsPage() {
               <button
                 type="button"
                 role="tab"
+                aria-selected={tab === 'overview-alt'}
+                aria-pressed={tab === 'overview-alt'}
+                className="trends-mode-btn"
+                onClick={() => patchParams({ tab: 'overview-alt' })}
+              >
+                <Columns2 size={14} aria-hidden="true" />
+                نمای کلی · چیدمان افقی
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'overview-stack'}
+                aria-pressed={tab === 'overview-stack'}
+                className="trends-mode-btn"
+                onClick={() => patchParams({ tab: 'overview-stack' })}
+              >
+                <Layers size={14} aria-hidden="true" />
+                نمای کلی · بازشو زیر کارت
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'overview-dock'}
+                aria-pressed={tab === 'overview-dock'}
+                className="trends-mode-btn"
+                onClick={() => patchParams({ tab: 'overview-dock' })}
+              >
+                <PanelBottom size={14} aria-hidden="true" />
+                نمای کلی · کشویی پایین
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={tab === 'performance'}
                 aria-pressed={tab === 'performance'}
                 className="trends-mode-btn"
@@ -166,7 +209,7 @@ export function TradeTrendsPage() {
         }
       />
 
-      {tab === 'commodity' ? (
+      {tab === 'commodity' || tab === 'overview-alt' || tab === 'overview-stack' || tab === 'overview-dock' ? (
         <TrendsFilterCard
           goods={goodsSlugs}
           flow={flow}
@@ -176,6 +219,7 @@ export function TradeTrendsPage() {
           onBasis={(nextBasis) => patchParams({ basis: nextBasis })}
           onReset={() => patchParams({ goods: [], flow: 'import', basis: 'value', country: null })}
           compact={compact}
+          basisVariant={tab === 'overview-alt' || tab === 'overview-stack' || tab === 'overview-dock' ? 'tabs' : 'switch'}
         />
       ) : (
         <PerformanceFilterCard
@@ -195,47 +239,66 @@ export function TradeTrendsPage() {
         />
       )}
 
-      {tab === 'commodity' ? (
-        <TrendsMap
-          view={view}
-          onView={(nextView) => patchParams({ view: nextView })}
-          flow={flow}
-          basis={basis}
-          countries={snapshot.countries}
-          byIso={snapshot.byIso}
-          selectedCountry={activeCountry?.iso3 ?? null}
-          onSelectCountry={(iso3) => patchParams({ country: iso3 })}
-          side={
-            <TrendsSideCard
-              countries={snapshot.countries}
-              selected={activeCountry}
-              flow={flow}
-              basis={basis}
-              totalValueUsd={snapshot.globalTotalValueUsd}
-              totalWeightTonnes={snapshot.globalTotalWeightTonnes}
-              onSelect={(iso3) => patchParams({ country: iso3 })}
-              onOpenPerformance={(iso3) => patchParams({ country: iso3, tab: 'performance' })}
-            />
-          }
-          bottom={
-            <>
-              <MonthlyTrendCard
-                series={snapshot.monthlySeries}
-                basis={basis}
+      {tab === 'commodity' || tab === 'overview-alt' || tab === 'overview-stack' || tab === 'overview-dock' ? (() => {
+        const trendNode = (
+          <MonthlyTrendCard
+            series={snapshot.monthlySeries}
+            basis={basis}
+            flow={flow}
+            commodityLabel={commodityLabel}
+            scopeLabel={scopeLabel}
+          />
+        )
+        const growthNode = (
+          <MonthlyGrowthCard
+            series={snapshot.monthlySeries}
+            basis={basis}
+            flow={flow}
+            scopeLabel={scopeLabel}
+          />
+        )
+        return (
+          <TrendsMap
+            view={view}
+            onView={(nextView) => patchParams({ view: nextView })}
+            flow={flow}
+            basis={basis}
+            countries={snapshot.countries}
+            byIso={snapshot.byIso}
+            selectedCountry={activeCountry?.iso3 ?? null}
+            onSelectCountry={(iso3) => patchParams({ country: iso3 })}
+            layoutMode={
+              tab === 'overview-alt'
+                ? 'top-charts'
+                : tab === 'overview-stack'
+                  ? 'side-stack'
+                  : tab === 'overview-dock'
+                    ? 'bottom-dock'
+                    : 'default'
+            }
+            side={
+              <TrendsSideCard
+                countries={snapshot.countries}
+                selected={activeCountry}
                 flow={flow}
-                commodityLabel={commodityLabel}
-                scopeLabel={scopeLabel}
-              />
-              <MonthlyGrowthCard
-                series={snapshot.monthlySeries}
                 basis={basis}
-                flow={flow}
-                scopeLabel={scopeLabel}
+                totalValueUsd={snapshot.globalTotalValueUsd}
+                totalWeightTonnes={snapshot.globalTotalWeightTonnes}
+                onSelect={(iso3) => patchParams({ country: iso3 })}
+                onOpenPerformance={(iso3) => patchParams({ country: iso3, tab: 'performance' })}
               />
-            </>
-          }
-        />
-      ) : (
+            }
+            bottom={
+              <>
+                {trendNode}
+                {growthNode}
+              </>
+            }
+            trendCard={trendNode}
+            growthCard={growthNode}
+          />
+        )
+      })() : (
         perfCountry && (
           <TradePerformanceView
             view={view}

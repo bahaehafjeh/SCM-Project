@@ -1692,3 +1692,1276 @@
     max-width: none;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   Full-bleed Map Canvas + Frosted Glass Bento Cards (.routes-page--glass)
+   ═══════════════════════════════════════════════════════════ */
+.routes-page--glass {
+  display: grid;
+  gap: var(--space-16);
+}
+.routes-page--glass .page-header {
+  margin-block-end: var(--space-4);
+}
+.routes-page--glass .rfilters {
+  margin-block-end: 0;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--ext-shadow-float);
+}
+.routes-page--glass .rfield {
+  height: 34px;
+  border-radius: 9px;
+}
+.routes-page--glass .rfield.is-active {
+  background: var(--brand-shades-50, var(--brand-shades-100));
+  box-shadow: inset 0 0 0 1px var(--brand-shades-200);
+}
+.routes-page--glass .rfilters__row--with-more {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: center;
+}
+.routes-page--glass .rfilters__row--more {
+  padding-top: var(--space-8);
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 58%, transparent);
+}
+.routes-page--glass .routes-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
+  border-radius: 9px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.routes-page--glass .routes-more-btn:hover,
+.routes-page--glass .routes-more-btn.is-open {
+  background: var(--color-muted);
+}
+.routes-page--glass .routes-more-btn.has-active {
+  border-color: var(--brand-shades-200);
+  background: var(--brand-shades-50, var(--brand-shades-100));
+  color: var(--brand-shades-700);
+}
+.routes-page--glass .routes-more-btn__badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brand-shades-600);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.routes-page--glass .routes-more-btn__chev {
+  color: var(--color-muted-foreground);
+  transition: transform 180ms ease;
+}
+.routes-page--glass .routes-more-btn.is-open .routes-more-btn__chev {
+  transform: rotate(180deg);
+}
+@media (max-width: 1100px) {
+  .routes-page--glass .rfilters__row--with-more,
+  .routes-page--glass .rfilters__row--more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .routes-page--glass .routes-more-btn {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 640px) {
+  .routes-page--glass .rfilters__row--with-more,
+  .routes-page--glass .rfilters__row--more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.routes-page--glass .rperiod-bar {
+  padding-block-start: var(--space-8);
+  border-block-start: 1px solid color-mix(in srgb, var(--color-border) 62%, transparent);
+}
+.routes-page--glass .rperiod-seg {
+  padding: 3px;
+  border-radius: 10px;
+}
+.routes-page--glass .rperiod-btn {
+  height: 26px;
+  padding: 0 var(--space-12);
+  border-radius: 7px;
+}
+
+/* Table View Shell */
+.routes-page--glass .routes-table-shell {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-16) var(--space-20);
+  border: 0;
+  border-radius: 22px;
+  background: var(--color-card);
+  box-shadow: var(--ext-shadow-float);
+}
+.routes-page--glass .routes-table-shell__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.routes-page--glass .routes-table-shell__head .riran {
+  margin: 0;
+}
+.routes-page--glass .routes-table-shell__hint {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.routes-page--glass .routes-table-shell .rtable {
+  height: auto;
+  max-height: max(540px, calc(100vh - 340px));
+  padding: 0;
+}
+
+/* Full-bleed Map Canvas */
+.routes-page--glass .routes-canvas {
+  position: relative;
+  z-index: 1;
+  min-height: max(780px, calc(100vh - 205px));
+  overflow: hidden;
+  border: 0;
+  border-radius: 22px;
+  background: #dfe7f0;
+  box-shadow: var(--ext-shadow-float);
+}
+.routes-page--glass .routes-canvas__map {
+  position: absolute;
+  inset: 0;
+  background: #dfe7f0;
+}
+.routes-page--glass .routes-canvas__map.is-globe {
+  background: radial-gradient(circle at 50% 44%, #e5ecf4 0%, #eef2f7 55%, #f5f7fa 100%);
+}
+.routes-page--glass .routes-canvas__map .maplibregl-map {
+  font-family: var(--font-sans);
+}
+.routes-page--glass .routes-canvas .rmap__country {
+  display: inline-block;
+  color: #1e293b;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-shadow:
+    0 0 4px rgb(255 255 255 / 0.96),
+    0 0 2px rgb(255 255 255 / 0.98),
+    1px 0 1px rgb(255 255 255 / 0.94),
+    -1px 0 1px rgb(255 255 255 / 0.94),
+    0 1px 1px rgb(255 255 255 / 0.94),
+    0 -1px 1px rgb(255 255 255 / 0.94);
+}
+.routes-page--glass .routes-canvas__map.is-globe .rmap__country {
+  display: inline-block;
+}
+
+/* Shared Frosted Glass Card Surface */
+.routes-page--glass .routes-glass-card,
+.routes-page--glass .routes-zoom-vertical,
+.routes-page--glass .routes-legend-box,
+.routes-page--glass .routes-reopen-btn,
+.routes-page--glass .routes-time-wrap .rctl--time,
+.routes-page--glass .trends-viewbar-wrap .rctl {
+  background: color-mix(in srgb, var(--color-card) 87%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-border) 86%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.78),
+    0 14px 34px -14px rgb(15 23 42 / 0.14);
+  backdrop-filter: blur(14px) saturate(1.22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.22);
+}
+
+/* Top-left (RTL end) floating viewbar + zoom stack */
+.routes-page--glass .routes-float-left-stack {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-8);
+}
+.routes-page--glass .trends-viewbar-wrap .rctl {
+  padding: 4px;
+  border-radius: 13px;
+}
+.routes-page--glass .trends-viewbar-wrap .rseg {
+  padding: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-muted) 88%, var(--color-card));
+}
+.routes-page--glass .trends-viewbar-wrap .rseg__item {
+  font-weight: 400;
+  color: var(--color-muted-foreground);
+}
+.routes-page--glass .trends-viewbar-wrap .rseg__item[aria-checked='true'] {
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+.routes-page--glass .routes-zoom-vertical {
+  padding: 4px;
+  border-radius: 13px;
+}
+.routes-page--glass .routes-zoom-vertical .rzoom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.routes-page--glass .routes-zoom-vertical .rglass-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 48%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-card) 86%, transparent);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.routes-page--glass .routes-zoom-vertical .rglass-btn:hover {
+  background: var(--color-card);
+}
+.routes-page--glass .routes-reopen-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 11px;
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.routes-page--glass .routes-reopen-btn:hover {
+  background: var(--color-card);
+}
+
+.routes-page--glass .routes-iran-badge {
+  position: absolute;
+  inset-block-start: 68px;
+  inset-inline-end: 66px;
+  z-index: 6;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--raw-amber-300, #fcd34d) 65%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--raw-amber-50) 92%, transparent);
+  color: var(--raw-amber-800);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: 0 8px 20px -12px rgb(15 23 42 / 0.18);
+  pointer-events: none;
+}
+
+/* Desktop Floating Card Overlay Layer */
+.routes-page--glass .routes-overlay-ui {
+  pointer-events: none;
+}
+.routes-page--glass .routes-float-side {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-start: 16px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 322px;
+  max-height: calc(100% - 252px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-inline-end: 2px;
+  pointer-events: auto;
+}
+.routes-page--glass .routes-float-side:has(.routes-specs-wrap) {
+  max-height: none;
+  overflow: visible;
+  padding-inline-end: 0;
+}
+.routes-page--glass .routes-bottom-stack {
+  position: absolute;
+  inset-block-end: 16px;
+  inset-inline: 16px;
+  z-index: 8;
+  display: grid;
+  gap: 10px;
+  pointer-events: none;
+}
+.routes-page--glass .routes-bottom-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.routes-page--glass .routes-time-wrap {
+  pointer-events: auto;
+}
+.routes-page--glass .routes-time-wrap .rctl--time {
+  padding: 4px 8px;
+  border-radius: 13px;
+}
+.routes-page--glass .routes-float-bottom {
+  display: grid;
+  gap: var(--space-12);
+  align-items: stretch;
+  pointer-events: auto;
+}
+.routes-page--glass .routes-float-bottom.is-overview {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.05fr) minmax(0, 0.95fr);
+}
+.routes-page--glass .routes-float-bottom.is-chokepoint {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.05fr) minmax(0, 0.95fr);
+}
+.routes-page--glass .routes-float-bottom.is-route {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.1fr) minmax(0, 0.95fr);
+}
+
+/* Collapsible Layers + Legend Bar */
+.routes-page--glass .routes-legend-mobile {
+  display: none;
+}
+.routes-page--glass .routes-legend-desktop {
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.routes-page--glass .trends-legend-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 4px;
+  border-radius: 13px;
+  pointer-events: auto;
+  transition:
+    padding 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    gap 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.routes-page--glass .trends-legend-box.is-open {
+  gap: 10px;
+  padding: 4px 12px 4px 4px;
+}
+.routes-page--glass .trends-legend-collapse {
+  display: grid;
+  grid-template-columns: 0fr;
+  overflow: hidden;
+  pointer-events: none;
+  transition: grid-template-columns 540ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.routes-page--glass .trends-legend-box.is-open .trends-legend-collapse {
+  grid-template-columns: 1fr;
+  pointer-events: auto;
+}
+.routes-page--glass .trends-legend-track {
+  min-width: 0;
+  overflow: hidden;
+}
+.routes-page--glass .routes-legend-panel {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  padding-inline-end: 10px;
+  border-inline-end: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-28px);
+  transition:
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 360ms ease;
+}
+.routes-page--glass .trends-legend-box.is-open .routes-legend-panel {
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    transform 540ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 420ms ease 80ms;
+}
+.routes-page--glass .routes-legend-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+.routes-page--glass .routes-legend-sep {
+  width: 1px;
+  height: 16px;
+  background: color-mix(in srgb, var(--color-border) 80%, transparent);
+}
+.routes-page--glass .trends-legend__title {
+  color: var(--color-foreground);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.routes-page--glass .trends-legend-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+.routes-page--glass .trends-legend-toggle:hover {
+  background: color-mix(in srgb, var(--color-muted) 75%, transparent);
+}
+.routes-page--glass .trends-legend-toggle__arrows {
+  color: var(--brand-shades-700);
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.routes-page--glass .trends-legend-box.is-open .trends-legend-toggle__arrows {
+  transform: rotate(180deg);
+}
+
+/* Individual Modular Bento Card Styling */
+.routes-page--glass .routes-glass-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 18px;
+}
+.routes-page--glass .routes-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.routes-page--glass .trends-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-muted-foreground);
+  font-size: 11.5px;
+}
+.routes-page--glass .trends-crumbs__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-foreground);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+.routes-page--glass .trends-crumbs__link:hover {
+  color: var(--brand-shades-600);
+  text-decoration: underline;
+}
+.routes-page--glass .trends-crumbs [aria-current] {
+  color: var(--brand-shades-600);
+  font-weight: 600;
+}
+.routes-page--glass .routes-card-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-muted) 70%, transparent);
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+}
+.routes-page--glass .routes-card-close:hover {
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+
+.routes-page--glass .trends-sidecard__head,
+.routes-page--glass .routes-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.routes-page--glass .trends-sidecard__title,
+.routes-page--glass .routes-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.routes-page--glass .trends-eyebrow,
+.routes-page--glass .routes-card-sub {
+  display: block;
+  margin: 2px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+}
+.routes-page--glass .routes-card-unit {
+  color: var(--color-muted-foreground);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.routes-page--glass .routes-kicker {
+  display: block;
+  margin: 0 0 2px;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.routes-page--glass .routes-hero-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.routes-page--glass .routes-cp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.routes-page--glass .routes-risk-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.routes-page--glass .routes-risk-tag.is-high {
+  background: var(--ext-status-danger-bg);
+  color: var(--ext-status-danger-fg);
+}
+.routes-page--glass .routes-risk-tag.is-medium {
+  background: color-mix(in srgb, var(--dep-medium) 16%, transparent);
+  color: var(--raw-amber-800);
+}
+.routes-page--glass .routes-risk-tag.is-low {
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
+.routes-page--glass .routes-orange-banner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raw-orange-100);
+  color: var(--raw-orange-600);
+}
+.routes-page--glass .routes-orange-banner__label {
+  color: var(--raw-orange-600);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.routes-page--glass .routes-orange-banner__val {
+  color: var(--raw-orange-600);
+  font-size: 15.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.routes-page--glass .routes-orange-banner__unit {
+  color: var(--raw-orange-600);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.routes-page--glass .routes-kpi-grid {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 7px;
+}
+.routes-page--glass .routes-kpi-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.routes-page--glass .routes-kpi-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.routes-page--glass .trends-kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  min-height: 66px;
+  padding: 8px 9px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-muted) 82%, transparent);
+}
+.routes-page--glass .trends-kpi-tile__label {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--color-muted-foreground);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+.routes-page--glass .trends-kpi-tile__val {
+  margin-top: auto;
+  color: var(--color-foreground);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.routes-page--glass .routes-kpi-val--sm {
+  font-size: 15.5px;
+}
+.routes-page--glass .trends-kpi-tile__unit,
+.routes-page--glass .routes-kpi-inline-unit {
+  color: var(--color-muted-foreground);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.routes-page--glass .routes-card-note {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.routes-page--glass .routes-text-btn {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-shades-600);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.routes-page--glass .routes-text-btn:hover {
+  text-decoration: underline;
+}
+
+/* Dependency & Specs Sub-blocks */
+.routes-page--glass .routes-dep-box,
+.routes-page--glass .routes-voyage-box {
+  display: grid;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+}
+.routes-page--glass .routes-dep-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.routes-page--glass .routes-dep-box__title {
+  color: var(--color-foreground);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.routes-page--glass .trends-yoy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.routes-page--glass .trends-yoy-pill.is-up {
+  background: var(--ext-status-success-bg);
+  color: var(--ext-status-success-fg);
+}
+.routes-page--glass .trends-yoy-pill.is-down {
+  background: var(--ext-status-danger-bg);
+  color: var(--ext-status-danger-fg);
+}
+
+.routes-page--glass .routes-alt-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--raw-violet-50);
+  color: var(--raw-violet-900, var(--color-foreground));
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+.routes-page--glass .routes-specs-rows {
+  display: grid;
+  gap: 5px;
+  font-size: 11.5px;
+}
+.routes-page--glass .routes-specs-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.routes-page--glass .routes-specs-rows span {
+  color: var(--color-muted-foreground);
+}
+.routes-page--glass .routes-specs-rows strong {
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+.routes-page--glass .routes-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+.routes-page--glass .routes-mini-actions__main {
+  flex: 1;
+  justify-content: center;
+}
+.routes-page--glass .routes-specs-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.routes-page--glass .routes-specs-btn {
+  gap: 5px;
+  white-space: nowrap;
+}
+.routes-page--glass .routes-specs-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline-start: 0;
+  z-index: 24;
+  display: grid;
+  gap: 8px;
+  width: 294px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 88%, transparent);
+  border-radius: 14px;
+  background: var(--color-card);
+  box-shadow: 0 18px 40px -14px rgb(15 23 42 / 0.22);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease,
+    visibility 150ms ease;
+}
+.routes-page--glass .routes-specs-wrap:hover .routes-specs-pop,
+.routes-page--glass .routes-specs-wrap:focus-within .routes-specs-pop {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.routes-page--glass .routes-specs-pop__title {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 68%, transparent);
+  color: var(--color-foreground);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.routes-page--glass .routes-specs-pop__list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  font-size: 11.5px;
+}
+.routes-page--glass .routes-specs-pop__list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.routes-page--glass .routes-specs-pop__list dt {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  white-space: nowrap;
+}
+.routes-page--glass .routes-specs-pop__list dd {
+  margin: 0;
+  color: var(--color-foreground);
+  font-weight: 600;
+  text-align: end;
+}
+
+/* Ranked Chokepoints Card */
+.routes-page--glass .routes-rank-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.routes-page--glass .routes-rank-row {
+  display: grid;
+  grid-template-columns: 8px 66px minmax(0, 1fr) 42px 46px;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 27px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.routes-page--glass .routes-rank-row:hover,
+.routes-page--glass .routes-rank-row.is-hover {
+  background: var(--color-card);
+  box-shadow:
+    0 2px 8px -3px rgb(15 23 42 / 0.1),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-border) 82%, transparent);
+}
+.routes-page--glass .routes-rank-row__name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.routes-page--glass .routes-rank-row__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 88%, transparent);
+}
+.routes-page--glass .routes-rank-row__share {
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.routes-page--glass .routes-rank-row__val {
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bottom Cards: Charts, Insights, Transit List, Partner Bars & Goods */
+.routes-page--glass .routes-chart-card .ov-guide__pop {
+  top: auto;
+  bottom: calc(100% + 8px);
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+}
+.routes-page--glass .trends-chart-wrap {
+  position: relative;
+  min-width: 0;
+}
+.routes-page--glass .trends-svg {
+  display: block;
+  overflow: visible;
+}
+.routes-page--glass .trends-axis-text {
+  fill: var(--color-muted-foreground);
+  font-size: 10px;
+  font-family: inherit;
+}
+.routes-page--glass .trends-chart-tip {
+  position: absolute;
+  z-index: 9;
+  min-width: 196px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.routes-page--glass .routes-head-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.routes-page--glass .routes-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-muted) 72%, transparent);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.routes-page--glass .routes-mini-btn:hover {
+  background: var(--color-card);
+}
+
+.routes-page--glass .routes-alert-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--ext-status-danger-bg);
+  color: var(--ext-status-danger-fg);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.routes-page--glass .routes-insight-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.routes-page--glass .routes-insight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.routes-page--glass .routes-insight-item__body {
+  display: grid;
+  gap: 1px;
+}
+.routes-page--glass .routes-insight-item__body strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.routes-page--glass .routes-insight-item__body span {
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+}
+
+/* Chokepoint Transit Routes List Card */
+.routes-page--glass .routes-transit-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.routes-page--glass .routes-transit-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 7px;
+  row-gap: 1px;
+  width: 100%;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.routes-page--glass .routes-transit-row:hover {
+  background: var(--color-card);
+  box-shadow:
+    0 2px 8px -3px rgb(15 23 42 / 0.1),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-border) 82%, transparent);
+}
+.routes-page--glass .routes-transit-row__tick {
+  grid-row: 1 / span 2;
+  width: 10px;
+  height: 2px;
+  border-radius: 99px;
+  background: var(--raw-orange-500);
+}
+.routes-page--glass .routes-transit-row__name {
+  font-size: 11.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.routes-page--glass .routes-transit-row__meta {
+  grid-column: 2;
+  color: var(--color-muted-foreground);
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.routes-page--glass .routes-transit-row__val {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chokepoint Countries / Goods Horizontal Bars Card */
+.routes-page--glass .routes-mini-seg {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--color-muted);
+}
+.routes-page--glass .routes-mini-seg button {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.routes-page--glass .routes-mini-seg button[aria-pressed='true'] {
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+.routes-page--glass .routes-bar-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.routes-page--glass .routes-bar-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.routes-page--glass .routes-bar-row:hover {
+  background: var(--color-card);
+  box-shadow:
+    0 2px 8px -3px rgb(15 23 42 / 0.1),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-border) 82%, transparent);
+}
+.routes-page--glass .routes-bar-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.routes-page--glass .routes-bar-row__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 88%, transparent);
+}
+.routes-page--glass .routes-bar-row__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--raw-orange-500);
+}
+.routes-page--glass .routes-bar-row__fill--slate {
+  background: var(--raw-neutral-500, #64748b);
+}
+.routes-page--glass .routes-bar-row__val {
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Route Candidate Chokepoints & Bottom Voyage Card */
+.routes-page--glass .routes-route-cps {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.routes-page--glass .routes-route-cp-row {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) 72px 34px;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.routes-page--glass .routes-route-cp-row:hover {
+  background: var(--color-card);
+  box-shadow:
+    0 2px 8px -3px rgb(15 23 42 / 0.1),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-border) 82%, transparent);
+}
+.routes-page--glass .routes-route-cp-row__name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.routes-page--glass .routes-route-cp-row__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 88%, transparent);
+}
+.routes-page--glass .routes-route-cp-row__val {
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.routes-page--glass .routes-voyage-countries {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+}
+.routes-page--glass .routes-voyage-countries__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.routes-page--glass .routes-goods-card .rgoods {
+  font-size: 11.5px;
+}
+.routes-page--glass .routes-goods-card .rgoods thead th {
+  padding-block: 6px;
+}
+.routes-page--glass .routes-goods-card .rgoods th,
+.routes-page--glass .routes-goods-card .rgoods td {
+  padding: 5px 4px;
+}
+
+/* Tablet & Mobile Responsive Layout */
+@media (max-width: 1100px) {
+  .routes-page--glass .routes-canvas {
+    display: grid;
+    gap: var(--space-12);
+    min-height: 0;
+    overflow: visible;
+    background: transparent;
+    box-shadow: none;
+  }
+  .routes-page--glass .routes-canvas__map {
+    position: relative;
+    height: 460px;
+    overflow: hidden;
+    border-radius: 20px;
+    box-shadow: var(--ext-shadow-float);
+  }
+  .routes-page--glass .routes-legend-desktop {
+    display: none;
+  }
+  .routes-page--glass .routes-legend-mobile {
+    position: absolute;
+    inset-block-end: 12px;
+    inset-inline-end: 12px;
+    z-index: 7;
+    display: flex;
+    justify-content: flex-end;
+    max-width: calc(100% - 24px);
+    pointer-events: none;
+  }
+  .routes-page--glass .routes-overlay-ui {
+    display: grid;
+    gap: var(--space-12);
+    pointer-events: auto;
+  }
+  .routes-page--glass .routes-float-side,
+  .routes-page--glass .routes-bottom-stack {
+    position: static;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .routes-page--glass .routes-float-bottom.is-overview,
+  .routes-page--glass .routes-float-bottom.is-chokepoint,
+  .routes-page--glass .routes-float-bottom.is-route {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .routes-page--glass .routes-canvas__map {
+    height: 360px;
+  }
+  .routes-page--glass .routes-float-left-stack {
+    inset-block-start: 10px;
+    inset-inline-end: 10px;
+  }
+  .routes-page--glass .routes-legend-panel {
+    flex-wrap: wrap;
+    width: auto;
+    white-space: normal;
+  }
+  .routes-page--glass .routes-time-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+}
+

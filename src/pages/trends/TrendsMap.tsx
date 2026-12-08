@@ -6,7 +6,7 @@ import type { ExpressionSpecification, SkySpecification, StyleSpecification } fr
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus } from 'lucide-react'
+import { BarChart2, ChevronDown, ChevronsDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from 'lucide-react'
 import type { CalcBasis, CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
@@ -15,16 +15,19 @@ import { CHOROPLETH_STEPS, CHOROPLETH_STEPS_WEIGHT, NO_DATA_COLOR, formatShare, 
 
 maplibregl.setWorkerUrl(workerUrl)
 
-const DESKTOP_CAMERA_PADDING = { top: 64, bottom: 260, left: 24, right: 320 }
+const DESKTOP_CAMERA_PADDING = { top: 64, bottom: 260, left: 24, right: 376 }
+const TOP_CHARTS_CAMERA_PADDING = { top: 270, bottom: 36, left: 24, right: 200 }
+const SIDE_STACK_CAMERA_PADDING = { top: 48, bottom: 48, left: 24, right: 410 }
 const COMPACT_CAMERA_PADDING = { top: 56, bottom: 56, left: 20, right: 20 }
 const DEG = Math.PI / 180
 
-function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number): boolean {
+function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number, zoom = 1): boolean {
   const phi1 = lat * DEG
   const phi2 = centerLat * DEG
   const dLambda = (lng - centerLng) * DEG
   const cosTheta = Math.sin(phi1) * Math.sin(phi2) + Math.cos(phi1) * Math.cos(phi2) * Math.cos(dLambda)
-  return cosTheta > 0.24
+  const minCos = zoom < 2.2 ? 0.36 : 0.22
+  return cosTheta > minCos
 }
 
 const GLOBE_SKY: SkySpecification = {
@@ -91,6 +94,9 @@ export function TrendsMap({
   onSelectCountry,
   side,
   bottom,
+  trendCard,
+  growthCard,
+  layoutMode = 'default',
 }: {
   view: '2d' | '3d'
   onView: (v: '2d' | '3d') => void
@@ -102,6 +108,9 @@ export function TrendsMap({
   onSelectCountry: (iso3: string | null) => void
   side?: ReactNode
   bottom?: ReactNode
+  trendCard?: ReactNode
+  growthCard?: ReactNode
+  layoutMode?: 'default' | 'top-charts' | 'side-stack' | 'bottom-dock'
 }) {
   const mapRef = useRef<MapRef>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -110,13 +119,22 @@ export function TrendsMap({
   const [zoom, setZoom] = useState(1)
   const [center, setCenter] = useState<[number, number]>([GLOBE_CENTER.longitude, GLOBE_CENTER.latitude])
   const [legendOpen, setLegendOpen] = useState(false)
+  const [chartsOpen, setChartsOpen] = useState(true)
+  const [dockOpen, setDockOpen] = useState(true)
+  const [dockSettled, setDockSettled] = useState(true)
+  const [activeStackId, setActiveStackId] = useState<'trend' | 'growth' | null>(null)
   const [labels, setLabels] = useState<{ iso: string; name: string; lng: number; lat: number }[]>([])
   const [centroids, setCentroids] = useState<Record<string, [number, number]>>({})
   const [hover, setHover] = useState<{ x: number; y: number; iso: string; name: string; summary?: CountrySummary } | null>(null)
 
   const style = useMemo(() => choroplethStyle(view), []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const getPad = () => (typeof window !== 'undefined' && window.innerWidth >= 1100 ? DESKTOP_CAMERA_PADDING : COMPACT_CAMERA_PADDING)
+  const getPad = () => {
+    if (typeof window === 'undefined' || window.innerWidth < 1100) return COMPACT_CAMERA_PADDING
+    if (layoutMode === 'top-charts') return TOP_CHARTS_CAMERA_PADDING
+    if (layoutMode === 'side-stack') return SIDE_STACK_CAMERA_PADDING
+    return DESKTOP_CAMERA_PADDING
+  }
 
   useEffect(() => {
     Promise.all([fetch(MAP_FILES.countries).then((r) => r.json()), fetch(MAP_FILES.names).then((r) => r.json())])
@@ -168,6 +186,15 @@ export function TrendsMap({
   }, [loaded, selectedCountry, centroids])
 
   useEffect(() => {
+    if (!dockOpen) {
+      setDockSettled(false)
+      return
+    }
+    const timer = window.setTimeout(() => setDockSettled(true), 400)
+    return () => window.clearTimeout(timer)
+  }, [dockOpen])
+
+  useEffect(() => {
     const el = stageRef.current
     if (!el) return
     const ro = new ResizeObserver(() => mapRef.current?.resize())
@@ -181,6 +208,18 @@ export function TrendsMap({
     if (view === '3d') m.flyTo({ center: [GLOBE_CENTER.longitude, GLOBE_CENTER.latitude], zoom: GLOBE_CENTER.zoom, padding: getPad(), duration: 600 })
     else m.fitBounds(WORLD_BOUNDS, { padding: getPad(), duration: 600 })
   }
+
+  useEffect(() => {
+    const m = mapRef.current
+    if (!loaded || !m || selectedCountry) return
+    const pad = getPad()
+    if (view === '3d') {
+      m.flyTo({ center: [GLOBE_CENTER.longitude, GLOBE_CENTER.latitude], zoom: GLOBE_CENTER.zoom, padding: pad, duration: 550 })
+    } else {
+      m.fitBounds(WORLD_BOUNDS, { padding: pad, duration: 550 })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, layoutMode, view])
 
   const onMove = (e: MapLayerMouseEvent) => {
     const feat = e.features?.[0]
@@ -262,7 +301,11 @@ export function TrendsMap({
           <Map
             ref={mapRef}
             mapLib={maplibregl}
-            initialViewState={view === '3d' ? GLOBE_CENTER : { bounds: WORLD_BOUNDS, fitBoundsOptions: { padding: getPad() } }}
+            initialViewState={
+              view === '3d'
+                ? { ...GLOBE_CENTER, padding: getPad() }
+                : { bounds: WORLD_BOUNDS, fitBoundsOptions: { padding: getPad() } }
+            }
             mapStyle={style}
             interactiveLayerIds={['countries-fill']}
             renderWorldCopies={false}
@@ -300,11 +343,11 @@ export function TrendsMap({
             </Source>
             {zoom >= (view === '3d' ? 1.05 : 1.15) &&
               labels
-                .filter((l) => view === '2d' || isFrontHemisphere(l.lng, l.lat, center[0], center[1]))
+                .filter((l) => view === '2d' || isFrontHemisphere(l.lng, l.lat, center[0], center[1], zoom))
                 .map((l) => {
                   const isDarkFill = (byIso[l.iso]?.sharePct ?? 0) >= 20
                   return (
-                    <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" style={{ pointerEvents: 'none' }}>
+                    <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" opacityWhenCovered="0" style={{ pointerEvents: 'none' }}>
                       <span className={`rmap__country ${isDarkFill ? 'is-dark-fill' : ''}`}>{l.name}</span>
                     </Marker>
                   )
@@ -338,11 +381,6 @@ export function TrendsMap({
               <p className="chart-tip__label">{hover.name}</p>
               <ul className="chart-tip__list">
                 <li>
-                  <span
-                    className="chart-tip__ind chart-tip__ind--dot"
-                    style={{ background: shareColor(hover.summary.sharePct, basis) }}
-                    aria-hidden="true"
-                  />
                   <span className="chart-tip__name">{metricLabel}</span>
                   <span className="chart-tip__value">
                     {formatted.value} {formatted.unit}
@@ -387,17 +425,132 @@ export function TrendsMap({
 
       {/* Floating glass side panel & bottom dock (horizontal legend + charts) */}
       <div className="trends-overlay-ui">
-        <div className="trends-float-side" onMouseEnter={() => setHover(null)}>
-          {side}
-        </div>
-        <div className="trends-bottom-stack">
-          <div className="trends-legend-desktop" onMouseEnter={() => setHover(null)}>
-            {legendBox}
-          </div>
-          <div className="trends-float-bottom" onMouseEnter={() => setHover(null)}>
-            {bottom}
-          </div>
-        </div>
+        {layoutMode === 'top-charts' ? (
+          <>
+            <div className="trends-float-side trends-float-side--with-charts" onMouseEnter={() => setHover(null)}>
+              <div className="trends-float-side__main">{side}</div>
+
+              <div className={`trends-side-charts-wrap ${chartsOpen ? 'is-open' : ''} ${basis === 'weight' ? 'is-weight' : ''}`}>
+                <button
+                  type="button"
+                  className="trends-side-charts-toggle"
+                  aria-expanded={chartsOpen}
+                  aria-label={chartsOpen ? 'بستن نمودارهای روند و رشد ماهانه' : 'نمایش نمودارهای روند و رشد ماهانه'}
+                  title={chartsOpen ? 'بستن نمودارهای روند و رشد' : 'نمایش نمودارهای روند و رشد'}
+                  onClick={() => setChartsOpen((o) => !o)}
+                >
+                  <ChevronsRight size={15} className="trends-side-charts-toggle__arrows" aria-hidden="true" />
+                </button>
+
+                <div className="trends-side-charts-collapse" aria-hidden={!chartsOpen}>
+                  <div className="trends-side-charts-grid">{bottom}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="trends-bottom-stack">
+              <div className="trends-legend-desktop" onMouseEnter={() => setHover(null)}>
+                {legendBox}
+              </div>
+            </div>
+          </>
+        ) : layoutMode === 'side-stack' ? (
+          <>
+            <div className="trends-float-side trends-float-side--stack" onMouseEnter={() => setHover(null)}>
+              <div className="trends-float-side__stack-card">{side}</div>
+
+              <div className={`trends-stack-launcher ${basis === 'weight' ? 'is-weight' : ''}`} role="tablist" aria-label="نمودارهای زیر کارت">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeStackId === 'trend'}
+                  className={`trends-stack-tab ${activeStackId === 'trend' ? 'is-active' : ''}`}
+                  onClick={() => setActiveStackId((cur) => (cur === 'trend' ? null : 'trend'))}
+                >
+                  <TrendingUp size={14} aria-hidden="true" />
+                  <span>روند ماهانه</span>
+                  <ChevronDown size={13} className="trends-stack-tab__chev" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeStackId === 'growth'}
+                  className={`trends-stack-tab ${activeStackId === 'growth' ? 'is-active' : ''}`}
+                  onClick={() => setActiveStackId((cur) => (cur === 'growth' ? null : 'growth'))}
+                >
+                  <BarChart2 size={14} aria-hidden="true" />
+                  <span>رشد ماهانه</span>
+                  <ChevronDown size={13} className="trends-stack-tab__chev" aria-hidden="true" />
+                </button>
+              </div>
+
+              {activeStackId && (
+                <div className="trends-stack-panel">
+                  {activeStackId === 'trend' ? trendCard : growthCard}
+                </div>
+              )}
+            </div>
+
+            <div className="trends-bottom-stack">
+              <div className="trends-legend-desktop" onMouseEnter={() => setHover(null)}>
+                {legendBox}
+              </div>
+            </div>
+          </>
+        ) : layoutMode === 'bottom-dock' ? (
+          <>
+            <div className="trends-float-side" onMouseEnter={() => setHover(null)}>
+              {side}
+            </div>
+            <div className="trends-bottom-stack">
+              <div className="trends-legend-desktop" onMouseEnter={() => setHover(null)}>
+                {legendBox}
+              </div>
+              <div
+                className={`trends-dock ${dockOpen ? 'is-open' : ''} ${dockSettled ? 'is-settled' : ''}`}
+                onMouseEnter={() => setHover(null)}
+              >
+                <div className="trends-dock-tray">
+                  <button
+                    type="button"
+                    className="trends-dock__handle"
+                    aria-expanded={dockOpen}
+                    aria-label={dockOpen ? 'بستن پنل نمودارهای پایین' : 'باز کردن پنل نمودارهای پایین'}
+                    title={dockOpen ? 'بستن نمودارهای پایین' : 'نمایش نمودارهای پایین'}
+                    onClick={() => setDockOpen((o) => !o)}
+                  >
+                    <ChevronsDown size={15} className="trends-dock__chevrons" aria-hidden="true" />
+                  </button>
+                  <div
+                    className="trends-dock-collapse"
+                    aria-hidden={!dockOpen}
+                    onTransitionEnd={(e) => {
+                      if (e.target === e.currentTarget && dockOpen) setDockSettled(true)
+                    }}
+                  >
+                    <div className="trends-dock-track">
+                      <div className="trends-dock-grid">{bottom}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="trends-float-side" onMouseEnter={() => setHover(null)}>
+              {side}
+            </div>
+            <div className="trends-bottom-stack">
+              <div className="trends-legend-desktop" onMouseEnter={() => setHover(null)}>
+                {legendBox}
+              </div>
+              <div className="trends-float-bottom" onMouseEnter={() => setHover(null)}>
+                {bottom}
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </section>
   )

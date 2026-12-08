@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, CircleDollarSign, Weight } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, PieChart } from 'lucide-react'
 import type { CalcBasis, CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd, formatWeight, shareColor } from './trendsFormat'
@@ -12,6 +13,7 @@ export function TrendsSideCard({
   totalWeightTonnes,
   onSelect,
   onOpenPerformance,
+  headerAction,
 }: {
   countries: CountrySummary[]
   selected: CountrySummary | null
@@ -21,6 +23,7 @@ export function TrendsSideCard({
   totalWeightTonnes: number
   onSelect: (iso3: string | null) => void
   onOpenPerformance: (iso3: string) => void
+  headerAction?: ReactNode
 }) {
   const flowLabel = flow === 'import' ? 'واردات' : 'صادرات'
 
@@ -31,64 +34,68 @@ export function TrendsSideCard({
 
     return (
       <aside className="trends-sidecard" aria-label={`جزئیات ${selected.nameFa}`}>
-        <nav className="trends-crumbs" aria-label="مسیر">
-          <button type="button" className="trends-crumbs__link" onClick={() => onSelect(null)}>
-            همه کشورها
-          </button>
-          <ChevronLeft size={13} aria-hidden="true" />
-          <span aria-current="page">{selected.nameFa}</span>
-        </nav>
+        <div className="trends-sidecard__top-row">
+          <nav className="trends-crumbs" aria-label="مسیر">
+            <button type="button" className="trends-crumbs__link" onClick={() => onSelect(null)}>
+              همه کشورها
+            </button>
+            <ChevronLeft size={13} aria-hidden="true" />
+            <span aria-current="page">{selected.nameFa}</span>
+          </nav>
+          {headerAction}
+        </div>
 
-        <div className="trends-sidecard__head">
-          <div>
-            <span className="trends-rank-tag">
-              رتبه {fa(selected.rank)} در {flowLabel}
-            </span>
+        <div className="trends-sidecard__head trends-sidecard__head--country">
+          <div className="trends-sidecard__identity">
             <h3 className="trends-country-title">{selected.nameFa}</h3>
+            <span className="trends-rank-tag">رتبه {fa(selected.rank)}</span>
           </div>
-          {yoy !== null && (
-            <div className="trends-yoy-wrap">
-              <span
-                className={`trends-yoy-pill ${yoy >= 0 ? 'is-up' : 'is-down'}`}
-                title="تغییر نسبت به سه‌ماهه قبل"
-                aria-label={`تغییر نسبت به سه‌ماهه قبل ${yoy >= 0 ? 'افزایش' : 'کاهش'} ${Math.abs(yoy).toLocaleString('fa-IR')} درصد`}
-              >
-                {yoy >= 0 ? <ArrowUp size={12} strokeWidth={2.3} aria-hidden="true" /> : <ArrowDown size={12} strokeWidth={2.3} aria-hidden="true" />}
-                <span dir="ltr">{Math.abs(yoy).toLocaleString('fa-IR')}٪</span>
-              </span>
-              <span className="trends-yoy-note">نسبت به سه‌ماهه قبل</span>
-            </div>
-          )}
+          <button type="button" className="trends-perf-link" onClick={() => onOpenPerformance(selected.iso3)}>
+            <span>عملکرد تجارت</span>
+            <ArrowLeft size={14} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="trends-share-row">
-          <span className="trends-share-row__label">سهم از {flowLabel}</span>
+          <span className="trends-share-row__label">
+            <PieChart size={14} aria-hidden="true" />
+            <span>سهم از {flowLabel}</span>
+          </span>
           <strong className="trends-share-row__val">{formatShare(selected.sharePct)}</strong>
         </div>
 
-        <div className="trends-kpi-pair">
+        <div className="trends-kpi-trio">
           <div className="trends-kpi-tile">
-            <span className="trends-kpi-tile__label">
-              <CircleDollarSign size={13} strokeWidth={2} aria-hidden="true" />
-              <span>ارزش</span>
-            </span>
+            <span className="trends-kpi-tile__label">ارزش</span>
             <strong className="trends-kpi-tile__val">{usd.value}</strong>
             <span className="trends-kpi-tile__unit">{usd.unit}</span>
           </div>
           <div className="trends-kpi-tile">
-            <span className="trends-kpi-tile__label">
-              <Weight size={13} strokeWidth={2} aria-hidden="true" />
-              <span>وزن</span>
-            </span>
+            <span className="trends-kpi-tile__label">وزن</span>
             <strong className="trends-kpi-tile__val">{wt.value}</strong>
             <span className="trends-kpi-tile__unit">{wt.unit}</span>
           </div>
+          <div
+            className="trends-kpi-tile"
+            title="تغییر نسبت به سه‌ماهه قبل"
+            aria-label={
+              yoy !== null
+                ? `تغییر نسبت به سه‌ماهه قبل ${yoy >= 0 ? 'افزایش' : 'کاهش'} ${Math.abs(yoy).toLocaleString('fa-IR')} درصد`
+                : 'تغییر نسبت به سه‌ماهه قبل نامشخص'
+            }
+          >
+            <span className="trends-kpi-tile__label">تغییر</span>
+            {yoy !== null ? (
+              <strong className={`trends-kpi-tile__val trends-kpi-tile__val--delta ${yoy >= 0 ? 'is-up' : 'is-down'}`} dir="ltr">
+                {yoy >= 0 ? <ArrowUp size={13} strokeWidth={2.4} aria-hidden="true" /> : <ArrowDown size={13} strokeWidth={2.4} aria-hidden="true" />}
+                {Math.abs(yoy).toLocaleString('fa-IR')}٪
+              </strong>
+            ) : (
+              <strong className="trends-kpi-tile__val">—</strong>
+            )}
+            <span className="trends-kpi-tile__unit">نسبت به سه‌ماهه قبل</span>
+          </div>
         </div>
-
-        <button type="button" className="trends-perf-cta" onClick={() => onOpenPerformance(selected.iso3)}>
-          <span>عملکرد تجارت {selected.nameFa}</span>
-          <ArrowLeft size={15} aria-hidden="true" />
-        </button>
       </aside>
     )
   }
@@ -118,6 +125,7 @@ export function TrendsSideCard({
             بر اساس {basis === 'value' ? 'ارزش' : 'وزن'} {flowLabel}
           </span>
         </div>
+        {headerAction}
       </div>
 
       <ul className="trends-top10">

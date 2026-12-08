@@ -6,7 +6,7 @@ import type { ExpressionSpecification, SkySpecification, StyleSpecification } fr
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { ArrowLeft, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus } from 'lucide-react'
+import { ArrowLeft, BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from 'lucide-react'
 import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
@@ -15,18 +15,19 @@ import { CHOROPLETH_STEPS, NO_DATA_COLOR, formatShare, formatUsd, shareColor } f
 
 maplibregl.setWorkerUrl(workerUrl)
 
-const DESKTOP_CAMERA_PADDING = { top: 64, bottom: 260, left: 24, right: 320 }
+const DESKTOP_CAMERA_PADDING = { top: 48, bottom: 48, left: 24, right: 410 }
 const COMPACT_CAMERA_PADDING = { top: 56, bottom: 56, left: 20, right: 20 }
 const DEG = Math.PI / 180
 const RAD = 180 / Math.PI
 const FOCUS_COUNTRY_COLOR = '#ff4000'
 
-function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number): boolean {
+function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number, zoom = 1): boolean {
   const phi1 = lat * DEG
   const phi2 = centerLat * DEG
   const dLambda = (lng - centerLng) * DEG
   const cosTheta = Math.sin(phi1) * Math.sin(phi2) + Math.cos(phi1) * Math.cos(phi2) * Math.cos(dLambda)
-  return cosTheta > 0.24
+  const minCos = zoom < 2.2 ? 0.36 : 0.22
+  return cosTheta > minCos
 }
 
 function computeBearing(a: [number, number], b: [number, number]): number {
@@ -210,7 +211,8 @@ export function PerformanceMap({
   onHoverPartner,
   onSelectCountry,
   side,
-  bottom,
+  trendCard,
+  scatterCard,
 }: {
   view: '2d' | '3d'
   onView: (v: '2d' | '3d') => void
@@ -222,7 +224,8 @@ export function PerformanceMap({
   onHoverPartner: (iso3: string | null) => void
   onSelectCountry: (iso3: string) => void
   side?: ReactNode
-  bottom?: ReactNode
+  trendCard?: ReactNode
+  scatterCard?: ReactNode
 }) {
   const mapRef = useRef<MapRef>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -231,6 +234,7 @@ export function PerformanceMap({
   const [zoom, setZoom] = useState(1)
   const [center, setCenter] = useState<[number, number]>([GLOBE_CENTER.longitude, GLOBE_CENTER.latitude])
   const [legendOpen, setLegendOpen] = useState(false)
+  const [activeStackId, setActiveStackId] = useState<'trend' | 'scatter' | null>(null)
   const [labels, setLabels] = useState<{ iso: string; name: string; lng: number; lat: number }[]>([])
   const [centroids, setCentroids] = useState<Record<string, [number, number]>>({})
   const [hoverTip, setHoverTip] = useState<{
@@ -394,41 +398,6 @@ export function PerformanceMap({
     return () => cancelAnimationFrame(raf)
   }, [loaded])
 
-  const nodesGeo = useMemo(() => {
-    const origin = centroids[country.iso3]
-    const anyHover = hoverPartner ? 1 : 0
-    const features: {
-      type: 'Feature'
-      properties: { iso3: string; share: number; hovered: number; anyHover: number; isFocus: number }
-      geometry: { type: 'Point'; coordinates: [number, number] }
-    }[] = []
-
-    if (origin) {
-      features.push({
-        type: 'Feature',
-        properties: { iso3: country.iso3, share: 50, hovered: 0, anyHover, isFocus: 1 },
-        geometry: { type: 'Point', coordinates: origin },
-      })
-    }
-
-    for (const p of visiblePartners) {
-      const pt = centroids[p.iso3]
-      if (!pt) continue
-      features.push({
-        type: 'Feature',
-        properties: {
-          iso3: p.iso3,
-          share: p.sharePct,
-          hovered: hoverPartner === p.iso3 ? 1 : 0,
-          anyHover,
-          isFocus: 0,
-        },
-        geometry: { type: 'Point', coordinates: pt },
-      })
-    }
-
-    return { type: 'FeatureCollection' as const, features }
-  }, [centroids, country.iso3, visiblePartners, hoverPartner])
 
   const resetCamera = () => {
     const m = mapRef.current
@@ -609,28 +578,16 @@ export function PerformanceMap({
                 }}
               />
             </Source>
-            <Source id="partner-nodes" type="geojson" data={nodesGeo}>
-              <Layer
-                id="partner-nodes-circle"
-                type="circle"
-                paint={{
-                  'circle-radius': ['case', ['==', ['get', 'isFocus'], 1], 5.5, ['==', ['get', 'hovered'], 1], 5.5, ['interpolate', ['linear'], ['get', 'share'], 1, 3, 30, 4.8]],
-                  'circle-color': ['case', ['==', ['get', 'isFocus'], 1], FOCUS_COUNTRY_COLOR, ['==', ['get', 'hovered'], 1], '#1d3173', '#375dd9'],
-                  'circle-stroke-color': '#ffffff',
-                  'circle-stroke-width': 1.5,
-                  'circle-opacity': ['case', ['==', ['get', 'isFocus'], 1], 1, ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 1, 0.35], 0.92],
-                }}
-              />
-            </Source>
+
 
             {zoom >= (view === '3d' ? 1.05 : 1.15) &&
               labels
-                .filter((l) => view === '2d' || isFrontHemisphere(l.lng, l.lat, center[0], center[1]))
+                .filter((l) => view === '2d' || isFrontHemisphere(l.lng, l.lat, center[0], center[1], zoom))
                 .map((l) => {
                   const p = partnerMap[l.iso]
                   const isDarkFill = l.iso === country.iso3 || (p?.sharePct ?? 0) >= 20
                   return (
-                    <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" style={{ pointerEvents: 'none' }}>
+                    <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" opacityWhenCovered="0" style={{ pointerEvents: 'none' }}>
                       <span className={`rmap__country ${isDarkFill ? 'is-dark-fill' : ''}`}>{l.name}</span>
                     </Marker>
                   )
@@ -668,7 +625,6 @@ export function PerformanceMap({
               {hoverTip.isFocus ? (
                 <ul className="chart-tip__list">
                   <li>
-                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: FOCUS_COUNTRY_COLOR }} aria-hidden="true" />
                     <span className="chart-tip__name">{flow === 'import' ? 'ارزش واردات' : 'ارزش صادرات'}</span>
                     <span className="chart-tip__value">
                       {focusUsd.value} {focusUsd.unit}
@@ -683,11 +639,6 @@ export function PerformanceMap({
                 <>
                   <ul className="chart-tip__list">
                     <li>
-                      <span
-                        className="chart-tip__ind chart-tip__ind--dot"
-                        style={{ background: shareColor(hoverTip.partner.sharePct, 'value') }}
-                        aria-hidden="true"
-                      />
                       <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
                       <span className="chart-tip__value">
                         {partnerUsd.value} {partnerUsd.unit}
@@ -751,13 +702,44 @@ export function PerformanceMap({
 
       <div className="trends-overlay-ui">
         <div
-          className="trends-float-side"
+          className="trends-float-side trends-float-side--stack"
           onMouseEnter={() => {
             setHoverTip(null)
             onHoverPartner(null)
           }}
         >
-          {side}
+          <div className="trends-float-side__stack-card">{side}</div>
+
+          <div className="trends-stack-launcher" role="tablist" aria-label="نمودارهای زیر کارت">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeStackId === 'trend'}
+              className={`trends-stack-tab ${activeStackId === 'trend' ? 'is-active' : ''}`}
+              onClick={() => setActiveStackId((cur) => (cur === 'trend' ? null : 'trend'))}
+            >
+              <TrendingUp size={14} aria-hidden="true" />
+              <span>روند ماهانه</span>
+              <ChevronDown size={13} className="trends-stack-tab__chev" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeStackId === 'scatter'}
+              className={`trends-stack-tab ${activeStackId === 'scatter' ? 'is-active' : ''}`}
+              onClick={() => setActiveStackId((cur) => (cur === 'scatter' ? null : 'scatter'))}
+            >
+              <BarChart2 size={14} aria-hidden="true" />
+              <span>شرکا و رشد بازار</span>
+              <ChevronDown size={13} className="trends-stack-tab__chev" aria-hidden="true" />
+            </button>
+          </div>
+
+          {activeStackId && (
+            <div className="trends-stack-panel">
+              {activeStackId === 'trend' ? trendCard : scatterCard}
+            </div>
+          )}
         </div>
         <div className="trends-bottom-stack">
           <div
@@ -768,15 +750,6 @@ export function PerformanceMap({
             }}
           >
             {legendBox}
-          </div>
-          <div
-            className="trends-float-bottom"
-            onMouseEnter={() => {
-              setHoverTip(null)
-              onHoverPartner(null)
-            }}
-          >
-            {bottom}
           </div>
         </div>
       </div>

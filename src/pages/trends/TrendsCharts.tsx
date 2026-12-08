@@ -88,7 +88,6 @@ export function MonthlyTrendCard({
   highlightMonthIndex?: number | null
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
-  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
   const [wrapRef, w] = usePlotWidth(500)
   const rawVals = series.map((p) => (basis === 'value' ? p.valueUsd : p.weightTonnes))
   const { div, unit } = unitScale(rawVals, basis)
@@ -100,9 +99,11 @@ export function MonthlyTrendCard({
   const step = Math.ceil(maxVal / tickCount)
   const yTop = step * tickCount
 
+  const visibleLen = (s: string) => s.replace(/[\u200e\u200f]/g, '').length
+  const maxTickChars = Math.max(1, ...Array.from({ length: tickCount + 1 }, (_, k) => visibleLen((step * k).toLocaleString('fa-IR'))))
   const h = 152
-  const padL = 46
-  const padR = 16
+  const padL = Math.max(20, Math.round(maxTickChars * 5.5 + 8))
+  const padR = 12
   const padT = 14
   const padB = 24
 
@@ -157,14 +158,7 @@ export function MonthlyTrendCard({
       <div
         ref={wrapRef}
         className="trends-chart-wrap"
-        onMouseMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          setPointer({ x: e.clientX - r.left, y: e.clientY - r.top })
-        }}
-        onMouseLeave={() => {
-          setHoverIdx(null)
-          setPointer(null)
-        }}
+        onMouseLeave={() => setHoverIdx(null)}
       >
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="trends-svg">
           {Array.from({ length: tickCount + 1 }, (_, k) => {
@@ -173,7 +167,7 @@ export function MonthlyTrendCard({
             return (
               <g key={k}>
                 <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="var(--color-border)" strokeDasharray={k === 0 ? undefined : '2 4'} strokeWidth="1" />
-                <text x={padL - 8} y={y + 4} className="trends-axis-text" textAnchor="end" direction="ltr">
+                <text x={padL - 6} y={y + 4} className="trends-axis-text" textAnchor="end" direction="ltr">
                   {val === 0 ? '-' : val.toLocaleString('fa-IR')}
                 </text>
               </g>
@@ -223,24 +217,25 @@ export function MonthlyTrendCard({
         </svg>
 
         {hoveredValidIdx !== null && activeFormatted && (() => {
-          const ptX = pointer?.x ?? xAt(hoveredValidIdx)
-          const ptY = pointer?.y ?? yAt(scaled[hoveredValidIdx]!)
-          const onRightHalf = ptX > w * 0.52
+          const ptX = xAt(hoveredValidIdx)
+          const ptY = yAt(scaled[hoveredValidIdx]!)
+          const tipHalf = Math.min(124, Math.max(0, w / 2 - 4))
+          const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, ptX))
+          const tipTop = ptY < 80 ? Math.min(h - 74, ptY + 14) : Math.max(4, ptY - 76)
           return (
             <div
               className="trends-chart-tip chart-tip"
               dir="rtl"
               style={{
-                left: onRightHalf ? `${Math.max(12, ptX - 14)}px` : `${Math.min(w - 12, ptX + 14)}px`,
-                top: `${Math.max(4, Math.min(h - 82, ptY - 24))}px`,
-                transform: onRightHalf ? 'translateX(-100%)' : 'none',
+                left: `${tipLeft}px`,
+                top: `${tipTop}px`,
+                transform: 'translateX(-50%)',
               }}
               role="tooltip"
             >
               <p className="chart-tip__label">{fullMonthFa(series[hoveredValidIdx].month)}</p>
               <ul className="chart-tip__list">
                 <li>
-                  <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: lineColor }} aria-hidden="true" />
                   <span className="chart-tip__name">
                     {basisLabel} {flowLabel}
                   </span>
@@ -269,7 +264,6 @@ export function MonthlyGrowthCard({
   scopeLabel: string
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
-  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
   const [wrapRef, w] = usePlotWidth(500)
   const values = series.map((p) => p.growthPct)
   const nums = values.filter((v): v is number => v !== null)
@@ -279,9 +273,13 @@ export function MonthlyGrowthCard({
   const yTop = Math.ceil(absMax / 4) * 4
   const yBot = minNeg < 0 ? -Math.ceil(Math.abs(minNeg) / (yTop / 4)) * (yTop / 4) : 0
 
+  const visibleLen = (s: string) => s.replace(/[\u200e\u200f]/g, '').length
+  const ticks = yBot < 0 ? [yBot, Math.round(yBot / 2), 0, Math.round(yTop / 2), yTop] : [0, Math.round(yTop * 0.25), Math.round(yTop * 0.5), Math.round(yTop * 0.75), yTop]
+  const maxTickChars = Math.max(2, ...ticks.map((v) => (v === 0 ? 1 : visibleLen(`${v.toLocaleString('fa-IR')}٪`))))
+
   const h = 152
-  const padL = 46
-  const padR = 16
+  const padL = Math.max(22, Math.round(maxTickChars * 5.2 + 6))
+  const padR = 12
   const padT = 14
   const padB = 24
 
@@ -293,7 +291,6 @@ export function MonthlyGrowthCard({
   const barW = Math.min(26, colW * 0.56)
   const xCenter = (i: number) => padL + colW * i + colW / 2
 
-  const ticks = yBot < 0 ? [yBot, Math.round(yBot / 2), 0, Math.round(yTop / 2), yTop] : [0, Math.round(yTop * 0.25), Math.round(yTop * 0.5), Math.round(yTop * 0.75), yTop]
   const axisIndices = computeAxisIndices(series.length)
   const flowLabel = flow === 'import' ? 'واردات' : 'صادرات'
   const basisLabel = basis === 'value' ? 'ارزش' : 'وزن'
@@ -325,14 +322,7 @@ export function MonthlyGrowthCard({
       <div
         ref={wrapRef}
         className="trends-chart-wrap"
-        onMouseMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          setPointer({ x: e.clientX - r.left, y: e.clientY - r.top })
-        }}
-        onMouseLeave={() => {
-          setHoverIdx(null)
-          setPointer(null)
-        }}
+        onMouseLeave={() => setHoverIdx(null)}
       >
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="trends-svg">
           {ticks.map((val) => {
@@ -340,7 +330,7 @@ export function MonthlyGrowthCard({
             return (
               <g key={val}>
                 <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="var(--color-border)" strokeDasharray={val === 0 ? undefined : '2 4'} strokeWidth="1" />
-                <text x={padL - 8} y={y + 4} className="trends-axis-text" textAnchor="end" direction="ltr">
+                <text x={padL - 6} y={y + 4} className="trends-axis-text" textAnchor="end" direction="ltr">
                   {val === 0 ? '-' : `${val.toLocaleString('fa-IR')}٪`}
                 </text>
               </g>
@@ -398,33 +388,24 @@ export function MonthlyGrowthCard({
         {hoverIdx !== null && series[hoverIdx]?.growthPct !== null && (() => {
           const hx = xCenter(hoverIdx)
           const hg = series[hoverIdx].growthPct!
-          const curX = pointer?.x ?? hx
-          const curY = pointer?.y ?? (hg >= 0 ? Math.min(yAt(hg), zeroY - 2) : zeroY)
-          const onRightHalf = curX > w * 0.52
-          const tipLeft = onRightHalf
-            ? Math.max(12, Math.min(curX - 14, hx - barW / 2 - 8))
-            : Math.min(w - 12, Math.max(curX + 14, hx + barW / 2 + 8))
+          const tipHalf = Math.min(124, Math.max(0, w / 2 - 4))
+          const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, hx))
+          const barAnchorY = hg >= 0 ? Math.min(yAt(hg), zeroY - 2) : zeroY
+          const tipTop = barAnchorY < 80 ? Math.min(h - 74, barAnchorY + 14) : Math.max(4, barAnchorY - 76)
           return (
             <div
               className="trends-chart-tip chart-tip"
               dir="rtl"
               style={{
                 left: `${tipLeft}px`,
-                top: `${Math.max(4, Math.min(h - 82, curY - 24))}px`,
-                transform: onRightHalf ? 'translateX(-100%)' : 'none',
+                top: `${tipTop}px`,
+                transform: 'translateX(-50%)',
               }}
               role="tooltip"
             >
               <p className="chart-tip__label">{fullMonthFa(series[hoverIdx].month)}</p>
               <ul className="chart-tip__list">
                 <li>
-                  <span
-                    className="chart-tip__ind chart-tip__ind--dot"
-                    style={{
-                      background: hg >= 0 ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)',
-                    }}
-                    aria-hidden="true"
-                  />
                   <span className="chart-tip__name">{hg >= 0 ? 'افزایش ماهانه' : 'کاهش ماهانه'}</span>
                   <span
                     className="chart-tip__value"
