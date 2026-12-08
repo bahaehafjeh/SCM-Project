@@ -31,18 +31,24 @@
 .chart-tip {
   display: grid;
   gap: var(--space-8);
-  min-width: 180px;
-  padding: var(--space-16);
-  border: 1px solid var(--color-unofficial-border-1);
-  border-radius: var(--rounded-lg);
+  min-width: 184px;
+  padding: var(--space-12) var(--space-14, 14px);
+  border: 1px solid var(--color-unofficial-border-1, var(--color-border));
+  border-radius: var(--rounded-xl);
   background: var(--color-card);
-  box-shadow: 0 10px 28px -12px rgb(16 24 40 / 0.22);
+  box-shadow:
+    0 12px 32px -12px rgb(16 24 40 / 0.16),
+    0 1px 2px rgb(16 24 40 / 0.04);
   color: var(--color-foreground);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 1.45;
+  animation: tb-pop 140ms var(--ext-ease);
 }
 .chart-tip__label {
   margin: 0;
-  font-weight: var(--type-paragraph-semibold-weight);
+  font-size: 12px;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .chart-tip__list {
   display: grid;
@@ -54,7 +60,8 @@
 .chart-tip__list li {
   display: flex;
   align-items: center;
-  gap: var(--space-6);
+  justify-content: space-between;
+  gap: var(--space-12);
 }
 .chart-tip__ind {
   flex: none;
@@ -63,6 +70,7 @@
 .chart-tip__ind--dot {
   width: 8px;
   height: 8px;
+  border-radius: 999px;
 }
 .chart-tip__ind--line {
   width: 3px;
@@ -71,10 +79,41 @@
 .chart-tip__name {
   flex: 1;
   color: var(--color-muted-foreground);
+  white-space: nowrap;
 }
 .chart-tip__value {
+  color: var(--color-foreground);
   font-weight: var(--type-paragraph-semibold-weight);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chart-tip__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin: 0;
+  font-size: 11.5px;
+}
+.chart-tip__summary-name {
+  color: var(--color-muted-foreground);
+  font-weight: var(--type-paragraph-medium-weight);
+  white-space: nowrap;
+}
+.chart-tip__summary-value {
+  color: var(--color-foreground);
+  font-weight: var(--type-paragraph-bold-weight);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chart-tip__foot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 0;
+  color: var(--ext-primary-strong);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 /* Legend: swatch + name, centred under the plot */

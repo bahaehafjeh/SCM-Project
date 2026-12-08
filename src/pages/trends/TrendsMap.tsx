@@ -6,7 +6,7 @@ import type { ExpressionSpecification, SkySpecification, StyleSpecification } fr
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { ChevronsRight, LocateFixed, Minus, Plus } from 'lucide-react'
+import { ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus } from 'lucide-react'
 import type { CalcBasis, CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
@@ -188,7 +188,8 @@ export function TrendsMap({
     const iso = String((feat.properties as { iso?: string })?.iso ?? '')
     if (!iso) return setHover(null)
     const summary = byIso[iso]
-    const faName = summary?.nameFa ?? COUNTRY_META[iso] ?? String((feat.properties as { name?: string })?.name ?? iso)
+    if (!summary) return setHover(null)
+    const faName = summary.nameFa ?? COUNTRY_META[iso] ?? String((feat.properties as { name?: string })?.name ?? iso)
     setHover({ x: e.point.x, y: e.point.y, iso, name: faName, summary })
   }
 
@@ -298,52 +299,56 @@ export function TrendsMap({
           </Map>
         )}
 
-        {hover && (
-          <div
-            className="trends-maptip chart-tip"
-            dir="rtl"
-            style={{
-              left: Math.max(12, Math.min(hover.x + 14, (stageRef.current?.clientWidth ?? 600) - 220)),
-              top: Math.max(12, Math.min(hover.y + 12, (stageRef.current?.clientHeight ?? 400) - 140)),
-            }}
-            role="tooltip"
-          >
-            <p className="chart-tip__label">{hover.name}</p>
-            {hover.summary ? (
-              <>
-                <ul className="chart-tip__list">
-                  <li>
-                    <span
-                      className="chart-tip__ind chart-tip__ind--dot"
-                      style={{ background: shareColor(hover.summary.sharePct, basis) }}
-                      aria-hidden="true"
-                    />
-                    <span className="chart-tip__name">
-                      {basis === 'value'
-                        ? formatUsd(hover.summary.totalValueUsd).unit
-                        : formatWeight(hover.summary.totalWeightTonnes).unit}
-                    </span>
-                    <span className="chart-tip__value">
-                      {basis === 'value'
-                        ? formatUsd(hover.summary.totalValueUsd).value
-                        : formatWeight(hover.summary.totalWeightTonnes).value}
-                    </span>
-                  </li>
-                </ul>
-                <div className="chart-tip__summary">
-                  <span className="chart-tip__summary-name">سهم از {flow === 'import' ? 'واردات' : 'صادرات'}</span>
-                  <span className="chart-tip__summary-value">{formatShare(hover.summary.sharePct)}</span>
-                </div>
-                <p className="chart-tip__foot">کلیک برای مشاهده جزئیات</p>
-              </>
-            ) : (
-              <span className="trends-maptip__empty">بدون داده در این فیلتر</span>
-            )}
-          </div>
-        )}
+        {hover && hover.summary && (() => {
+          const metricLabel =
+            basis === 'value'
+              ? flow === 'import'
+                ? 'ارزش واردات'
+                : 'ارزش صادرات'
+              : flow === 'import'
+                ? 'وزن واردات'
+                : 'وزن صادرات'
+          const formatted =
+            basis === 'value'
+              ? formatUsd(hover.summary.totalValueUsd)
+              : formatWeight(hover.summary.totalWeightTonnes)
+          return (
+            <div
+              className="trends-maptip chart-tip"
+              dir="rtl"
+              style={{
+                left: Math.max(12, Math.min(hover.x + 14, (stageRef.current?.clientWidth ?? 600) - 230)),
+                top: Math.max(12, Math.min(hover.y + 12, (stageRef.current?.clientHeight ?? 400) - 140)),
+              }}
+              role="tooltip"
+            >
+              <p className="chart-tip__label">{hover.name}</p>
+              <ul className="chart-tip__list">
+                <li>
+                  <span
+                    className="chart-tip__ind chart-tip__ind--dot"
+                    style={{ background: shareColor(hover.summary.sharePct, basis) }}
+                    aria-hidden="true"
+                  />
+                  <span className="chart-tip__name">{metricLabel}</span>
+                  <span className="chart-tip__value">
+                    {formatted.value} {formatted.unit}
+                  </span>
+                </li>
+              </ul>
+              <div className="chart-tip__summary">
+                <span className="chart-tip__summary-name">سهم از {flow === 'import' ? 'واردات' : 'صادرات'}</span>
+                <span className="chart-tip__summary-value">{formatShare(hover.summary.sharePct)}</span>
+              </div>
+              <p className="chart-tip__foot">
+                <MousePointerClick size={13} aria-hidden="true" /> کلیک برای مشاهده جزئیات
+              </p>
+            </div>
+          )
+        })()}
 
-        {/* Top-left (RTL end): 2D/3D switcher, with vertical zoom & reset column directly below it */}
-        <div className="trends-float-left-stack">
+        {/* Top-left (RTL end): 2D/3D bar, with vertical zoom & reset column directly below it */}
+        <div className="trends-float-left-stack" onMouseEnter={() => setHover(null)}>
           <div className="trends-viewbar-wrap">
             <ViewBar view={view} onView={(v) => onView(v === '3d' ? '3d' : '2d')} iran={false} onIran={() => {}} iranAvailable={false} showIran={false} showTable={false} />
           </div>
@@ -362,15 +367,23 @@ export function TrendsMap({
         </div>
 
         {/* Mobile/tablet inline map legend fallback inside map box */}
-        <div className="trends-legend-mobile">{legendBox}</div>
+        <div className="trends-legend-mobile" onMouseEnter={() => setHover(null)}>
+          {legendBox}
+        </div>
       </div>
 
       {/* Floating glass side panel & bottom dock (horizontal legend + charts) */}
       <div className="trends-overlay-ui">
-        <div className="trends-float-side">{side}</div>
+        <div className="trends-float-side" onMouseEnter={() => setHover(null)}>
+          {side}
+        </div>
         <div className="trends-bottom-stack">
-          <div className="trends-legend-desktop">{legendBox}</div>
-          <div className="trends-float-bottom">{bottom}</div>
+          <div className="trends-legend-desktop" onMouseEnter={() => setHover(null)}>
+            {legendBox}
+          </div>
+          <div className="trends-float-bottom" onMouseEnter={() => setHover(null)}>
+            {bottom}
+          </div>
         </div>
       </div>
     </section>

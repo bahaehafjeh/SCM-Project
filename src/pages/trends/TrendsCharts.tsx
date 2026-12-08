@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Info } from 'lucide-react'
 import type { Month } from '../../data/routes'
 import type { CalcBasis, TradeFlow } from '../../data/tradeFlows'
@@ -54,20 +54,41 @@ function computeAxisIndices(len: number): number[] {
   return [...out].sort((a, b) => a - b)
 }
 
+export function usePlotWidth(fallback = 500) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(fallback)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => {
+      const next = Math.round(el.clientWidth)
+      if (next > 160) setWidth(next)
+    }
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, width] as const
+}
+
 export function MonthlyTrendCard({
   series,
   basis,
   flow,
   commodityLabel,
   scopeLabel,
+  highlightMonthIndex = null,
 }: {
   series: MonthlyPoint[]
   basis: CalcBasis
   flow: TradeFlow
   commodityLabel: string
   scopeLabel: string
+  highlightMonthIndex?: number | null
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+  const [wrapRef, w] = usePlotWidth(500)
   const rawVals = series.map((p) => (basis === 'value' ? p.valueUsd : p.weightTonnes))
   const { div, unit } = unitScale(rawVals, basis)
   const scaled = rawVals.map((v) => (v !== null ? v / div : null))
@@ -78,7 +99,6 @@ export function MonthlyTrendCard({
   const step = Math.ceil(maxVal / tickCount)
   const yTop = step * tickCount
 
-  const w = 560
   const h = 152
   const padL = 46
   const padR = 16
@@ -89,8 +109,13 @@ export function MonthlyTrendCard({
   const yAt = (v: number) => h - padB - (v / yTop) * (h - padT - padB)
 
   const pts = valid.map((p) => `${xAt(p.i).toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ')
-  const activeIdx = hoverIdx !== null && scaled[hoverIdx] !== null ? hoverIdx : null
-  const activeRaw = activeIdx !== null ? rawVals[activeIdx] : null
+  const hoveredValidIdx = hoverIdx !== null && scaled[hoverIdx] !== null ? hoverIdx : null
+  const pinnedIdx =
+    hoveredValidIdx === null && highlightMonthIndex !== null && highlightMonthIndex >= 0 && highlightMonthIndex < scaled.length && scaled[highlightMonthIndex] !== null
+      ? highlightMonthIndex
+      : null
+  const activeIdx = hoveredValidIdx ?? pinnedIdx
+  const activeRaw = hoveredValidIdx !== null ? rawVals[hoveredValidIdx] : null
   const activeFormatted =
     activeRaw !== null ? (basis === 'value' ? formatUsd(activeRaw) : formatWeight(activeRaw)) : null
 
@@ -118,13 +143,17 @@ export function MonthlyTrendCard({
           </h3>
           <p className="trends-chart-card__sub">
             {scopeLabel}
-            {rangeText ? ` · ${rangeText}` : ''}
+            {pinnedIdx !== null
+              ? ` · ${fullMonthFa(series[pinnedIdx].month)}`
+              : rangeText
+                ? ` · ${rangeText}`
+                : ''}
           </p>
         </div>
         <span className="trends-chart-card__unit">{unit}</span>
       </header>
 
-      <div className="trends-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
+      <div ref={wrapRef} className="trends-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="trends-svg">
           {Array.from({ length: tickCount + 1 }, (_, k) => {
             const val = step * k
@@ -171,22 +200,26 @@ export function MonthlyTrendCard({
           ))}
         </svg>
 
-        {activeIdx !== null && activeFormatted && (
+        {hoveredValidIdx !== null && activeFormatted && (
           <div
             className="trends-chart-tip chart-tip"
             dir="rtl"
             style={{
-              left: `${Math.max(18, Math.min(82, (xAt(activeIdx) / w) * 100))}%`,
-              top: `${Math.max(6, Math.min(42, (yAt(scaled[activeIdx]!) / h) * 100))}%`,
+              left: `${Math.max(18, Math.min(82, (xAt(hoveredValidIdx) / w) * 100))}%`,
+              top: `${Math.max(6, Math.min(42, (yAt(scaled[hoveredValidIdx]!) / h) * 100))}%`,
             }}
             role="tooltip"
           >
-            <p className="chart-tip__label">{fullMonthFa(series[activeIdx].month)}</p>
+            <p className="chart-tip__label">{fullMonthFa(series[hoveredValidIdx].month)}</p>
             <ul className="chart-tip__list">
               <li>
                 <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: lineColor }} aria-hidden="true" />
-                <span className="chart-tip__name">{activeFormatted.unit}</span>
-                <span className="chart-tip__value">{activeFormatted.value}</span>
+                <span className="chart-tip__name">
+                  {basisLabel} {flowLabel}
+                </span>
+                <span className="chart-tip__value">
+                  {activeFormatted.value} {activeFormatted.unit}
+                </span>
               </li>
             </ul>
           </div>
@@ -208,6 +241,7 @@ export function MonthlyGrowthCard({
   scopeLabel: string
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+  const [wrapRef, w] = usePlotWidth(500)
   const values = series.map((p) => p.growthPct)
   const nums = values.filter((v): v is number => v !== null)
   const maxPos = Math.max(10, ...nums.filter((n) => n > 0), 0)
@@ -216,7 +250,6 @@ export function MonthlyGrowthCard({
   const yTop = Math.ceil(absMax / 4) * 4
   const yBot = minNeg < 0 ? -Math.ceil(Math.abs(minNeg) / (yTop / 4)) * (yTop / 4) : 0
 
-  const w = 560
   const h = 152
   const padL = 46
   const padR = 16
@@ -260,7 +293,7 @@ export function MonthlyGrowthCard({
         </div>
       </header>
 
-      <div className="trends-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
+      <div ref={wrapRef} className="trends-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="trends-svg">
           {ticks.map((val) => {
             const y = yAt(val)

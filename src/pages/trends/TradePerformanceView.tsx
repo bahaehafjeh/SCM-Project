@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { useId, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { ArrowDown, ArrowUp, MousePointerClick } from 'lucide-react'
 import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd } from './trendsFormat'
-import { MonthlyTrendCard } from './TrendsCharts'
+import { MonthlyTrendCard, usePlotWidth } from './TrendsCharts'
 import type { MonthlyPoint } from './TrendsCharts'
 import { PerformanceMap } from './PerformanceMap'
 
@@ -35,16 +36,16 @@ function PartnerScatterCard({
   onHoverPartner: (iso3: string | null) => void
   onSelectCountry: (iso3: string) => void
 }) {
+  const [wrapRef, w] = usePlotWidth(500)
   const maxPartnerShare = Math.max(20, ...partners.map((p) => p.sharePct)) * 1.15
   const minGrowth = Math.min(-10, ...partners.map((p) => p.marketGrowthPct)) - 3
   const maxGrowth = Math.max(15, ...partners.map((p) => p.marketGrowthPct)) + 4
 
-  const w = 560
-  const h = 152
-  const padL = 46
+  const h = 166
+  const padL = 58
   const padR = 16
   const padT = 14
-  const padB = 24
+  const padB = 36
 
   const sx = (share: number) => padL + (share / maxPartnerShare) * (w - padL - padR)
   const sy = (g: number) => h - padB - ((g - minGrowth) / (maxGrowth - minGrowth || 1)) * (h - padT - padB)
@@ -60,6 +61,9 @@ function PartnerScatterCard({
 
   const hoveredIdx = hoverPartner ? partners.findIndex((p) => p.iso3 === hoverPartner) : -1
   const hoveredPartner = hoveredIdx >= 0 ? partners[hoveredIdx] : null
+  const bilateralUsd = hoveredPartner ? formatUsd((country.totalValueUsd * hoveredPartner.sharePct) / 100) : null
+  const yAxisMid = padT + (h - padT - padB) / 2
+  const xAxisMid = (padL + w - padR) / 2
 
   return (
     <section className="trends-chart-card" aria-label="شرکا: سهم در برابر رشد بازار">
@@ -68,10 +72,9 @@ function PartnerScatterCard({
           <h3 className="trends-chart-card__title">شرکا: سهم در برابر رشد بازار</h3>
           <p className="trends-chart-card__sub">مقایسه جایگاه فعلی و نرخ رشد بازار شرکای {country.nameFa}</p>
         </div>
-        <span className="trends-chart-card__unit">رشد بازار (٪) / سهم</span>
       </header>
 
-      <div className="trends-chart-wrap" onMouseLeave={() => onHoverPartner(null)}>
+      <div ref={wrapRef} className="trends-chart-wrap" onMouseLeave={() => onHoverPartner(null)}>
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="trends-svg">
           {yTicks.map((g) => {
             const y = sy(g)
@@ -90,7 +93,7 @@ function PartnerScatterCard({
             return (
               <g key={shVal}>
                 <line x1={x} y1={padT} x2={x} y2={h - padB} stroke="var(--color-border)" strokeDasharray="2 4" strokeWidth="1" />
-                <text x={x} y={h - 6} className="trends-axis-text" textAnchor="middle">
+                <text x={x} y={h - 20} className="trends-axis-text" textAnchor="middle">
                   {shVal.toLocaleString('fa-IR')}٪
                 </text>
               </g>
@@ -100,11 +103,24 @@ function PartnerScatterCard({
           <line x1={padL} y1={padT} x2={padL} y2={h - padB} stroke="var(--color-border)" strokeWidth="1" />
           <line x1={padL} y1={h - padB} x2={w - padR} y2={h - padB} stroke="var(--color-border)" strokeWidth="1" />
 
+          <text
+            x={14}
+            y={yAxisMid}
+            transform={`rotate(-90 14 ${yAxisMid})`}
+            className="trends-axis-title"
+            textAnchor="middle"
+          >
+            رشد بازار (٪)
+          </text>
+          <text x={xAxisMid} y={h - 3} className="trends-axis-title" textAnchor="middle">
+            سهم (٪)
+          </text>
+
           {partners.map((p, idx) => {
             const cx = sx(p.sharePct)
             const cy = sy(p.marketGrowthPct)
             const isHovered = hoverPartner === p.iso3
-            const r = (4.8 + Math.sqrt(p.sharePct) * 1.15) * (isHovered ? 1.25 : 1)
+            const r = (4.8 + Math.sqrt(p.sharePct) * 1.15) * (isHovered ? 1.28 : 1)
             const color = PARTNER_PALETTE[idx % PARTNER_PALETTE.length]
             return (
               <g
@@ -113,6 +129,9 @@ function PartnerScatterCard({
                 onMouseEnter={() => onHoverPartner(p.iso3)}
                 onClick={() => onSelectCountry(p.iso3)}
               >
+                {isHovered && (
+                  <circle cx={cx} cy={cy} r={r + 4} fill={color} opacity={0.18} />
+                )}
                 <circle
                   cx={cx}
                   cy={cy}
@@ -120,7 +139,7 @@ function PartnerScatterCard({
                   fill={color}
                   stroke="#ffffff"
                   strokeWidth={isHovered ? 2 : 1.2}
-                  opacity={hoverPartner === null || isHovered ? 0.92 : 0.35}
+                  opacity={hoverPartner === null || isHovered ? 0.94 : 0.35}
                 />
                 {idx < 3 && (
                   <text x={cx} y={Math.max(padT + 9, cy - r - 4)} className="trends-scatter-label" textAnchor="middle">
@@ -132,35 +151,39 @@ function PartnerScatterCard({
           })}
         </svg>
 
-        {hoveredPartner && (
+        {hoveredPartner && bilateralUsd && (
           <div
             className="trends-chart-tip chart-tip"
             dir="rtl"
             style={{
-              left: `${Math.max(18, Math.min(82, (sx(hoveredPartner.sharePct) / w) * 100))}%`,
-              top: `${Math.max(6, Math.min(46, (sy(hoveredPartner.marketGrowthPct) / h) * 100))}%`,
+              left: `${Math.max(22, Math.min(78, (sx(hoveredPartner.sharePct) / w) * 100))}%`,
+              top: `${Math.max(4, Math.min(44, (sy(hoveredPartner.marketGrowthPct) / h) * 100))}%`,
             }}
             role="tooltip"
           >
             <p className="chart-tip__label">{hoveredPartner.nameFa}</p>
             <ul className="chart-tip__list">
               <li>
-                <span
-                  className="chart-tip__ind chart-tip__ind--dot"
-                  style={{ background: PARTNER_PALETTE[hoveredIdx % PARTNER_PALETTE.length] }}
-                  aria-hidden="true"
-                />
-                <span className="chart-tip__name">سهم از شریک</span>
+                <span className="chart-tip__name">سهم شریک</span>
                 <span className="chart-tip__value">{formatShare(hoveredPartner.sharePct)}</span>
               </li>
+              <li>
+                <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
+                <span className="chart-tip__value">
+                  {bilateralUsd.value} {bilateralUsd.unit}
+                </span>
+              </li>
+              <li>
+                <span className="chart-tip__name">رشد بازار شریک</span>
+                <span className="chart-tip__value" dir="ltr">
+                  {hoveredPartner.marketGrowthPct > 0 ? '+' : ''}
+                  {hoveredPartner.marketGrowthPct.toLocaleString('fa-IR')}٪
+                </span>
+              </li>
             </ul>
-            <div className="chart-tip__summary">
-              <span className="chart-tip__summary-name">رشد بازار</span>
-              <span className="chart-tip__summary-value" dir="ltr">
-                {hoveredPartner.marketGrowthPct > 0 ? '+' : ''}
-                {hoveredPartner.marketGrowthPct.toLocaleString('fa-IR')}٪
-              </span>
-            </div>
+            <p className="chart-tip__foot">
+              <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+            </p>
           </div>
         )}
       </div>
@@ -176,6 +199,7 @@ export function TradePerformanceView({
   flow,
   commodityLabel,
   monthlySeries,
+  highlightMonthIndex = null,
   showAllPartners,
   onSelectCountry,
 }: {
@@ -186,23 +210,43 @@ export function TradePerformanceView({
   flow: TradeFlow
   commodityLabel: string
   monthlySeries: MonthlyPoint[]
+  highlightMonthIndex?: number | null
   showAllPartners: boolean
   onSelectCountry: (iso3: string) => void
 }) {
-  const [hoverPartner, setHoverPartner] = useState<string | null>(null)
+  const [donutHover, setDonutHover] = useState<string | null>(null)
+  const [scatterHover, setScatterHover] = useState<string | null>(null)
+  const [mapHover, setMapHover] = useState<string | null>(null)
+  const donutMaskId = useId()
   const flowLabel = flow === 'import' ? 'واردات' : 'صادرات'
   const usd = formatUsd(country.totalValueUsd)
   const yoy = country.yoyGrowthPct
 
-  const visiblePartners = showAllPartners ? country.partners : country.partners.slice(0, 5)
+  const visiblePartners = showAllPartners ? country.partners : country.partners.slice(0, 8)
   const shownShareSum = visiblePartners.reduce((s, p) => s + p.sharePct, 0)
   const othersShare = Math.max(0, 100 - shownShareSum)
   const hasOthers = !showAllPartners && othersShare > 0.1
 
-  const donutRadius = 31
+  const donutRadius = 44
   const circ = 2 * Math.PI * donutRadius
   let accOffset = 0
-  const maxPartnerShare = Math.max(visiblePartners[0]?.sharePct || 1, hasOthers ? othersShare : 0)
+
+  const hoveredIdx = donutHover ? visiblePartners.findIndex((p) => p.iso3 === donutHover) : -1
+  const hoveredPartner = hoveredIdx >= 0 ? visiblePartners[hoveredIdx] : null
+  const isHoverOthers = donutHover === '__others__'
+  const mapHoverPartner = scatterHover ?? mapHover ?? (donutHover === '__others__' ? null : donutHover)
+  const summaryColor = hoveredPartner
+    ? PARTNER_PALETTE[hoveredIdx % PARTNER_PALETTE.length]
+    : isHoverOthers
+      ? '#94a3b8'
+      : PARTNER_PALETTE[0]
+  const summaryLabel = hoveredPartner ? `رتبه ${fa(hoveredIdx + 1)}` : isHoverOthers ? 'سایر شرکا' : 'بزرگ‌ترین شریک'
+  const summaryName = hoveredPartner ? hoveredPartner.nameFa : isHoverOthers ? 'سایر کشورها' : (visiblePartners[0]?.nameFa ?? '—')
+  const summaryShare = hoveredPartner
+    ? hoveredPartner.sharePct
+    : isHoverOthers
+      ? othersShare
+      : (visiblePartners[0]?.sharePct ?? 0)
 
   const sideCard = (
     <aside className="trends-sidecard trends-perf-sidecard" aria-label={`عملکرد تجارت ${country.nameFa}`}>
@@ -242,108 +286,92 @@ export function TradePerformanceView({
         <div className="trends-perf-partners__head">
           <span className="trends-perf-partners__title">سهم شرکا</span>
           <span className="trends-perf-partners__meta">
-            {showAllPartners ? `${fa(visiblePartners.length)} شریک` : '۵ شریک برتر'}
+            {showAllPartners ? `${fa(visiblePartners.length)} شریک` : `${fa(visiblePartners.length)} شریک برتر`}
           </span>
         </div>
 
         <div className="trends-perf-donut-row">
-          <svg viewBox="0 0 84 84" width="84" height="84" className="trends-donut-svg" aria-hidden="true">
-            {visiblePartners.map((p, idx) => {
-              const len = (p.sharePct / 100) * circ
-              const dashArray = `${Math.max(0, len - 1.5)} ${circ}`
-              const dashOffset = -accOffset
-              accOffset += len
-              const isHov = hoverPartner === p.iso3
-              return (
+          <svg
+            key={`${country.iso3}-${flow}-${showAllPartners ? 'all' : 'top8'}`}
+            viewBox="0 0 118 118"
+            width="118"
+            height="118"
+            className="trends-donut-svg"
+            aria-hidden="true"
+          >
+            <defs>
+              <mask id={donutMaskId}>
                 <circle
-                  key={p.iso3}
-                  cx="42"
-                  cy="42"
+                  cx="59"
+                  cy="59"
                   r={donutRadius}
                   fill="none"
-                  stroke={PARTNER_PALETTE[idx % PARTNER_PALETTE.length]}
-                  strokeWidth={isHov ? 13 : 10}
-                  strokeDasharray={dashArray}
-                  strokeDashoffset={dashOffset}
-                  transform="rotate(-90 42 42)"
-                  onMouseEnter={() => setHoverPartner(p.iso3)}
-                  onMouseLeave={() => setHoverPartner(null)}
-                  onClick={() => onSelectCountry(p.iso3)}
+                  stroke="#ffffff"
+                  strokeWidth="30"
+                  strokeDasharray={circ}
+                  transform="rotate(-90 59 59)"
+                  className="trends-donut-reveal"
+                  style={{ '--donut-circ': `${circ}` } as CSSProperties}
                 />
-              )
-            })}
-            {hasOthers && (
-              <circle
-                cx="42"
-                cy="42"
-                r={donutRadius}
-                fill="none"
-                stroke="#cbd5e1"
-                strokeWidth={9}
-                strokeDasharray={`${Math.max(0, (othersShare / 100) * circ - 1.5)} ${circ}`}
-                strokeDashoffset={-accOffset}
-                transform="rotate(-90 42 42)"
-              />
-            )}
+              </mask>
+            </defs>
+            <g mask={`url(#${donutMaskId})`}>
+              {visiblePartners.map((p, idx) => {
+                const len = (p.sharePct / 100) * circ
+                const dashArray = `${Math.max(0, len - 1.5)} ${circ}`
+                const dashOffset = -accOffset
+                accOffset += len
+                const isHov = donutHover === p.iso3
+                return (
+                  <circle
+                    key={p.iso3}
+                    cx="59"
+                    cy="59"
+                    r={donutRadius}
+                    fill="none"
+                    stroke={PARTNER_PALETTE[idx % PARTNER_PALETTE.length]}
+                    strokeWidth={isHov ? 16 : 13}
+                    strokeDasharray={dashArray}
+                    strokeDashoffset={dashOffset}
+                    transform="rotate(-90 59 59)"
+                    onMouseEnter={() => setDonutHover(p.iso3)}
+                    onMouseLeave={() => setDonutHover(null)}
+                    onClick={() => onSelectCountry(p.iso3)}
+                  />
+                )
+              })}
+              {hasOthers && (
+                <circle
+                  cx="59"
+                  cy="59"
+                  r={donutRadius}
+                  fill="none"
+                  stroke="#cbd5e1"
+                  strokeWidth={isHoverOthers ? 15 : 12}
+                  strokeDasharray={`${Math.max(0, (othersShare / 100) * circ - 1.5)} ${circ}`}
+                  strokeDashoffset={-accOffset}
+                  transform="rotate(-90 59 59)"
+                  onMouseEnter={() => setDonutHover('__others__')}
+                  onMouseLeave={() => setDonutHover(null)}
+                />
+              )}
+            </g>
+            <text x="59" y="63" textAnchor="middle" className="trends-donut-center-val">
+              {formatShare(summaryShare)}
+            </text>
           </svg>
 
           <div className="trends-perf-donut-summary">
-            <span className="trends-perf-donut-summary__label">بزرگ‌ترین شریک</span>
-            <strong className="trends-perf-donut-summary__name">{visiblePartners[0]?.nameFa ?? '—'}</strong>
+            <span className="trends-perf-donut-summary__label">
+              <i className="trends-perf-donut-summary__dot" style={{ background: summaryColor }} aria-hidden="true" />
+              {summaryLabel}
+            </span>
+            <strong className="trends-perf-donut-summary__name">{summaryName}</strong>
             <span className="trends-perf-donut-summary__val">
-              {visiblePartners[0] ? formatShare(visiblePartners[0].sharePct) : '۰٪'} از {flowLabel}
+              {formatShare(summaryShare)} از {flowLabel}
             </span>
           </div>
         </div>
-
-        <ul className={`trends-top10 trends-perf-partners__list ${showAllPartners ? 'is-scrollable' : ''}`}>
-          {visiblePartners.map((p, idx) => {
-            const color = PARTNER_PALETTE[idx % PARTNER_PALETTE.length]
-            const isHovered = hoverPartner === p.iso3
-            return (
-              <li key={p.iso3}>
-                <button
-                  type="button"
-                  className={`trends-top10__row ${isHovered ? 'is-hover' : ''}`}
-                  onMouseEnter={() => setHoverPartner(p.iso3)}
-                  onMouseLeave={() => setHoverPartner(null)}
-                  onClick={() => onSelectCountry(p.iso3)}
-                >
-                  <span className="trends-top10__rank">{fa(idx + 1)}</span>
-                  <span className="trends-top10__name">{p.nameFa}</span>
-                  <span className="trends-top10__track" aria-hidden="true">
-                    <span
-                      className="trends-top10__fill"
-                      style={{
-                        width: `${Math.max(6, (p.sharePct / maxPartnerShare) * 100)}%`,
-                        background: color,
-                      }}
-                    />
-                  </span>
-                  <span className="trends-top10__share">{formatShare(p.sharePct)}</span>
-                </button>
-              </li>
-            )
-          })}
-          {hasOthers && (
-            <li key="__other_partners" className="trends-top10__other-item">
-              <div className="trends-top10__row is-other">
-                <span className="trends-top10__rank">—</span>
-                <span className="trends-top10__name">سایر شرکا</span>
-                <span className="trends-top10__track" aria-hidden="true">
-                  <span
-                    className="trends-top10__fill"
-                    style={{
-                      width: `${Math.max(6, (othersShare / maxPartnerShare) * 100)}%`,
-                      background: 'var(--brand-neutrals-400, #94a3b8)',
-                    }}
-                  />
-                </span>
-                <span className="trends-top10__share">{formatShare(othersShare)}</span>
-              </div>
-            </li>
-          )}
-        </ul>
       </div>
     </aside>
   )
@@ -356,25 +384,26 @@ export function TradePerformanceView({
       country={country}
       byIso={byIso}
       visiblePartners={visiblePartners}
-      hoverPartner={hoverPartner}
-      onHoverPartner={setHoverPartner}
+      hoverPartner={mapHoverPartner}
+      onHoverPartner={setMapHover}
       onSelectCountry={onSelectCountry}
       side={sideCard}
       bottom={
         <>
-          <PartnerScatterCard
-            country={country}
-            partners={visiblePartners}
-            hoverPartner={hoverPartner}
-            onHoverPartner={setHoverPartner}
-            onSelectCountry={onSelectCountry}
-          />
           <MonthlyTrendCard
             series={monthlySeries}
             basis="value"
             flow={flow}
             commodityLabel={commodityLabel}
             scopeLabel={country.nameFa}
+            highlightMonthIndex={highlightMonthIndex}
+          />
+          <PartnerScatterCard
+            country={country}
+            partners={visiblePartners}
+            hoverPartner={scatterHover}
+            onHoverPartner={setScatterHover}
+            onSelectCountry={onSelectCountry}
           />
         </>
       }

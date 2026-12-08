@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown, Filter, Search, X } from 'lucide-react'
+import { ChevronDown, Filter, Search, X } from 'lucide-react'
 import { GOODS, MONTHS } from '../../data/routes'
 import type { CountrySummary } from '../../data/tradeFlows'
 import { GOOD_SLUG } from '../../lib/routes/url'
@@ -19,9 +19,10 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
   const [q, setQ] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const id = useId()
-  const active = value.length > 0
-  const first = goodsOpts.find((o) => o.value === value[0])?.label
-  const text = !active ? 'همه' : value.length === 1 ? first : `${first} +${fa(value.length - 1)}`
+  const selectedSlug = value[0] ?? null
+  const active = selectedSlug !== null
+  const currentLabel = active ? goodsOpts.find((o) => o.value === selectedSlug)?.label : null
+  const text = currentLabel ?? 'همه'
 
   useEffect(() => {
     if (!open) return
@@ -36,7 +37,11 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
   }, [open])
 
   const shown = goodsOpts.filter((o) => norm(o.label).includes(norm(q.trim())))
-  const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])
+  const selectOne = (v: string) => {
+    onChange(selectedSlug === v ? [] : [v])
+    setOpen(false)
+    setQ('')
+  }
 
   return (
     <div className={`rfield ${active ? 'is-active' : ''}`} ref={root}>
@@ -57,17 +62,17 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
             <Search size={14} aria-hidden="true" />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی کالا…" aria-label="جستجوی کالا" />
           </label>
-          <ul role="listbox" aria-multiselectable aria-label="انتخاب کالا">
-            {shown.map((o) => (
-              <li key={o.value} role="option" aria-selected={value.includes(o.value)}>
-                <button type="button" onClick={() => toggle(o.value)}>
-                  <span className="rfield__box" aria-hidden="true">
-                    {value.includes(o.value) && <Check size={12} />}
-                  </span>
-                  {o.label}
-                </button>
-              </li>
-            ))}
+          <ul role="listbox" aria-label="انتخاب کالا">
+            {shown.map((o) => {
+              const selected = selectedSlug === o.value
+              return (
+                <li key={o.value} role="option" aria-selected={selected}>
+                  <button type="button" onClick={() => selectOne(o.value)}>
+                    {o.label}
+                  </button>
+                </li>
+              )
+            })}
             {!shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
@@ -131,9 +136,6 @@ function CountryField({
                       setQ('')
                     }}
                   >
-                    <span className="rfield__box" aria-hidden="true">
-                      {selected && <Check size={12} />}
-                    </span>
                     {c.nameFa}
                   </button>
                 </li>
@@ -148,38 +150,14 @@ function CountryField({
 }
 
 const ALL_MONTHS = MONTHS.map((_, i) => i)
-const LAST_6_MONTHS = MONTHS.map((_, i) => i).slice(-6)
-const LAST_3_MONTHS = MONTHS.map((_, i) => i).slice(-3)
-
-function sameIndices(a: number[], b: number[]): boolean {
-  return a.length === b.length && a.every((v, idx) => v === b[idx])
-}
-
-function isContiguous(arr: number[]): boolean {
-  for (let i = 1; i < arr.length; i++) {
-    if (arr[i] !== arr[i - 1] + 1) return false
-  }
-  return true
-}
-
-function periodSummary(months: number[]): string {
-  if (months.length === MONTHS.length || months.length === 0) return 'همه ماه‌ها'
-  if (sameIndices(months, LAST_6_MONTHS)) return '۶ ماه اخیر'
-  if (sameIndices(months, LAST_3_MONTHS)) return '۳ ماه اخیر'
-  if (months.length === 1) return fullMonthFa(MONTHS[months[0]])
-  if (isContiguous(months)) {
-    return `${numericMonthFa(MONTHS[months[0]])} تا ${numericMonthFa(MONTHS[months[months.length - 1]])}`
-  }
-  return `${fa(months.length)} ماه`
-}
 
 function PeriodField({ value, onChange }: { value: number[]; onChange: (months: number[]) => void }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const id = useId()
-  const normalized = value.length ? [...value].sort((a, b) => a - b) : ALL_MONTHS
-  const active = normalized.length < MONTHS.length
-  const text = periodSummary(normalized)
+  const selectedMonth = value.length === 1 ? value[0] : null
+  const active = selectedMonth !== null
+  const text = active ? fullMonthFa(MONTHS[selectedMonth]) : 'همه ماه‌ها'
 
   useEffect(() => {
     if (!open) return
@@ -193,13 +171,9 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
     }
   }, [open])
 
-  const toggleMonth = (idx: number) => {
-    if (normalized.includes(idx)) {
-      if (normalized.length <= 1) return
-      onChange(normalized.filter((m) => m !== idx))
-    } else {
-      onChange([...normalized, idx].sort((a, b) => a - b))
-    }
+  const pickMonth = (idx: number) => {
+    onChange(selectedMonth === idx ? ALL_MONTHS : [idx])
+    setOpen(false)
   }
 
   return (
@@ -217,38 +191,12 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
       )}
       {open && (
         <div className="rfield__pop trends-period-pop" id={id}>
-          <div className="trends-period-presets" role="group" aria-label="بازه سریع">
-            <button
-              type="button"
-              className={`trends-period-preset ${sameIndices(normalized, ALL_MONTHS) ? 'is-on' : ''}`}
-              onClick={() => onChange(ALL_MONTHS)}
-            >
-              ۱۲ ماه
-            </button>
-            <button
-              type="button"
-              className={`trends-period-preset ${sameIndices(normalized, LAST_6_MONTHS) ? 'is-on' : ''}`}
-              onClick={() => onChange(LAST_6_MONTHS)}
-            >
-              ۶ ماه اخیر
-            </button>
-            <button
-              type="button"
-              className={`trends-period-preset ${sameIndices(normalized, LAST_3_MONTHS) ? 'is-on' : ''}`}
-              onClick={() => onChange(LAST_3_MONTHS)}
-            >
-              ۳ ماه اخیر
-            </button>
-          </div>
-          <ul role="listbox" aria-multiselectable aria-label="انتخاب ماه‌ها">
+          <ul role="listbox" aria-label="انتخاب ماه">
             {MONTHS.map((m, idx) => {
-              const checked = normalized.includes(idx)
+              const selected = selectedMonth === idx
               return (
-                <li key={m} role="option" aria-selected={checked}>
-                  <button type="button" onClick={() => toggleMonth(idx)}>
-                    <span className="rfield__box" aria-hidden="true">
-                      {checked && <Check size={12} />}
-                    </span>
+                <li key={m} role="option" aria-selected={selected}>
+                  <button type="button" onClick={() => pickMonth(idx)}>
                     <span className="trends-period-opt">
                       <span>{fullMonthFa(m)}</span>
                       <span className="trends-period-opt__num">{numericMonthFa(m)}</span>
@@ -266,19 +214,21 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
 
 function SwitchField<T extends string>({
   label,
+  ariaLabel,
   value,
   options,
   onChange,
 }: {
-  label: string
+  label?: string
+  ariaLabel?: string
   value: T
   options: { value: T; label: string }[]
   onChange: (v: T) => void
 }) {
   return (
     <div className="trends-filter-switch">
-      <span className="trends-filter-switch__label">{label}</span>
-      <div className="seg seg--compact trends-filter-seg" role="group" aria-label={label}>
+      {label && <span className="trends-filter-switch__label">{label}</span>}
+      <div className="seg seg--compact trends-filter-seg" role="group" aria-label={ariaLabel ?? label}>
         {options.map((o) => (
           <button
             key={o.value}
@@ -435,7 +385,7 @@ export function PerformanceFilterCard({
         <PeriodField value={months} onChange={onMonths} />
       </div>
       <div className="trends-filter-segs">
-        <SwitchField label="جریان تجارت" value={flow} options={FLOW_OPTIONS} onChange={onFlow} />
+        <SwitchField ariaLabel="جریان تجارت" value={flow} options={FLOW_OPTIONS} onChange={onFlow} />
       </div>
       <button
         type="button"

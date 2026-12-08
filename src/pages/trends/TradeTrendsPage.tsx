@@ -44,10 +44,11 @@ export function TradeTrendsPage() {
   const periodMonths = useMemo(() => {
     const raw = params.get('months')
     if (!raw) return ALL_MONTH_INDICES
-    const parsed = [...new Set(raw.split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n >= 0 && n < MONTHS.length))].sort(
-      (a, b) => a - b,
-    )
-    return parsed.length > 0 ? parsed : ALL_MONTH_INDICES
+    const parsed = raw
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n < MONTHS.length)
+    return parsed.length > 0 ? [parsed[0]] : ALL_MONTH_INDICES
   }, [params])
 
   const goodsSlugs = useMemo(
@@ -55,7 +56,8 @@ export function TradeTrendsPage() {
       (params.get('goods') ?? '')
         .split(',')
         .map((s) => s.trim())
-        .filter((slug) => Boolean(SLUG_TO_GOOD[slug])),
+        .filter((slug) => Boolean(SLUG_TO_GOOD[slug]))
+        .slice(0, 1),
     [params],
   )
   const selectedGoods = useMemo(() => goodsSlugs.map((slug) => SLUG_TO_GOOD[slug]), [goodsSlugs])
@@ -120,13 +122,13 @@ export function TradeTrendsPage() {
 
   const perfMonthlySeries = useMemo<MonthlyPoint[]>(() => {
     if (!perfCountry) return []
-    return periodMonths.map((i) => ({
-      month: MONTHS[i],
+    return MONTHS.map((m, i) => ({
+      month: m,
       valueUsd: perfCountry.monthlyValueUsd[i],
       weightTonnes: perfCountry.monthlyWeightTonnes[i],
       growthPct: null,
     }))
-  }, [perfCountry, periodMonths])
+  }, [perfCountry])
 
   return (
     <div className="routes-page trends-page">
@@ -240,6 +242,7 @@ export function TradeTrendsPage() {
             flow={flow}
             commodityLabel={commodityLabel}
             monthlySeries={perfMonthlySeries}
+            highlightMonthIndex={periodMonths.length === 1 ? periodMonths[0] : null}
             showAllPartners={showAllPartners}
             onSelectCountry={(iso3) => patchParams({ country: iso3 })}
           />

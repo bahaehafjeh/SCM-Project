@@ -6,7 +6,7 @@ import type { ExpressionSpecification, SkySpecification, StyleSpecification } fr
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { ChevronsRight, LocateFixed, Minus, Plus } from 'lucide-react'
+import { ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus } from 'lucide-react'
 import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
@@ -29,11 +29,24 @@ function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLa
   return cosTheta > 0.24
 }
 
+function computeBearing(a: [number, number], b: [number, number]): number {
+  const phi1 = a[1] * DEG
+  const phi2 = b[1] * DEG
+  const dLambda = (b[0] - a[0]) * DEG
+  const y = Math.sin(dLambda) * Math.cos(phi2)
+  const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda)
+  return ((Math.atan2(y, x) * RAD) + 360) % 360
+}
+
 /**
- * Computes great-circle points between [lng1, lat1] and [lng2, lat2] and splits
- * across the antimeridian (±180°) so neither 2D Mercator nor 3D Globe draws seam streaks.
+ * Computes great-circle points between [lng1, lat1] and [lng2, lat2], splits
+ * across the antimeridian (±180°), and returns the raw ordered path for directional flow animation.
  */
-function buildGreatCircleSegments(from: [number, number], to: [number, number], steps = 36): [number, number][][] {
+function buildGreatCircleTrack(
+  from: [number, number],
+  to: [number, number],
+  steps = 40,
+): { segments: [number, number][][]; raw: [number, number][] } {
   const lon1 = from[0] * DEG
   const lat1 = from[1] * DEG
   const lon2 = to[0] * DEG
@@ -81,7 +94,49 @@ function buildGreatCircleSegments(from: [number, number], to: [number, number], 
     }
     seg.push(pt)
   }
-  return segments.filter((s) => s.length >= 2)
+  return { segments: segments.filter((s) => s.length >= 2), raw }
+}
+
+function sampleTrackAt(raw: [number, number][], t: number): { coord: [number, number]; bearing: number } {
+  const n = raw.length - 1
+  if (n <= 0) return { coord: raw[0] ?? [0, 0], bearing: 0 }
+  const scaled = Math.max(0, Math.min(1, t)) * n
+  const idx = Math.min(n - 1, Math.floor(scaled))
+  const frac = scaled - idx
+  const a = raw[idx]
+  const b = raw[idx + 1]
+  let bLng = b[0]
+  if (Math.abs(bLng - a[0]) > 180) {
+    bLng += bLng < a[0] ? 360 : -360
+  }
+  let lng = a[0] + (bLng - a[0]) * frac
+  if (lng > 180) lng -= 360
+  if (lng < -180) lng += 360
+  const lat = a[1] + (b[1] - a[1]) * frac
+  return { coord: [lng, lat], bearing: computeBearing(a, b) }
+}
+
+function createFlowChevronImage(): ImageData {
+  const size = 28
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, size, size)
+  ctx.beginPath()
+  ctx.moveTo(14, 4)
+  ctx.lineTo(23, 21)
+  ctx.lineTo(14, 16)
+  ctx.lineTo(5, 21)
+  ctx.closePath()
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)'
+  ctx.lineWidth = 3.8
+  ctx.stroke()
+  ctx.fillStyle = '#1d3173'
+  ctx.fill()
+  return ctx.getImageData(0, 0, size, size)
 }
 
 const GLOBE_SKY: SkySpecification = {
@@ -254,33 +309,90 @@ export function PerformanceMap({
     return () => ro.disconnect()
   }, [])
 
-  const arcsGeo = useMemo(() => {
+  const arcTracks = useMemo(() => {
     const origin = centroids[country.iso3]
-    if (!origin) return { type: 'FeatureCollection' as const, features: [] }
-    const anyHover = hoverPartner ? 1 : 0
-    const features = visiblePartners.flatMap((p) => {
+    if (!origin) return [] as { iso3: string; share: number; segments: [number, number][][]; raw: [number, number][] }[]
+    return visiblePartners.flatMap((p) => {
       const target = centroids[p.iso3]
       if (!target) return []
-      const hovered = hoverPartner === p.iso3 ? 1 : 0
-      const segs = flow === 'import' ? buildGreatCircleSegments(target, origin) : buildGreatCircleSegments(origin, target)
-      return [
-        {
-          type: 'Feature' as const,
-          properties: {
-            iso3: p.iso3,
-            share: p.sharePct,
-            hovered,
-            anyHover,
-          },
-          geometry: {
-            type: 'MultiLineString' as const,
-            coordinates: segs,
-          },
-        },
-      ]
+      const { segments, raw } = flow === 'import' ? buildGreatCircleTrack(target, origin) : buildGreatCircleTrack(origin, target)
+      return [{ iso3: p.iso3, share: p.sharePct, segments, raw }]
     })
+  }, [centroids, country.iso3, visiblePartners, flow])
+
+  const arcTracksRef = useRef(arcTracks)
+  arcTracksRef.current = arcTracks
+  const hoverPartnerRef = useRef(hoverPartner)
+  hoverPartnerRef.current = hoverPartner
+
+  const arcsGeo = useMemo(() => {
+    const anyHover = hoverPartner ? 1 : 0
+    const features = arcTracks.map((tr) => ({
+      type: 'Feature' as const,
+      properties: {
+        iso3: tr.iso3,
+        share: tr.share,
+        hovered: hoverPartner === tr.iso3 ? 1 : 0,
+        anyHover,
+      },
+      geometry: {
+        type: 'MultiLineString' as const,
+        coordinates: tr.segments,
+      },
+    }))
     return { type: 'FeatureCollection' as const, features }
-  }, [centroids, country.iso3, visiblePartners, hoverPartner, flow])
+  }, [arcTracks, hoverPartner])
+
+  const emptyCollection = useMemo(() => ({ type: 'FeatureCollection' as const, features: [] }), [])
+
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!loaded || !m) return
+    if (!m.hasImage('flow-chevron')) {
+      m.addImage('flow-chevron', createFlowChevronImage(), { pixelRatio: 2 })
+    }
+
+    let raf = 0
+    const start = performance.now()
+    const SPEED = 0.000075 // gentle, unhurried traversal (~13.3s per arc)
+
+    const tick = (now: number) => {
+      const tracks = arcTracksRef.current
+      const hov = hoverPartnerRef.current
+      const anyHover = hov ? 1 : 0
+      const basePhase = ((now - start) * SPEED) % 1
+
+      const arrowFeatures: {
+        type: 'Feature'
+        properties: { bearing: number; alpha: number; hovered: number; anyHover: number }
+        geometry: { type: 'Point'; coordinates: [number, number] }
+      }[] = []
+
+      for (let idx = 0; idx < tracks.length; idx++) {
+        const tr = tracks[idx]
+        const hovered = hov === tr.iso3 ? 1 : 0
+        const trackOffset = (idx * 0.19) % 1
+        for (let k = 0; k < 2; k++) {
+          const tArrow = (basePhase + trackOffset + k * 0.5) % 1
+          const { coord, bearing } = sampleTrackAt(tr.raw, tArrow)
+          const edgeFade = Math.sin(tArrow * Math.PI)
+          arrowFeatures.push({
+            type: 'Feature',
+            properties: { bearing, alpha: Math.min(1, edgeFade * 1.4), hovered, anyHover },
+            geometry: { type: 'Point', coordinates: coord },
+          })
+        }
+      }
+
+      const arrowSrc = m.getSource('partner-flow-arrows') as maplibregl.GeoJSONSource | undefined
+      if (arrowSrc) arrowSrc.setData({ type: 'FeatureCollection', features: arrowFeatures })
+
+      raf = requestAnimationFrame(tick)
+    }
+
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [loaded])
 
   const nodesGeo = useMemo(() => {
     const origin = centroids[country.iso3]
@@ -341,6 +453,11 @@ export function PerformanceMap({
     const partner = partnerMap[iso]
     const isFocus = iso === country.iso3
     const globalSummary = byIso[iso]
+    if (!isFocus && !partner && !globalSummary) {
+      setHoverTip(null)
+      onHoverPartner(null)
+      return
+    }
     const faName = partner?.nameFa ?? globalSummary?.nameFa ?? COUNTRY_META[iso] ?? String((feat.properties as { name?: string })?.name ?? iso)
     onHoverPartner(partner ? iso : null)
     setHoverTip({ x: e.point.x, y: e.point.y, iso, name: faName, isFocus, partner, globalSummary })
@@ -453,7 +570,29 @@ export function PerformanceMap({
                 paint={{
                   'line-color': ['case', ['==', ['get', 'hovered'], 1], '#1d3173', '#375dd9'],
                   'line-width': ['case', ['==', ['get', 'hovered'], 1], 3.1, ['interpolate', ['linear'], ['get', 'share'], 1, 1.3, 15, 2.1, 40, 3]],
-                  'line-opacity': ['case', ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 0.98, 0.2], 0.78],
+                  'line-opacity': ['case', ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 0.92, 0.16], 0.58],
+                }}
+              />
+            </Source>
+            <Source id="partner-flow-arrows" type="geojson" data={emptyCollection}>
+              <Layer
+                id="partner-flow-arrows-layer"
+                type="symbol"
+                layout={{
+                  'icon-image': 'flow-chevron',
+                  'icon-size': ['case', ['==', ['get', 'hovered'], 1], 0.9, 0.72],
+                  'icon-rotate': ['get', 'bearing'],
+                  'icon-rotation-alignment': 'map',
+                  'icon-pitch-alignment': 'map',
+                  'icon-allow-overlap': true,
+                  'icon-ignore-placement': true,
+                }}
+                paint={{
+                  'icon-opacity': [
+                    '*',
+                    ['get', 'alpha'],
+                    ['case', ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 1, 0.15], 0.95],
+                  ],
                 }}
               />
             </Source>
@@ -486,65 +625,81 @@ export function PerformanceMap({
           </Map>
         )}
 
-        {hoverTip && (
-          <div
-            className="trends-maptip chart-tip"
-            dir="rtl"
-            style={{
-              left: Math.max(12, Math.min(hoverTip.x + 14, (stageRef.current?.clientWidth ?? 600) - 230)),
-              top: Math.max(12, Math.min(hoverTip.y + 12, (stageRef.current?.clientHeight ?? 400) - 150)),
-            }}
-            role="tooltip"
-          >
-            <p className="chart-tip__label">
-              {hoverTip.name}
-              {hoverTip.isFocus ? ' (کشور منتخب)' : ''}
-            </p>
-            {hoverTip.isFocus ? (
-              <>
-                <ul className="chart-tip__list">
-                  <li>
-                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: FOCUS_COUNTRY_COLOR }} aria-hidden="true" />
-                    <span className="chart-tip__name">{formatUsd(country.totalValueUsd).unit}</span>
-                    <span className="chart-tip__value">{formatUsd(country.totalValueUsd).value}</span>
-                  </li>
-                </ul>
-                <div className="chart-tip__summary">
-                  <span className="chart-tip__summary-name">سهم جهانی</span>
-                  <span className="chart-tip__summary-value">{formatShare(country.sharePct)}</span>
-                </div>
-              </>
-            ) : hoverTip.partner ? (
-              <>
-                <ul className="chart-tip__list">
-                  <li>
-                    <span
-                      className="chart-tip__ind chart-tip__ind--dot"
-                      style={{ background: shareColor(hoverTip.partner.sharePct, 'value') }}
-                      aria-hidden="true"
-                    />
-                    <span className="chart-tip__name">{formatUsd((country.totalValueUsd * hoverTip.partner.sharePct) / 100).unit}</span>
-                    <span className="chart-tip__value">{formatUsd((country.totalValueUsd * hoverTip.partner.sharePct) / 100).value}</span>
-                  </li>
-                </ul>
-                <div className="chart-tip__summary">
-                  <span className="chart-tip__summary-name">سهم از {country.nameFa}</span>
-                  <span className="chart-tip__summary-value">{formatShare(hoverTip.partner.sharePct)}</span>
-                </div>
-                <p className="chart-tip__foot">کلیک برای انتخاب کشور</p>
-              </>
-            ) : hoverTip.globalSummary ? (
-              <>
-                <span className="trends-maptip__empty">خارج از شرکای فعال نمایش‌داده‌شده</span>
-                <p className="chart-tip__foot">کلیک برای انتخاب کشور</p>
-              </>
-            ) : (
-              <span className="trends-maptip__empty">بدون داده در این فیلتر</span>
-            )}
-          </div>
-        )}
+        {hoverTip && (hoverTip.isFocus || hoverTip.partner || hoverTip.globalSummary) && (() => {
+          const focusUsd = formatUsd(country.totalValueUsd)
+          const partnerUsd = hoverTip.partner ? formatUsd((country.totalValueUsd * hoverTip.partner.sharePct) / 100) : null
+          return (
+            <div
+              className="trends-maptip chart-tip"
+              dir="rtl"
+              style={{
+                left: Math.max(12, Math.min(hoverTip.x + 14, (stageRef.current?.clientWidth ?? 600) - 235)),
+                top: Math.max(12, Math.min(hoverTip.y + 12, (stageRef.current?.clientHeight ?? 400) - 150)),
+              }}
+              role="tooltip"
+            >
+              <p className="chart-tip__label">
+                {hoverTip.name}
+                {hoverTip.isFocus ? ' (کشور منتخب)' : ''}
+              </p>
+              {hoverTip.isFocus ? (
+                <>
+                  <ul className="chart-tip__list">
+                    <li>
+                      <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: FOCUS_COUNTRY_COLOR }} aria-hidden="true" />
+                      <span className="chart-tip__name">{flow === 'import' ? 'ارزش واردات' : 'ارزش صادرات'}</span>
+                      <span className="chart-tip__value">
+                        {focusUsd.value} {focusUsd.unit}
+                      </span>
+                    </li>
+                  </ul>
+                  <div className="chart-tip__summary">
+                    <span className="chart-tip__summary-name">سهم جهانی</span>
+                    <span className="chart-tip__summary-value">{formatShare(country.sharePct)}</span>
+                  </div>
+                </>
+              ) : hoverTip.partner && partnerUsd ? (
+                <>
+                  <ul className="chart-tip__list">
+                    <li>
+                      <span
+                        className="chart-tip__ind chart-tip__ind--dot"
+                        style={{ background: shareColor(hoverTip.partner.sharePct, 'value') }}
+                        aria-hidden="true"
+                      />
+                      <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
+                      <span className="chart-tip__value">
+                        {partnerUsd.value} {partnerUsd.unit}
+                      </span>
+                    </li>
+                  </ul>
+                  <div className="chart-tip__summary">
+                    <span className="chart-tip__summary-name">سهم از {country.nameFa}</span>
+                    <span className="chart-tip__summary-value">{formatShare(hoverTip.partner.sharePct)}</span>
+                  </div>
+                  <p className="chart-tip__foot">
+                    <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+                  </p>
+                </>
+              ) : (
+                <>
+                  <span className="trends-maptip__empty">خارج از شرکای فعال نمایش‌داده‌شده</span>
+                  <p className="chart-tip__foot">
+                    <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+                  </p>
+                </>
+              )}
+            </div>
+          )
+        })()}
 
-        <div className="trends-float-left-stack">
+        <div
+          className="trends-float-left-stack"
+          onMouseEnter={() => {
+            setHoverTip(null)
+            onHoverPartner(null)
+          }}
+        >
           <div className="trends-viewbar-wrap">
             <ViewBar view={view} onView={(v) => onView(v === '3d' ? '3d' : '2d')} iran={false} onIran={() => {}} iranAvailable={false} showIran={false} showTable={false} />
           </div>
@@ -562,14 +717,46 @@ export function PerformanceMap({
           </div>
         </div>
 
-        <div className="trends-legend-mobile">{legendBox}</div>
+        <div
+          className="trends-legend-mobile"
+          onMouseEnter={() => {
+            setHoverTip(null)
+            onHoverPartner(null)
+          }}
+        >
+          {legendBox}
+        </div>
       </div>
 
       <div className="trends-overlay-ui">
-        <div className="trends-float-side">{side}</div>
+        <div
+          className="trends-float-side"
+          onMouseEnter={() => {
+            setHoverTip(null)
+            onHoverPartner(null)
+          }}
+        >
+          {side}
+        </div>
         <div className="trends-bottom-stack">
-          <div className="trends-legend-desktop">{legendBox}</div>
-          <div className="trends-float-bottom">{bottom}</div>
+          <div
+            className="trends-legend-desktop"
+            onMouseEnter={() => {
+              setHoverTip(null)
+              onHoverPartner(null)
+            }}
+          >
+            {legendBox}
+          </div>
+          <div
+            className="trends-float-bottom"
+            onMouseEnter={() => {
+              setHoverTip(null)
+              onHoverPartner(null)
+            }}
+          >
+            {bottom}
+          </div>
         </div>
       </div>
     </section>

@@ -8,7 +8,7 @@ import * as maplibregl from 'maplibre-gl'
 // MapLibre finds its worker next to its own module; Vite's pre-bundled copy has none there, so the
 // worker is bundled by Vite (with what it imports) and its address given explicitly, in dev and build
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { Anchor } from 'lucide-react'
+import { Anchor, MousePointerClick } from 'lucide-react'
 import { CHOKEPOINTS, ROUTES, routeById } from '../../data/routes'
 import type { TradeRoute } from '../../data/routes'
 import { buildCorridors } from '../../lib/routes/corridors'
@@ -328,12 +328,25 @@ export function MapView(p: MapViewProps) {
 
       {/* Corridor tooltip (§12) */}
       {hover && !pick && (
-        <div className="rtip" style={{ insetInlineStart: hover.x + 12, insetBlockStart: hover.y + 12 }} role="tooltip">
-          <strong>{corridorName(hover.c)}</strong>
-          <span>
-            {metric === 'weight' ? `${fa1(hover.c.value)} م‌تن` : money(hover.c.value)} · {fa1(hover.c.routes.length)} مسیر · {hover.c.mainGood}
-          </span>
-          <span className="rtip__hint">کلیک برای دیدن مسیرها</span>
+        <div className="rtip chart-tip" dir="rtl" style={{ insetInlineStart: hover.x + 12, insetBlockStart: hover.y + 12 }} role="tooltip">
+          <p className="chart-tip__label">{corridorName(hover.c)}</p>
+          <ul className="chart-tip__list">
+            <li>
+              <span className="chart-tip__name">{metric === 'weight' ? 'حجم مسیر' : 'ارزش مسیر'}</span>
+              <span className="chart-tip__value">
+                {metric === 'weight' ? `${fa1(hover.c.value)} م‌تن` : money(hover.c.value)}
+              </span>
+            </li>
+            <li>
+              <span className="chart-tip__name">تعداد مسیر و کالا</span>
+              <span className="chart-tip__value">
+                {fa1(hover.c.routes.length)} مسیر · {hover.c.mainGood}
+              </span>
+            </li>
+          </ul>
+          <p className="chart-tip__foot">
+            <MousePointerClick size={13} aria-hidden="true" /> کلیک برای دیدن مسیرها
+          </p>
         </div>
       )}
       {/* Several routes on one stretch: pick one */}

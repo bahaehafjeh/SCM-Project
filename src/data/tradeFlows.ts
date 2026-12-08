@@ -718,6 +718,13 @@ export function computeTrendsSnapshot(opts: {
         const lastVal = nonNull[nonNull.length - 1]
         yoyGrowthPct = Math.round(((lastVal - firstVal) / firstVal) * 1000) / 10
       }
+    } else if (effectiveMonths.length === 1) {
+      const idx = effectiveMonths[0]
+      const curr = vals[idx]
+      const prev = idx > 0 ? vals[idx - 1] : null
+      if (curr !== null && prev !== null && prev > 0) {
+        yoyGrowthPct = Math.round(((curr - prev) / prev) * 1000) / 10
+      }
     }
 
     return {

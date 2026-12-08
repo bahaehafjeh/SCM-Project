@@ -2242,41 +2242,7 @@ button.ind-field:focus-visible {
   transform: translateX(-50%);
 }
 
-/* Tooltip summary row (totals, net sales, ratio, gap): structured two-column row above any action footer */
-.chart-tip__summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-16);
-  margin: var(--space-2) 0 0;
-  padding-block-start: var(--space-6);
-  border-block-start: 1px solid var(--color-unofficial-border-1, var(--color-border));
-  font-size: 11.5px;
-}
-.chart-tip__summary-name {
-  color: var(--ext-primary-strong);
-  font-weight: var(--type-paragraph-medium-weight);
-  white-space: nowrap;
-}
-.chart-tip__summary-value {
-  color: var(--ext-primary-strong);
-  font-weight: var(--type-paragraph-bold-weight);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Tooltip footer on year charts: how to see the months */
-.chart-tip__foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin: var(--space-6) 0 0;
-  padding-block-start: var(--space-6);
-  border-block-start: 1px solid var(--color-unofficial-border-1, var(--color-border));
-  color: var(--ext-primary-strong);
-  font-size: 11px;
-  font-weight: 600;
-}
+/* Tooltip summary & footer styles live in global chart.css without horizontal dividers */
 .ind-ywrap.is-years .recharts-xAxis .recharts-cartesian-axis-tick {
   cursor: pointer;
 }
@@ -4484,9 +4450,7 @@ button.ind-field:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
-  margin-block: 0 var(--space-10, 10px);
-  padding-block: 0 var(--space-8);
-  border-block-end: 1px solid var(--color-unofficial-border-1, var(--color-border));
+  margin-block: 0 var(--space-8);
 }
 .ind-cov-tip__head strong {
   color: var(--color-foreground);
@@ -5821,9 +5785,7 @@ button.ind-field:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
-  margin-block-end: var(--space-10, 10px);
-  padding-block-end: var(--space-8);
-  border-block-end: 1px solid var(--color-unofficial-border-1, var(--color-border));
+  margin-block-end: var(--space-8);
 }
 .ind-cov-nonexttip__head strong {
   color: var(--color-foreground);
