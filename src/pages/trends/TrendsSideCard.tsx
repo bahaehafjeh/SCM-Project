@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, CircleDollarSign, Weight } from 'lucide-react'
 import type { CalcBasis, CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd, formatWeight, shareColor } from './trendsFormat'
@@ -8,6 +8,8 @@ export function TrendsSideCard({
   selected,
   flow,
   basis,
+  totalValueUsd,
+  totalWeightTonnes,
   onSelect,
   onOpenPerformance,
 }: {
@@ -15,6 +17,8 @@ export function TrendsSideCard({
   selected: CountrySummary | null
   flow: TradeFlow
   basis: CalcBasis
+  totalValueUsd: number
+  totalWeightTonnes: number
   onSelect: (iso3: string | null) => void
   onOpenPerformance: (iso3: string) => void
 }) {
@@ -37,20 +41,23 @@ export function TrendsSideCard({
 
         <div className="trends-sidecard__head">
           <div>
-            <span className="trends-eyebrow">
+            <span className="trends-rank-tag">
               رتبه {fa(selected.rank)} در {flowLabel}
             </span>
             <h3 className="trends-country-title">{selected.nameFa}</h3>
           </div>
           {yoy !== null && (
-            <span
-              className={`trends-yoy-pill ${yoy >= 0 ? 'is-up' : 'is-down'}`}
-              title="تغییر سالانه"
-              aria-label={`تغییر سالانه ${yoy >= 0 ? 'افزایش' : 'کاهش'} ${Math.abs(yoy).toLocaleString('fa-IR')} درصد`}
-            >
-              {yoy >= 0 ? <ArrowUp size={12} strokeWidth={2.3} aria-hidden="true" /> : <ArrowDown size={12} strokeWidth={2.3} aria-hidden="true" />}
-              <span dir="ltr">{Math.abs(yoy).toLocaleString('fa-IR')}٪</span>
-            </span>
+            <div className="trends-yoy-wrap">
+              <span
+                className={`trends-yoy-pill ${yoy >= 0 ? 'is-up' : 'is-down'}`}
+                title="تغییر نسبت به سه‌ماهه قبل"
+                aria-label={`تغییر نسبت به سه‌ماهه قبل ${yoy >= 0 ? 'افزایش' : 'کاهش'} ${Math.abs(yoy).toLocaleString('fa-IR')} درصد`}
+              >
+                {yoy >= 0 ? <ArrowUp size={12} strokeWidth={2.3} aria-hidden="true" /> : <ArrowDown size={12} strokeWidth={2.3} aria-hidden="true" />}
+                <span dir="ltr">{Math.abs(yoy).toLocaleString('fa-IR')}٪</span>
+              </span>
+              <span className="trends-yoy-note">نسبت به سه‌ماهه قبل</span>
+            </div>
           )}
         </div>
 
@@ -61,12 +68,18 @@ export function TrendsSideCard({
 
         <div className="trends-kpi-pair">
           <div className="trends-kpi-tile">
-            <span className="trends-kpi-tile__label">ارزش</span>
+            <span className="trends-kpi-tile__label">
+              <CircleDollarSign size={13} strokeWidth={2} aria-hidden="true" />
+              <span>ارزش</span>
+            </span>
             <strong className="trends-kpi-tile__val">{usd.value}</strong>
             <span className="trends-kpi-tile__unit">{usd.unit}</span>
           </div>
           <div className="trends-kpi-tile">
-            <span className="trends-kpi-tile__label">وزن</span>
+            <span className="trends-kpi-tile__label">
+              <Weight size={13} strokeWidth={2} aria-hidden="true" />
+              <span>وزن</span>
+            </span>
             <strong className="trends-kpi-tile__val">{wt.value}</strong>
             <span className="trends-kpi-tile__unit">{wt.unit}</span>
           </div>
@@ -86,8 +99,18 @@ export function TrendsSideCard({
   const hasOther = otherShare > 0.05 && (countries.length > 10 || top10Share < 99.9)
   const maxShare = Math.max(top10[0]?.sharePct || 1, hasOther ? otherShare : 0)
 
+  const totalFormatted = basis === 'value' ? formatUsd(totalValueUsd) : formatWeight(totalWeightTonnes)
+  const totalLabel = basis === 'value' ? `ارزش کل ${flowLabel}` : `وزن کل ${flowLabel}`
+
   return (
     <aside className="trends-sidecard" aria-label="۱۰ کشور برتر">
+      <div className="trends-total-banner">
+        <span className="trends-total-banner__label">{totalLabel}</span>
+        <strong className="trends-total-banner__val">
+          {totalFormatted.value} <span className="trends-total-banner__unit">{totalFormatted.unit}</span>
+        </strong>
+      </div>
+
       <div className="trends-sidecard__head">
         <div>
           <h3 className="trends-sidecard__title">۱۰ کشور برتر</h3>

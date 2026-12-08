@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowDown, ArrowUp, MousePointerClick } from 'lucide-react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd } from './trendsFormat'
@@ -72,15 +72,39 @@ function PartnerScatterCard({
           <h3 className="trends-chart-card__title">شرکا: سهم در برابر رشد بازار</h3>
           <p className="trends-chart-card__sub">مقایسه جایگاه فعلی و نرخ رشد بازار شرکای {country.nameFa}</p>
         </div>
+        <div className="trends-growth-legend">
+          <span>
+            <i className="trends-dot trends-dot--grow" aria-hidden="true" />
+            بازار رو به رشد
+          </span>
+          <span>
+            <i className="trends-dot trends-dot--decline" aria-hidden="true" />
+            بازار رو به کاهش
+          </span>
+        </div>
       </header>
 
-      <div ref={wrapRef} className="trends-chart-wrap" onMouseLeave={() => onHoverPartner(null)}>
+      <div
+        ref={wrapRef}
+        className="trends-chart-wrap"
+        onMouseLeave={() => {
+          onHoverPartner(null)
+        }}
+      >
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="trends-svg">
           {yTicks.map((g) => {
             const y = sy(g)
             return (
               <g key={g}>
-                <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="var(--color-border)" strokeDasharray={g === 0 ? undefined : '2 4'} strokeWidth="1" />
+                <line
+                  x1={padL}
+                  y1={y}
+                  x2={w - padR}
+                  y2={y}
+                  stroke={g === 0 ? 'var(--raw-slate-300)' : 'var(--color-border)'}
+                  strokeDasharray={g === 0 ? '4 4' : '2 4'}
+                  strokeWidth="1"
+                />
                 <text x={padL - 8} y={y + 4} className="trends-axis-text" textAnchor="end" direction="ltr">
                   {g === 0 ? '-' : `${g.toLocaleString('fa-IR')}٪`}
                 </text>
@@ -120,8 +144,17 @@ function PartnerScatterCard({
             const cx = sx(p.sharePct)
             const cy = sy(p.marketGrowthPct)
             const isHovered = hoverPartner === p.iso3
-            const r = (4.8 + Math.sqrt(p.sharePct) * 1.15) * (isHovered ? 1.28 : 1)
-            const color = PARTNER_PALETTE[idx % PARTNER_PALETTE.length]
+            const isGrowing = p.marketGrowthPct >= 0
+            const r = (4.8 + Math.sqrt(p.sharePct) * 1.15) * (isHovered ? 1.24 : 1)
+            const strokeColor = isGrowing ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)'
+            const fillColor = isGrowing
+              ? isHovered
+                ? 'color-mix(in srgb, var(--raw-emerald-500) 42%, transparent)'
+                : 'color-mix(in srgb, var(--raw-emerald-500) 24%, transparent)'
+              : isHovered
+                ? 'color-mix(in srgb, var(--raw-red-500) 40%, transparent)'
+                : 'color-mix(in srgb, var(--raw-red-500) 22%, transparent)'
+            const haloColor = isGrowing ? 'var(--raw-emerald-500)' : 'var(--raw-red-500)'
             return (
               <g
                 key={p.iso3}
@@ -130,16 +163,16 @@ function PartnerScatterCard({
                 onClick={() => onSelectCountry(p.iso3)}
               >
                 {isHovered && (
-                  <circle cx={cx} cy={cy} r={r + 4} fill={color} opacity={0.18} />
+                  <circle cx={cx} cy={cy} r={r + 4} fill={haloColor} opacity={0.18} />
                 )}
                 <circle
                   cx={cx}
                   cy={cy}
                   r={r}
-                  fill={color}
-                  stroke="#ffffff"
-                  strokeWidth={isHovered ? 2 : 1.2}
-                  opacity={hoverPartner === null || isHovered ? 0.94 : 0.35}
+                  fill={fillColor}
+                  stroke={strokeColor}
+                  strokeWidth={isHovered ? 2.2 : 1.4}
+                  opacity={hoverPartner === null || isHovered ? 1 : 0.35}
                 />
                 {idx < 3 && (
                   <text x={cx} y={Math.max(padT + 9, cy - r - 4)} className="trends-scatter-label" textAnchor="middle">
@@ -151,41 +184,52 @@ function PartnerScatterCard({
           })}
         </svg>
 
-        {hoveredPartner && bilateralUsd && (
-          <div
-            className="trends-chart-tip chart-tip"
-            dir="rtl"
-            style={{
-              left: `${Math.max(22, Math.min(78, (sx(hoveredPartner.sharePct) / w) * 100))}%`,
-              top: `${Math.max(4, Math.min(44, (sy(hoveredPartner.marketGrowthPct) / h) * 100))}%`,
-            }}
-            role="tooltip"
-          >
-            <p className="chart-tip__label">{hoveredPartner.nameFa}</p>
-            <ul className="chart-tip__list">
-              <li>
-                <span className="chart-tip__name">سهم شریک</span>
-                <span className="chart-tip__value">{formatShare(hoveredPartner.sharePct)}</span>
-              </li>
-              <li>
-                <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
-                <span className="chart-tip__value">
-                  {bilateralUsd.value} {bilateralUsd.unit}
-                </span>
-              </li>
-              <li>
-                <span className="chart-tip__name">رشد بازار شریک</span>
-                <span className="chart-tip__value" dir="ltr">
-                  {hoveredPartner.marketGrowthPct > 0 ? '+' : ''}
-                  {hoveredPartner.marketGrowthPct.toLocaleString('fa-IR')}٪
-                </span>
-              </li>
-            </ul>
-            <p className="chart-tip__foot">
-              <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
-            </p>
-          </div>
-        )}
+        {hoveredPartner && bilateralUsd && (() => {
+          const cx = sx(hoveredPartner.sharePct)
+          const cy = sy(hoveredPartner.marketGrowthPct)
+          const r = (4.8 + Math.sqrt(hoveredPartner.sharePct) * 1.15) * 1.24
+          const placeOnLeft = cx > w * 0.55
+          const isGrowing = hoveredPartner.marketGrowthPct >= 0
+          const tipH = 136
+          const tipLeft = placeOnLeft ? cx - r - 12 : cx + r + 12
+          return (
+            <div
+              className="trends-chart-tip chart-tip"
+              dir="rtl"
+              style={{
+                left: `${tipLeft}px`,
+                top: `${Math.max(-12, Math.min(h - tipH, cy - tipH / 2))}px`,
+                transform: placeOnLeft ? 'translateX(-100%)' : 'none',
+              }}
+              role="tooltip"
+            >
+              <p className="chart-tip__label">{hoveredPartner.nameFa}</p>
+              <ul className="chart-tip__list">
+                <li>
+                  <span className="chart-tip__name">سهم شریک</span>
+                  <span className="chart-tip__value">{formatShare(hoveredPartner.sharePct)}</span>
+                </li>
+                <li>
+                  <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
+                  <span className="chart-tip__value">
+                    {bilateralUsd.value} {bilateralUsd.unit}
+                  </span>
+                </li>
+                <li>
+                  <span className="chart-tip__name">رشد بازار شریک</span>
+                  <span
+                    className="chart-tip__value"
+                    dir="ltr"
+                    style={{ color: isGrowing ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
+                  >
+                    {hoveredPartner.marketGrowthPct > 0 ? '+' : ''}
+                    {hoveredPartner.marketGrowthPct.toLocaleString('fa-IR')}٪
+                  </span>
+                </li>
+              </ul>
+            </div>
+          )
+        })()}
       </div>
     </section>
   )
@@ -200,6 +244,7 @@ export function TradePerformanceView({
   commodityLabel,
   monthlySeries,
   highlightMonthIndex = null,
+  growthCompareLabel = 'نسبت به سه‌ماهه قبل',
   showAllPartners,
   onSelectCountry,
 }: {
@@ -211,6 +256,7 @@ export function TradePerformanceView({
   commodityLabel: string
   monthlySeries: MonthlyPoint[]
   highlightMonthIndex?: number | null
+  growthCompareLabel?: string
   showAllPartners: boolean
   onSelectCountry: (iso3: string) => void
 }) {
@@ -252,20 +298,23 @@ export function TradePerformanceView({
     <aside className="trends-sidecard trends-perf-sidecard" aria-label={`عملکرد تجارت ${country.nameFa}`}>
       <div className="trends-sidecard__head">
         <div>
-          <span className="trends-eyebrow">
+          <span className="trends-rank-tag">
             رتبه {fa(country.rank)} در {flowLabel}
           </span>
           <h3 className="trends-country-title">{country.nameFa}</h3>
         </div>
         {yoy !== null && (
-          <span
-            className={`trends-yoy-pill ${yoy >= 0 ? 'is-up' : 'is-down'}`}
-            title="تغییر دوره"
-            aria-label={`تغییر دوره ${yoy >= 0 ? 'افزایش' : 'کاهش'} ${Math.abs(yoy).toLocaleString('fa-IR')} درصد`}
-          >
-            {yoy >= 0 ? <ArrowUp size={12} strokeWidth={2.3} aria-hidden="true" /> : <ArrowDown size={12} strokeWidth={2.3} aria-hidden="true" />}
-            <span dir="ltr">{Math.abs(yoy).toLocaleString('fa-IR')}٪</span>
-          </span>
+          <div className="trends-yoy-wrap">
+            <span
+              className={`trends-yoy-pill ${yoy >= 0 ? 'is-up' : 'is-down'}`}
+              title={`تغییر ${growthCompareLabel}`}
+              aria-label={`تغییر ${growthCompareLabel} ${yoy >= 0 ? 'افزایش' : 'کاهش'} ${Math.abs(yoy).toLocaleString('fa-IR')} درصد`}
+            >
+              {yoy >= 0 ? <ArrowUp size={12} strokeWidth={2.3} aria-hidden="true" /> : <ArrowDown size={12} strokeWidth={2.3} aria-hidden="true" />}
+              <span dir="ltr">{Math.abs(yoy).toLocaleString('fa-IR')}٪</span>
+            </span>
+            <span className="trends-yoy-note">{growthCompareLabel}</span>
+          </div>
         )}
       </div>
 

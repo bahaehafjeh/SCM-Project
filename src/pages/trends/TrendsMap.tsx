@@ -28,9 +28,9 @@ function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLa
 }
 
 const GLOBE_SKY: SkySpecification = {
-  'sky-color': '#edf3f8',
-  'horizon-color': '#93bbe0',
-  'fog-color': '#dce9f4',
+  'sky-color': '#eef2f7',
+  'horizon-color': '#b4c6dc',
+  'fog-color': '#e2e8f0',
   'sky-horizon-blend': 0.25,
   'horizon-fog-blend': 0.25,
   'atmosphere-blend': 0.12,
@@ -46,7 +46,7 @@ function choroplethStyle(view: '2d' | '3d'): StyleSpecification {
       land: { type: 'geojson', data: MAP_FILES.land },
     },
     layers: [
-      { id: 'ocean', type: 'background', paint: { 'background-color': '#cbe6f7' } },
+      { id: 'ocean', type: 'background', paint: { 'background-color': '#dfe7f0' } },
       { id: 'land-base', type: 'fill', source: 'land', paint: { 'fill-color': NO_DATA_COLOR } },
       {
         id: 'countries-fill',
@@ -210,32 +210,34 @@ export function TrendsMap({
   const legendBox = (
     <div className={`trends-legend-box ${legendOpen ? 'is-open' : ''} ${basis === 'weight' ? 'is-weight' : ''}`}>
       <div className="trends-legend-collapse" aria-hidden={!legendOpen}>
-        <div className="trends-legend-panel" aria-label="راهنمای نقشه سهم جهانی">
-          <span className="trends-legend__title">
-            {basis === 'value'
-              ? `سهم از ارزش ${flow === 'import' ? 'واردات' : 'صادرات'} جهانی`
-              : `سهم از وزن ${flow === 'import' ? 'واردات' : 'صادرات'} جهانی`}
-          </span>
-          <div className="trends-legend__scale">
-            <div className="trends-legend__steps">
-              {[...legendSteps].reverse().map((step) => (
-                <span key={step.label} className="trends-legend__step" style={{ background: step.color }} />
-              ))}
+        <div className="trends-legend-track">
+          <div className="trends-legend-panel" aria-label="راهنمای نقشه سهم جهانی">
+            <span className="trends-legend__title">
+              {basis === 'value'
+                ? `سهم از ارزش ${flow === 'import' ? 'واردات' : 'صادرات'} جهانی`
+                : `سهم از وزن ${flow === 'import' ? 'واردات' : 'صادرات'} جهانی`}
+            </span>
+            <div className="trends-legend__scale">
+              <div className="trends-legend__steps">
+                {[...legendSteps].reverse().map((step) => (
+                  <span key={step.label} className="trends-legend__step" style={{ background: step.color }} />
+                ))}
+              </div>
+              <div className="trends-legend__ticks">
+                <span>۰</span>
+                <span>۱</span>
+                <span>۵</span>
+                <span>۱۰</span>
+                <span>۲۰</span>
+                <span>۵۰</span>
+                <span>۱۰۰٪</span>
+              </div>
             </div>
-            <div className="trends-legend__ticks">
-              <span>۰</span>
-              <span>۱</span>
-              <span>۵</span>
-              <span>۱۰</span>
-              <span>۲۰</span>
-              <span>۵۰</span>
-              <span>۱۰۰٪</span>
-            </div>
+            <span className="trends-legend__nodata">
+              <span className="trends-legend__swatch--nodata" aria-hidden="true" />
+              بدون داده
+            </span>
           </div>
-          <span className="trends-legend__nodata">
-            <span className="trends-legend__swatch--nodata" aria-hidden="true" />
-            بدون داده
-          </span>
         </div>
       </div>
 
@@ -267,9 +269,20 @@ export function TrendsMap({
             cursor={hover?.summary ? 'pointer' : 'grab'}
             attributionControl={false}
             onLoad={(e) => {
-              const c = e.target.getCenter()
+              const m = e.target
+              m.setTransformConstrain((lngLat, z) => {
+                const isGlobe = m.getProjection()?.type === 'globe'
+                return {
+                  center: new maplibregl.LngLat(
+                    isGlobe ? lngLat.lng : Math.max(-175, Math.min(175, lngLat.lng)),
+                    Math.max(isGlobe ? -82 : -72, Math.min(isGlobe ? 82 : 72, lngLat.lat)),
+                  ),
+                  zoom: Math.max(0.85, Math.min(8, z)),
+                }
+              })
+              const c = m.getCenter()
               setLoaded(true)
-              setZoom(e.target.getZoom())
+              setZoom(m.getZoom())
               setCenter([c.lng, c.lat])
             }}
             onMove={(e) => setCenter([e.viewState.longitude, e.viewState.latitude])}
@@ -335,11 +348,11 @@ export function TrendsMap({
                     {formatted.value} {formatted.unit}
                   </span>
                 </li>
+                <li>
+                  <span className="chart-tip__name">سهم از {flow === 'import' ? 'واردات' : 'صادرات'}</span>
+                  <span className="chart-tip__value">{formatShare(hover.summary.sharePct)}</span>
+                </li>
               </ul>
-              <div className="chart-tip__summary">
-                <span className="chart-tip__summary-name">سهم از {flow === 'import' ? 'واردات' : 'صادرات'}</span>
-                <span className="chart-tip__summary-value">{formatShare(hover.summary.sharePct)}</span>
-              </div>
               <p className="chart-tip__foot">
                 <MousePointerClick size={13} aria-hidden="true" /> کلیک برای مشاهده جزئیات
               </p>

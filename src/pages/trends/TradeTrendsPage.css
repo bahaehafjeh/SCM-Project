@@ -18,10 +18,10 @@
 .trends-mode-seg {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--rounded-xl);
   background: var(--color-card);
   box-shadow: var(--ext-shadow-float);
 }
@@ -29,31 +29,41 @@
 .trends-mode-btn {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-6);
-  height: 32px;
-  padding: 0 var(--space-12);
+  gap: var(--space-8);
+  height: 36px;
+  padding: 0 var(--space-16);
   border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--color-muted-foreground);
+  border-radius: var(--rounded-lg);
+  background: none;
+  color: var(--color-unofficial-mid-alt);
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: var(--type-paragraph-small-size);
+  font-weight: 400;
   cursor: pointer;
   transition:
-    background-color 150ms ease,
-    color 150ms ease;
+    background-color 160ms var(--ext-ease),
+    color 160ms var(--ext-ease);
 }
 
 .trends-mode-btn:hover:not([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--color-muted) 80%, transparent);
   color: var(--color-foreground);
-  background: var(--color-muted);
+}
+
+.trends-mode-btn:focus-visible {
+  outline: 2px solid var(--ext-focus-ring);
+  outline-offset: 1px;
 }
 
 .trends-mode-btn[aria-pressed='true'] {
-  background: var(--brand-shades-50);
-  color: var(--brand-shades-700);
-  font-weight: 700;
+  background: var(--ext-primary-subtle);
+  box-shadow: none;
+  color: var(--ext-primary-strong);
+  font-weight: var(--type-paragraph-semibold-weight);
+}
+
+.trends-mode-btn[aria-pressed='true'] svg {
+  color: var(--color-primary);
 }
 
 .trends-page .rfilters {
@@ -136,6 +146,16 @@
   color: var(--color-foreground);
   font-weight: var(--type-paragraph-medium-weight, 500);
   box-shadow: none;
+}
+
+.trends-page .rfield.is-active {
+  background: var(--color-muted);
+  box-shadow: none;
+}
+
+.trends-page .rfield.is-active .rfield__value {
+  color: var(--brand-shades-700);
+  font-weight: 500;
 }
 
 /* Performance Filter Bar fields & Borderless Toggle Switch */
@@ -252,22 +272,22 @@
 .trends-canvas {
   position: relative;
   z-index: 1;
-  min-height: clamp(700px, calc(100vh - 210px), 840px);
+  min-height: max(760px, calc(100vh - 210px));
   overflow: hidden;
   border: 0;
   border-radius: 22px;
-  background: #cbe6f7;
+  background: #dfe7f0;
   box-shadow: var(--ext-shadow-float);
 }
 
 .trends-canvas__map {
   position: absolute;
   inset: 0;
-  background: #cbe6f7;
+  background: #dfe7f0;
 }
 
 .trends-canvas__map.is-globe {
-  background: radial-gradient(circle at 50% 44%, #e3edf7 0%, #eef3f9 55%, #f5f7fb 100%);
+  background: radial-gradient(circle at 50% 44%, #e5ecf4 0%, #eef2f7 55%, #f5f7fa 100%);
 }
 
 .trends-canvas__map .maplibregl-map {
@@ -280,7 +300,7 @@
   color: #1e293b;
   font-family: var(--font-sans);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.2;
   text-shadow:
     0 0 4px rgb(255 255 255 / 0.96),
@@ -307,19 +327,19 @@
   text-align: center;
 }
 
-/* Shared Glassmorphism surface for cards & controls floating over the map */
+/* Balanced frosted glass surface for cards & controls floating over the map */
 .trends-zoom-vertical,
 .trends-legend-box,
 .trends-sidecard,
 .trends-chart-card--glass,
 .trends-canvas .trends-chart-card {
-  background: color-mix(in srgb, var(--color-card) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
+  background: color-mix(in srgb, var(--color-card) 87%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-border) 86%, transparent);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.72),
+    inset 0 1px 0 rgb(255 255 255 / 0.78),
     0 14px 34px -14px rgb(15 23 42 / 0.14);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.22);
 }
 
 /* Top-left (RTL end) stack: 2D/3D bar on top, vertical +/-/locate/reset column directly beneath */
@@ -350,7 +370,7 @@
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--color-border) 48%, transparent);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--color-card) 78%, transparent);
+  background: color-mix(in srgb, var(--color-card) 86%, transparent);
   color: var(--color-foreground);
   cursor: pointer;
   transition: background-color 150ms ease;
@@ -406,8 +426,8 @@
   border-radius: 13px;
   pointer-events: auto;
   transition:
-    padding 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    gap 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    padding 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    gap 520ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .trends-legend-box.is-open {
@@ -418,25 +438,43 @@
 .trends-legend-collapse {
   display: grid;
   grid-template-columns: 0fr;
-  opacity: 0;
-  transform: translateX(-8px);
+  overflow: hidden;
   pointer-events: none;
-  transition:
-    grid-template-columns 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms ease,
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-columns 540ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .trends-legend-box.is-open .trends-legend-collapse {
   grid-template-columns: 1fr;
-  opacity: 1;
-  transform: translateX(0);
   pointer-events: auto;
 }
 
-.trends-legend-collapse > .trends-legend-panel {
-  overflow: hidden;
+.trends-legend-track {
   min-width: 0;
+  overflow: hidden;
+}
+
+.trends-legend-panel {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  padding-inline-end: 10px;
+  border-inline-end: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-28px);
+  transition:
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 360ms ease;
+}
+
+.trends-legend-box.is-open .trends-legend-panel {
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    transform 540ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 420ms ease 80ms;
 }
 
 .trends-legend-toggle {
@@ -455,7 +493,7 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition: background-color 180ms ease;
 }
 
 .trends-legend-toggle:hover {
@@ -464,7 +502,7 @@
 
 .trends-legend-toggle__arrows {
   color: var(--brand-shades-700);
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms ease;
 }
 
 .trends-legend-box.is-weight .trends-legend-toggle__arrows {
@@ -473,16 +511,6 @@
 
 .trends-legend-box.is-open .trends-legend-toggle__arrows {
   transform: rotate(180deg);
-}
-
-.trends-legend-panel {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 12px;
-  padding-inline-end: 10px;
-  border-inline-end: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
-  white-space: nowrap;
 }
 
 .trends-legend__title {
@@ -523,7 +551,7 @@
   width: 13px;
   height: 9px;
   border-radius: 3px;
-  background: #1d3173;
+  background: var(--color-secondary);
 }
 
 .trends-legend__scale {
@@ -563,6 +591,23 @@
   font-size: 11px;
 }
 
+.trends-maptip__flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trends-maptip__flow svg {
+  color: var(--brand-shades-600);
+  flex-shrink: 0;
+}
+
+.trends-maptip .chart-tip__foot {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+}
+
 /* ── Glass Overlay Layer on Desktop ── */
 .trends-overlay-ui {
   pointer-events: none;
@@ -589,8 +634,6 @@
   z-index: 8;
   display: grid;
   gap: 10px;
-  max-width: 1080px;
-  margin-inline: auto;
   pointer-events: none;
 }
 
@@ -634,9 +677,40 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-10, 10px);
-  padding: var(--space-14, 14px);
+  gap: 8px;
+  padding: 12px 14px;
   border-radius: 18px;
+}
+
+.trends-total-banner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raw-orange-100);
+  color: var(--raw-orange-500);
+}
+
+.trends-total-banner__label {
+  color: var(--raw-orange-500);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.trends-total-banner__val {
+  color: var(--raw-orange-500);
+  font-size: 15.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.trends-total-banner__unit {
+  color: var(--raw-orange-500);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .trends-sidecard__head {
@@ -658,10 +732,38 @@
   font-size: 11px;
 }
 
+.trends-rank-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--ext-status-neutral-bg, var(--color-muted));
+  color: var(--ext-status-neutral-fg, var(--color-muted-foreground));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
 .trends-country-title {
   margin: 2px 0 0;
   font-size: 19px;
   font-weight: 700;
+}
+
+.trends-yoy-wrap {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.trends-yoy-note {
+  color: var(--color-muted-foreground);
+  font-size: 10px;
+  white-space: nowrap;
 }
 
 .trends-yoy-pill {
@@ -695,7 +797,7 @@
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--color-muted) 75%, transparent);
+  background: color-mix(in srgb, var(--color-muted) 82%, transparent);
 }
 
 .trends-share-row__label {
@@ -720,20 +822,30 @@
   display: grid;
   gap: 2px;
   padding: 9px 10px;
-  border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--color-muted) 75%, transparent);
+  background: color-mix(in srgb, var(--color-muted) 82%, transparent);
 }
 
 .trends-kpi-tile__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--color-muted-foreground);
   font-size: 11px;
 }
 
+.trends-kpi-tile__label svg {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+
 .trends-kpi-tile__val {
-  font-size: 15px;
+  color: var(--color-foreground);
+  font-size: 19px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .trends-kpi-tile__unit {
@@ -769,7 +881,7 @@
   padding: 0 var(--space-12);
   border: 1px solid color-mix(in srgb, var(--brand-shades-200) 70%, var(--color-border));
   border-radius: 10px;
-  background: color-mix(in srgb, var(--color-card) 85%, transparent);
+  background: color-mix(in srgb, var(--color-card) 88%, transparent);
   color: var(--brand-shades-700);
   font: inherit;
   font-size: 12px;
@@ -800,7 +912,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 27px;
+  height: 25px;
   padding: 0 7px;
   border: 0;
   border-radius: 8px;
@@ -842,7 +954,7 @@
 
 .trends-top10__name {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -948,7 +1060,6 @@
   z-index: 9;
   min-width: 204px;
   white-space: nowrap;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -958,12 +1069,14 @@
   gap: var(--space-10, 10px);
   color: var(--color-muted-foreground);
   font-size: 11px;
+  font-weight: 400;
 }
 
 .trends-growth-legend span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  font-weight: 400;
 }
 
 .trends-dot {
@@ -973,11 +1086,19 @@
 }
 
 .trends-dot--up {
-  background: var(--brand-shades-600);
+  background: var(--raw-emerald-600);
 }
 
 .trends-dot--down {
-  background: var(--raw-orange-500);
+  background: var(--raw-red-600);
+}
+
+.trends-dot--grow {
+  background: var(--raw-emerald-600);
+}
+
+.trends-dot--decline {
+  background: var(--raw-red-600);
 }
 
 .trends-chart-card__foot {

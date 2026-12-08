@@ -6,7 +6,7 @@ import type { ExpressionSpecification, SkySpecification, StyleSpecification } fr
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus } from 'lucide-react'
+import { ArrowLeft, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus } from 'lucide-react'
 import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
@@ -19,7 +19,7 @@ const DESKTOP_CAMERA_PADDING = { top: 64, bottom: 260, left: 24, right: 320 }
 const COMPACT_CAMERA_PADDING = { top: 56, bottom: 56, left: 20, right: 20 }
 const DEG = Math.PI / 180
 const RAD = 180 / Math.PI
-const FOCUS_COUNTRY_COLOR = '#1d3173'
+const FOCUS_COUNTRY_COLOR = '#ff4000'
 
 function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number): boolean {
   const phi1 = lat * DEG
@@ -140,9 +140,9 @@ function createFlowChevronImage(): ImageData {
 }
 
 const GLOBE_SKY: SkySpecification = {
-  'sky-color': '#edf3f8',
-  'horizon-color': '#93bbe0',
-  'fog-color': '#dce9f4',
+  'sky-color': '#eef2f7',
+  'horizon-color': '#b4c6dc',
+  'fog-color': '#e2e8f0',
   'sky-horizon-blend': 0.25,
   'horizon-fog-blend': 0.25,
   'atmosphere-blend': 0.12,
@@ -158,7 +158,7 @@ function performanceMapStyle(view: '2d' | '3d'): StyleSpecification {
       land: { type: 'geojson', data: MAP_FILES.land },
     },
     layers: [
-      { id: 'ocean', type: 'background', paint: { 'background-color': '#cbe6f7' } },
+      { id: 'ocean', type: 'background', paint: { 'background-color': '#dfe7f0' } },
       { id: 'land-base', type: 'fill', source: 'land', paint: { 'fill-color': NO_DATA_COLOR } },
       {
         id: 'countries-fill',
@@ -180,7 +180,7 @@ function performanceMapStyle(view: '2d' | '3d'): StyleSpecification {
         type: 'line',
         source: 'countries',
         filter: ['==', ['get', 'iso'], ''],
-        paint: { 'line-color': '#0f172a', 'line-width': 2.2 },
+        paint: { 'line-color': '#912400', 'line-width': 2.2 },
       },
       {
         id: 'countries-partner-hover',
@@ -354,7 +354,7 @@ export function PerformanceMap({
 
     let raf = 0
     const start = performance.now()
-    const SPEED = 0.000075 // gentle, unhurried traversal (~13.3s per arc)
+    const SPEED = 0.000032 // calm, unhurried traversal (~31s per arc)
 
     const tick = (now: number) => {
       const tracks = arcTracksRef.current
@@ -477,32 +477,34 @@ export function PerformanceMap({
   const legendBox = (
     <div className={`trends-legend-box ${legendOpen ? 'is-open' : ''}`}>
       <div className="trends-legend-collapse" aria-hidden={!legendOpen}>
-        <div className="trends-legend-panel" aria-label="راهنمای نقشه شرکای تجاری">
-          <span className="trends-legend__title">سهم شرکا در {flowLabel}</span>
-          <span className="trends-legend__focus">
-            <span className="trends-legend__swatch--focus" aria-hidden="true" />
-            کشور منتخب
-          </span>
-          <div className="trends-legend__scale">
-            <div className="trends-legend__steps">
-              {[...CHOROPLETH_STEPS].reverse().map((step) => (
-                <span key={step.label} className="trends-legend__step" style={{ background: step.color }} />
-              ))}
+        <div className="trends-legend-track">
+          <div className="trends-legend-panel" aria-label="راهنمای نقشه شرکای تجاری">
+            <span className="trends-legend__title">سهم شرکا در {flowLabel}</span>
+            <span className="trends-legend__focus">
+              <span className="trends-legend__swatch--focus" aria-hidden="true" />
+              کشور منتخب
+            </span>
+            <div className="trends-legend__scale">
+              <div className="trends-legend__steps">
+                {[...CHOROPLETH_STEPS].reverse().map((step) => (
+                  <span key={step.label} className="trends-legend__step" style={{ background: step.color }} />
+                ))}
+              </div>
+              <div className="trends-legend__ticks">
+                <span>۰</span>
+                <span>۱</span>
+                <span>۵</span>
+                <span>۱۰</span>
+                <span>۲۰</span>
+                <span>۵۰</span>
+                <span>۱۰۰٪</span>
+              </div>
             </div>
-            <div className="trends-legend__ticks">
-              <span>۰</span>
-              <span>۱</span>
-              <span>۵</span>
-              <span>۱۰</span>
-              <span>۲۰</span>
-              <span>۵۰</span>
-              <span>۱۰۰٪</span>
-            </div>
+            <span className="trends-legend__nodata">
+              <span className="trends-legend__swatch--nodata" aria-hidden="true" />
+              سایر
+            </span>
           </div>
-          <span className="trends-legend__nodata">
-            <span className="trends-legend__swatch--nodata" aria-hidden="true" />
-            سایر
-          </span>
         </div>
       </div>
 
@@ -534,9 +536,20 @@ export function PerformanceMap({
             cursor={hoverTip && (hoverTip.partner || hoverTip.globalSummary) && !hoverTip.isFocus ? 'pointer' : 'grab'}
             attributionControl={false}
             onLoad={(e) => {
-              const c = e.target.getCenter()
+              const m = e.target
+              m.setTransformConstrain((lngLat, z) => {
+                const isGlobe = m.getProjection()?.type === 'globe'
+                return {
+                  center: new maplibregl.LngLat(
+                    isGlobe ? lngLat.lng : Math.max(-175, Math.min(175, lngLat.lng)),
+                    Math.max(isGlobe ? -82 : -72, Math.min(isGlobe ? 82 : 72, lngLat.lat)),
+                  ),
+                  zoom: Math.max(0.85, Math.min(8, z)),
+                }
+              })
+              const c = m.getCenter()
               setLoaded(true)
-              setZoom(e.target.getZoom())
+              setZoom(m.getZoom())
               setCenter([c.lng, c.lat])
             }}
             onMove={(e) => setCenter([e.viewState.longitude, e.viewState.latitude])}
@@ -602,7 +615,7 @@ export function PerformanceMap({
                 type="circle"
                 paint={{
                   'circle-radius': ['case', ['==', ['get', 'isFocus'], 1], 5.5, ['==', ['get', 'hovered'], 1], 5.5, ['interpolate', ['linear'], ['get', 'share'], 1, 3, 30, 4.8]],
-                  'circle-color': ['case', ['==', ['get', 'isFocus'], 1], '#1d3173', ['==', ['get', 'hovered'], 1], '#1d3173', '#375dd9'],
+                  'circle-color': ['case', ['==', ['get', 'isFocus'], 1], FOCUS_COUNTRY_COLOR, ['==', ['get', 'hovered'], 1], '#1d3173', '#375dd9'],
                   'circle-stroke-color': '#ffffff',
                   'circle-stroke-width': 1.5,
                   'circle-opacity': ['case', ['==', ['get', 'isFocus'], 1], 1, ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 1, 0.35], 0.92],
@@ -639,25 +652,33 @@ export function PerformanceMap({
               role="tooltip"
             >
               <p className="chart-tip__label">
-                {hoverTip.name}
-                {hoverTip.isFocus ? ' (کشور منتخب)' : ''}
+                {hoverTip.partner ? (
+                  <span className="trends-maptip__flow">
+                    <span>{flow === 'import' ? hoverTip.name : country.nameFa}</span>
+                    <ArrowLeft size={13} aria-hidden="true" />
+                    <span>{flow === 'import' ? country.nameFa : hoverTip.name}</span>
+                  </span>
+                ) : (
+                  <>
+                    {hoverTip.name}
+                    {hoverTip.isFocus ? ' (کشور منتخب)' : ''}
+                  </>
+                )}
               </p>
               {hoverTip.isFocus ? (
-                <>
-                  <ul className="chart-tip__list">
-                    <li>
-                      <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: FOCUS_COUNTRY_COLOR }} aria-hidden="true" />
-                      <span className="chart-tip__name">{flow === 'import' ? 'ارزش واردات' : 'ارزش صادرات'}</span>
-                      <span className="chart-tip__value">
-                        {focusUsd.value} {focusUsd.unit}
-                      </span>
-                    </li>
-                  </ul>
-                  <div className="chart-tip__summary">
-                    <span className="chart-tip__summary-name">سهم جهانی</span>
-                    <span className="chart-tip__summary-value">{formatShare(country.sharePct)}</span>
-                  </div>
-                </>
+                <ul className="chart-tip__list">
+                  <li>
+                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: FOCUS_COUNTRY_COLOR }} aria-hidden="true" />
+                    <span className="chart-tip__name">{flow === 'import' ? 'ارزش واردات' : 'ارزش صادرات'}</span>
+                    <span className="chart-tip__value">
+                      {focusUsd.value} {focusUsd.unit}
+                    </span>
+                  </li>
+                  <li>
+                    <span className="chart-tip__name">سهم جهانی</span>
+                    <span className="chart-tip__value">{formatShare(country.sharePct)}</span>
+                  </li>
+                </ul>
               ) : hoverTip.partner && partnerUsd ? (
                 <>
                   <ul className="chart-tip__list">
@@ -672,11 +693,11 @@ export function PerformanceMap({
                         {partnerUsd.value} {partnerUsd.unit}
                       </span>
                     </li>
+                    <li>
+                      <span className="chart-tip__name">سهم از {country.nameFa}</span>
+                      <span className="chart-tip__value">{formatShare(hoverTip.partner.sharePct)}</span>
+                    </li>
                   </ul>
-                  <div className="chart-tip__summary">
-                    <span className="chart-tip__summary-name">سهم از {country.nameFa}</span>
-                    <span className="chart-tip__summary-value">{formatShare(hoverTip.partner.sharePct)}</span>
-                  </div>
                   <p className="chart-tip__foot">
                     <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
                   </p>

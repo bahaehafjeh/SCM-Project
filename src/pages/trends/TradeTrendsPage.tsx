@@ -13,6 +13,7 @@ import { TrendsMap } from './TrendsMap'
 import { TrendsSideCard } from './TrendsSideCard'
 import { MonthlyGrowthCard, MonthlyTrendCard } from './TrendsCharts'
 import type { MonthlyPoint } from './TrendsCharts'
+import { fullMonthFa } from './trendsFormat'
 import { TradePerformanceView } from './TradePerformanceView'
 import '../../components/ui/chart.css'
 import '../../components/overview/overview.css'
@@ -210,6 +211,8 @@ export function TradeTrendsPage() {
               selected={activeCountry}
               flow={flow}
               basis={basis}
+              totalValueUsd={snapshot.globalTotalValueUsd}
+              totalWeightTonnes={snapshot.globalTotalWeightTonnes}
               onSelect={(iso3) => patchParams({ country: iso3 })}
               onOpenPerformance={(iso3) => patchParams({ country: iso3, tab: 'performance' })}
             />
@@ -243,6 +246,13 @@ export function TradeTrendsPage() {
             commodityLabel={commodityLabel}
             monthlySeries={perfMonthlySeries}
             highlightMonthIndex={periodMonths.length === 1 ? periodMonths[0] : null}
+            growthCompareLabel={
+              periodMonths.length === 1 && periodMonths[0] > 0
+                ? `نسبت به ${fullMonthFa(MONTHS[periodMonths[0] - 1])}`
+                : periodMonths.length === 1
+                  ? 'نسبت به ماه قبل'
+                  : 'نسبت به سه‌ماهه قبل'
+            }
             showAllPartners={showAllPartners}
             onSelectCountry={(iso3) => patchParams({ country: iso3 })}
           />

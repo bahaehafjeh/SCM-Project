@@ -283,7 +283,7 @@ export function TrendsFilterCard({
         <CommodityField value={goods} onChange={onGoods} />
       </div>
       <div className="trends-filter-segs">
-        <SwitchField label="جریان تجارت" value={flow} options={FLOW_OPTIONS} onChange={onFlow} />
+        <SwitchField ariaLabel="جریان تجارت" value={flow} options={FLOW_OPTIONS} onChange={onFlow} />
         <SwitchField label="مبنای محاسبه" value={basis} options={BASIS_OPTIONS} onChange={onBasis} />
       </div>
     </div>

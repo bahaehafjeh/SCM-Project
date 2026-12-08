@@ -88,6 +88,7 @@ export function MonthlyTrendCard({
   highlightMonthIndex?: number | null
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
   const [wrapRef, w] = usePlotWidth(500)
   const rawVals = series.map((p) => (basis === 'value' ? p.valueUsd : p.weightTonnes))
   const { div, unit } = unitScale(rawVals, basis)
@@ -153,7 +154,18 @@ export function MonthlyTrendCard({
         <span className="trends-chart-card__unit">{unit}</span>
       </header>
 
-      <div ref={wrapRef} className="trends-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
+      <div
+        ref={wrapRef}
+        className="trends-chart-wrap"
+        onMouseMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          setPointer({ x: e.clientX - r.left, y: e.clientY - r.top })
+        }}
+        onMouseLeave={() => {
+          setHoverIdx(null)
+          setPointer(null)
+        }}
+      >
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="trends-svg">
           {Array.from({ length: tickCount + 1 }, (_, k) => {
             const val = step * k
@@ -193,37 +205,53 @@ export function MonthlyTrendCard({
             )
           })}
 
-          {axisIndices.map((idx) => (
-            <text key={idx} x={xAt(idx)} y={h - 6} className="trends-axis-text" textAnchor="middle">
-              {numericMonthFa(series[idx].month)}
-            </text>
-          ))}
+          {axisIndices.map((idx) => {
+            const isSel = activeIdx === idx
+            return (
+              <text
+                key={idx}
+                x={xAt(idx)}
+                y={h - 6}
+                className="trends-axis-text"
+                textAnchor="middle"
+                style={isSel ? { fill: 'var(--color-foreground)', fontWeight: 700 } : undefined}
+              >
+                {numericMonthFa(series[idx].month)}
+              </text>
+            )
+          })}
         </svg>
 
-        {hoveredValidIdx !== null && activeFormatted && (
-          <div
-            className="trends-chart-tip chart-tip"
-            dir="rtl"
-            style={{
-              left: `${Math.max(18, Math.min(82, (xAt(hoveredValidIdx) / w) * 100))}%`,
-              top: `${Math.max(6, Math.min(42, (yAt(scaled[hoveredValidIdx]!) / h) * 100))}%`,
-            }}
-            role="tooltip"
-          >
-            <p className="chart-tip__label">{fullMonthFa(series[hoveredValidIdx].month)}</p>
-            <ul className="chart-tip__list">
-              <li>
-                <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: lineColor }} aria-hidden="true" />
-                <span className="chart-tip__name">
-                  {basisLabel} {flowLabel}
-                </span>
-                <span className="chart-tip__value">
-                  {activeFormatted.value} {activeFormatted.unit}
-                </span>
-              </li>
-            </ul>
-          </div>
-        )}
+        {hoveredValidIdx !== null && activeFormatted && (() => {
+          const ptX = pointer?.x ?? xAt(hoveredValidIdx)
+          const ptY = pointer?.y ?? yAt(scaled[hoveredValidIdx]!)
+          const onRightHalf = ptX > w * 0.52
+          return (
+            <div
+              className="trends-chart-tip chart-tip"
+              dir="rtl"
+              style={{
+                left: onRightHalf ? `${Math.max(12, ptX - 14)}px` : `${Math.min(w - 12, ptX + 14)}px`,
+                top: `${Math.max(4, Math.min(h - 82, ptY - 24))}px`,
+                transform: onRightHalf ? 'translateX(-100%)' : 'none',
+              }}
+              role="tooltip"
+            >
+              <p className="chart-tip__label">{fullMonthFa(series[hoveredValidIdx].month)}</p>
+              <ul className="chart-tip__list">
+                <li>
+                  <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: lineColor }} aria-hidden="true" />
+                  <span className="chart-tip__name">
+                    {basisLabel} {flowLabel}
+                  </span>
+                  <span className="chart-tip__value">
+                    {activeFormatted.value} {activeFormatted.unit}
+                  </span>
+                </li>
+              </ul>
+            </div>
+          )
+        })()}
       </div>
     </section>
   )
@@ -241,6 +269,7 @@ export function MonthlyGrowthCard({
   scopeLabel: string
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
   const [wrapRef, w] = usePlotWidth(500)
   const values = series.map((p) => p.growthPct)
   const nums = values.filter((v): v is number => v !== null)
@@ -293,7 +322,18 @@ export function MonthlyGrowthCard({
         </div>
       </header>
 
-      <div ref={wrapRef} className="trends-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
+      <div
+        ref={wrapRef}
+        className="trends-chart-wrap"
+        onMouseMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          setPointer({ x: e.clientX - r.left, y: e.clientY - r.top })
+        }}
+        onMouseLeave={() => {
+          setHoverIdx(null)
+          setPointer(null)
+        }}
+      >
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="trends-svg">
           {ticks.map((val) => {
             const y = yAt(val)
@@ -310,6 +350,19 @@ export function MonthlyGrowthCard({
           <line x1={padL} y1={padT} x2={padL} y2={h - padB} stroke="var(--color-border)" strokeWidth="1" />
           <line x1={padL} y1={h - padB} x2={w - padR} y2={h - padB} stroke="var(--color-border)" strokeWidth="1" />
 
+          {hoverIdx !== null && series[hoverIdx]?.growthPct !== null && (
+            <rect
+              x={xCenter(hoverIdx) - colW / 2 + 1}
+              y={padT}
+              width={Math.max(8, colW - 2)}
+              height={plotH}
+              rx={6}
+              fill="var(--color-muted)"
+              opacity={0.6}
+              pointerEvents="none"
+            />
+          )}
+
           {series.map((p, i) => {
             const g = p.growthPct
             if (g === null) return null
@@ -317,13 +370,12 @@ export function MonthlyGrowthCard({
             const yVal = yAt(g)
             const yTopBar = g >= 0 ? Math.min(yVal, zeroY - 2) : zeroY
             const yBotBar = g >= 0 ? zeroY : Math.max(yVal, zeroY + 2)
-            const isHovered = hoverIdx === i
             return (
-              <g key={p.month} onMouseEnter={() => setHoverIdx(i)}>
+              <g key={p.month} onMouseEnter={() => setHoverIdx(i)} style={{ cursor: 'pointer' }}>
                 <path
                   d={barPath(cx - barW / 2, barW, yTopBar, yBotBar, g >= 0 ? 4 : 0, g < 0 ? 4 : 0)}
-                  fill={g >= 0 ? 'var(--brand-shades-600)' : 'var(--raw-orange-500)'}
-                  opacity={hoverIdx === null || isHovered ? 0.94 : 0.45}
+                  fill={g >= 0 ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)'}
+                  opacity={0.94}
                 />
                 <rect x={cx - colW / 2} y={padT} width={colW} height={plotH} fill="transparent" />
               </g>
@@ -331,44 +383,62 @@ export function MonthlyGrowthCard({
           })}
 
           {axisIndices.map((idx) => (
-            <text key={idx} x={xCenter(idx)} y={h - 6} className="trends-axis-text" textAnchor="middle">
+            <text
+              key={idx}
+              x={xCenter(idx)}
+              y={h - 6}
+              className="trends-axis-text"
+              textAnchor="middle"
+            >
               {numericMonthFa(series[idx].month)}
             </text>
           ))}
         </svg>
 
-        {hoverIdx !== null && series[hoverIdx]?.growthPct !== null && (
-          <div
-            className="trends-chart-tip chart-tip"
-            dir="rtl"
-            style={{
-              left: `${Math.max(18, Math.min(82, (xCenter(hoverIdx) / w) * 100))}%`,
-              top: '10%',
-            }}
-            role="tooltip"
-          >
-            <p className="chart-tip__label">{fullMonthFa(series[hoverIdx].month)}</p>
-            <ul className="chart-tip__list">
-              <li>
-                <span
-                  className="chart-tip__ind chart-tip__ind--dot"
-                  style={{
-                    background:
-                      series[hoverIdx].growthPct! >= 0 ? 'var(--brand-shades-600)' : 'var(--raw-orange-500)',
-                  }}
-                  aria-hidden="true"
-                />
-                <span className="chart-tip__name">
-                  {series[hoverIdx].growthPct! >= 0 ? 'افزایش ماهانه' : 'کاهش ماهانه'}
-                </span>
-                <span className="chart-tip__value" dir="ltr">
-                  {series[hoverIdx].growthPct! > 0 ? '+' : ''}
-                  {series[hoverIdx].growthPct!.toLocaleString('fa-IR')}٪
-                </span>
-              </li>
-            </ul>
-          </div>
-        )}
+        {hoverIdx !== null && series[hoverIdx]?.growthPct !== null && (() => {
+          const hx = xCenter(hoverIdx)
+          const hg = series[hoverIdx].growthPct!
+          const curX = pointer?.x ?? hx
+          const curY = pointer?.y ?? (hg >= 0 ? Math.min(yAt(hg), zeroY - 2) : zeroY)
+          const onRightHalf = curX > w * 0.52
+          const tipLeft = onRightHalf
+            ? Math.max(12, Math.min(curX - 14, hx - barW / 2 - 8))
+            : Math.min(w - 12, Math.max(curX + 14, hx + barW / 2 + 8))
+          return (
+            <div
+              className="trends-chart-tip chart-tip"
+              dir="rtl"
+              style={{
+                left: `${tipLeft}px`,
+                top: `${Math.max(4, Math.min(h - 82, curY - 24))}px`,
+                transform: onRightHalf ? 'translateX(-100%)' : 'none',
+              }}
+              role="tooltip"
+            >
+              <p className="chart-tip__label">{fullMonthFa(series[hoverIdx].month)}</p>
+              <ul className="chart-tip__list">
+                <li>
+                  <span
+                    className="chart-tip__ind chart-tip__ind--dot"
+                    style={{
+                      background: hg >= 0 ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span className="chart-tip__name">{hg >= 0 ? 'افزایش ماهانه' : 'کاهش ماهانه'}</span>
+                  <span
+                    className="chart-tip__value"
+                    dir="ltr"
+                    style={{ color: hg >= 0 ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
+                  >
+                    {hg > 0 ? '+' : ''}
+                    {hg.toLocaleString('fa-IR')}٪
+                  </span>
+                </li>
+              </ul>
+            </div>
+          )
+        })()}
       </div>
     </section>
   )
