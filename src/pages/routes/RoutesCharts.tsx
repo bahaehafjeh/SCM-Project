@@ -269,43 +269,34 @@ export interface ChokepointPieItem {
 }
 
 const CHOKEPOINT_DONUT_PALETTE = [
-  '#1d3173',
-  '#375dd9',
-  '#5c82ff',
-  '#84a4ff',
-  '#38bdf8',
-  '#0ea5e9',
-  '#6366f1',
-  '#8b5cf6',
-  '#14b8a6',
-  '#64748b',
-  '#94a3b8',
-  '#cbd5e1',
+  '#ea580c',
+  '#0d9488',
+  '#f59e0b',
+  '#0284c7',
+  '#16a34a',
+  '#e11d48',
+  '#7c3aed',
+  '#475569',
 ]
 
 export function ChokepointsPieSection({
   title,
   items,
-  iran,
   hoverCp,
   onHoverCp,
-  onSelectCp,
 }: {
   title: string
   items: ChokepointPieItem[]
-  iran: boolean
   hoverCp: string | null
   onHoverCp: (id: string | null) => void
-  onSelectCp: (id: string) => void
 }) {
-  const [showAll, setShowAll] = useState(false)
   const [hoverKey, setHoverKey] = useState<string | null>(null)
   const donutMaskId = useId()
 
-  const canExpand = !iran && items.length > 8
-  const visibleRows = iran || showAll ? items : items.slice(0, 8)
-  const hiddenItems = iran || showAll ? [] : items.slice(8)
+  const visibleRows = items.slice(0, 8)
+  const hiddenItems = items.slice(8)
   const hiddenVal = hiddenItems.reduce((sum, x) => sum + x.value, 0)
+  const hiddenShare = hiddenItems.reduce((sum, x) => sum + x.share, 0)
 
   const slices = [
     ...visibleRows.map((x, idx) => ({
@@ -317,16 +308,16 @@ export function ChokepointsPieSection({
       value: x.value,
       color: CHOKEPOINT_DONUT_PALETTE[idx % CHOKEPOINT_DONUT_PALETTE.length],
     })),
-    ...(hiddenVal > 0
+    ...(hiddenItems.length > 0 && hiddenVal > 0
       ? [
           {
             key: '__other__',
             cpId: null as string | null,
             label: `سایر (${fa(hiddenItems.length)})`,
             fullName: `سایر گلوگاه‌ها (${fa(hiddenItems.length)})`,
-            share: hiddenItems.reduce((sum, x) => sum + x.share, 0),
+            share: hiddenShare,
             value: hiddenVal,
-            color: '#cbd5e1',
+            color: '#94a3b8',
           },
         ]
       : []),
@@ -337,43 +328,32 @@ export function ChokepointsPieSection({
   const activeIdx = activeKey ? slices.findIndex((s) => s.key === activeKey) : -1
   const activeSlice = activeIdx >= 0 ? slices[activeIdx] : null
   const summarySlice = activeSlice ?? slices[0] ?? null
-  const summaryLabel =
-    activeSlice?.key === '__other__'
-      ? 'سایر گلوگاه‌ها'
-      : activeIdx >= 0
-        ? `رتبه ${fa(activeIdx + 1)}`
-        : 'بزرگ‌ترین گلوگاه'
 
-  const donutRadius = 44
+  const donutRadius = 43
   const circ = 2 * Math.PI * donutRadius
   let accOffset = 0
 
   return (
-    <div className="routes-cp-donut" aria-label={title}>
+    <div
+      className="routes-cp-donut"
+      aria-label={title}
+      onMouseLeave={() => {
+        setHoverKey(null)
+        onHoverCp(null)
+      }}
+    >
       <div className="routes-dep-box__head">
         <h3 className="routes-dep-box__title">{title}</h3>
-        {canExpand ? (
-          <button type="button" className="routes-text-btn" onClick={() => setShowAll((v) => !v)}>
-            {showAll ? 'کمتر' : `همه (${fa(items.length)})`}
-          </button>
-        ) : (
-          <span className="routes-perf-meta">{fa(visibleRows.length)} گلوگاه</span>
-        )}
+        <span className="routes-perf-meta">{fa(items.length)} گلوگاه</span>
       </div>
 
       {totalVal > 0 && summarySlice ? (
-        <div
-          className="routes-perf-donut-row"
-          onMouseLeave={() => {
-            setHoverKey(null)
-            onHoverCp(null)
-          }}
-        >
+        <div className="routes-perf-donut-row">
           <svg
-            key={`${iran ? 'ir' : 'gl'}-${showAll ? 'all' : 'top8'}`}
-            viewBox="0 0 118 118"
-            width="118"
-            height="118"
+            key={`cp-donut-${items.length}`}
+            viewBox="0 0 116 116"
+            width="116"
+            height="116"
             className="routes-donut-svg"
             role="img"
             aria-label={title}
@@ -381,14 +361,14 @@ export function ChokepointsPieSection({
             <defs>
               <mask id={donutMaskId}>
                 <circle
-                  cx="59"
-                  cy="59"
+                  cx="58"
+                  cy="58"
                   r={donutRadius}
                   fill="none"
                   stroke="#ffffff"
                   strokeWidth="30"
                   strokeDasharray={circ}
-                  transform="rotate(-90 59 59)"
+                  transform="rotate(-90 58 58)"
                   className="routes-donut-reveal"
                   style={{ '--donut-circ': `${circ}` } as CSSProperties}
                 />
@@ -405,61 +385,69 @@ export function ChokepointsPieSection({
                 return (
                   <circle
                     key={sl.key}
-                    cx="59"
-                    cy="59"
+                    cx="58"
+                    cy="58"
                     r={donutRadius}
                     fill="none"
                     stroke={sl.color}
-                    strokeWidth={isHov ? 16 : 13}
+                    strokeWidth={isHov ? 15 : 12.5}
                     strokeDasharray={dashArray}
                     strokeDashoffset={dashOffset}
-                    opacity={isDim ? 0.55 : 1}
-                    transform="rotate(-90 59 59)"
-                    tabIndex={0}
-                    role="button"
+                    opacity={isDim ? 0.45 : 1}
+                    transform="rotate(-90 58 58)"
                     aria-label={`${sl.fullName}، سهم ${fa1(sl.share)} درصد`}
                     onMouseEnter={() => {
                       setHoverKey(sl.key)
                       onHoverCp(sl.cpId)
                     }}
-                    onFocus={() => {
-                      setHoverKey(sl.key)
-                      onHoverCp(sl.cpId)
-                    }}
-                    onBlur={() => {
-                      setHoverKey(null)
-                      onHoverCp(null)
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        if (sl.cpId) onSelectCp(sl.cpId)
-                        else setShowAll(true)
-                      }
-                    }}
-                    onClick={() => {
-                      if (sl.cpId) onSelectCp(sl.cpId)
-                      else setShowAll(true)
-                    }}
                   />
                 )
               })}
             </g>
-            <text x="59" y="63" textAnchor="middle" className="routes-donut-center-val">
+            <text x="58" y="55" textAnchor="middle" className="routes-donut-center-val">
               {fa1(summarySlice.share)}٪
+            </text>
+            <text x="58" y="69" textAnchor="middle" className="routes-donut-center-name">
+              {summarySlice.label}
             </text>
           </svg>
 
-          <div className="routes-perf-donut-summary">
-            <span className="routes-perf-donut-summary__label">
-              <i className="routes-perf-donut-summary__dot" style={{ background: summarySlice.color }} aria-hidden="true" />
-              {summaryLabel}
-            </span>
-            <strong className="routes-perf-donut-summary__name">{summarySlice.fullName}</strong>
-            <span className="routes-perf-donut-summary__val">
-              {fa1(summarySlice.share)}٪ · {fa1(summarySlice.value)} میلیارد دلار
-            </span>
-          </div>
+          <ul className="routes-rank-list" aria-label="فهرست گلوگاه‌ها به ترتیب سهم">
+            {slices.map((sl) => {
+              const isHov = activeKey === sl.key
+              return (
+                <li
+                  key={sl.key}
+                  className={`routes-rank-row ${isHov ? 'is-hover' : ''} ${sl.key === '__other__' ? 'routes-rank-row--other' : ''}`}
+                  onMouseEnter={() => {
+                    setHoverKey(sl.key)
+                    onHoverCp(sl.cpId)
+                  }}
+                >
+                  <span className="routes-rank-row__dot" style={{ background: sl.color }} aria-hidden="true" />
+                  <span className="routes-rank-row__name">{sl.label}</span>
+                  <span className="routes-rank-row__share">{fa1(sl.share)}٪</span>
+                  <span className="routes-rank-row__val">{fa1(sl.value)} م‌د</span>
+                </li>
+              )
+            })}
+          </ul>
+
+          {activeSlice?.key === '__other__' && hiddenItems.length > 0 && (
+            <div className="routes-other-pop chart-tip" role="tooltip" aria-label="جزئیات سایر گلوگاه‌ها">
+              <p className="chart-tip__label">سایر گلوگاه‌ها ({fa(hiddenItems.length)})</p>
+              <ul className="chart-tip__list">
+                {hiddenItems.map((cpItem) => (
+                  <li key={cpItem.id}>
+                    <span className="chart-tip__name">{cpItem.name}</span>
+                    <span className="chart-tip__value">
+                      {fa1(cpItem.share)}٪ · {fa1(cpItem.value)} م‌د
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       ) : (
         <p className="routes-card-note">داده‌ای با فیلترهای فعلی برای نمایش وجود ندارد.</p>

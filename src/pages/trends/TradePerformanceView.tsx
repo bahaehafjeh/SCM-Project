@@ -285,7 +285,13 @@ function PartnerScatterCard({
   onHoverPartner: (iso3: string | null) => void
   onSelectCountry: (iso3: string) => void
 }) {
-  const [cluster, setCluster] = useState<{ key: string; items: CountrySummary['partners']; anchorX: number } | null>(null)
+  const [cluster, setCluster] = useState<{
+    key: string
+    items: CountrySummary['partners']
+    anchorX: number
+    anchorY: number
+    anchorR: number
+  } | null>(null)
   const [hoverClusterKey, setHoverClusterKey] = useState<string | null>(null)
   const [clusterHoverIso, setClusterHoverIso] = useState<string | null>(null)
   const [wrapRef, w] = usePlotWidth(500)
@@ -538,7 +544,11 @@ function PartnerScatterCard({
                     setHoverClusterKey(null)
                     onHoverPartner(null)
                     setClusterHoverIso(null)
-                    setCluster((cur) => (cur?.key === node.key ? null : { key: node.key, items: node.items, anchorX: node.cx }))
+                    setCluster((cur) =>
+                      cur?.key === node.key
+                        ? null
+                        : { key: node.key, items: node.items, anchorX: node.cx, anchorY: node.cy, anchorR: node.r },
+                    )
                   } else {
                     closeCluster()
                     onSelectCountry(node.items[0].iso3)
@@ -551,7 +561,11 @@ function PartnerScatterCard({
                       setHoverClusterKey(null)
                       onHoverPartner(null)
                       setClusterHoverIso(null)
-                      setCluster((cur) => (cur?.key === node.key ? null : { key: node.key, items: node.items, anchorX: node.cx }))
+                      setCluster((cur) =>
+                        cur?.key === node.key
+                          ? null
+                          : { key: node.key, items: node.items, anchorX: node.cx, anchorY: node.cy, anchorR: node.r },
+                      )
                     } else {
                       closeCluster()
                       onSelectCountry(node.items[0].iso3)
@@ -680,7 +694,11 @@ function PartnerScatterCard({
 
         {cluster && (() => {
           const popW = Math.min(254, Math.max(210, Math.round(w * 0.72)))
-          const popLeft = Math.max(0, Math.min(w - popW, cluster.anchorX - popW / 2))
+          const popLeft = Math.max(4, Math.min(w - popW - 4, cluster.anchorX - popW / 2))
+          const openBelow = cluster.anchorY < h * 0.44
+          const posStyle: CSSProperties = openBelow
+            ? { left: `${popLeft}px`, top: `${Math.round(cluster.anchorY + cluster.anchorR + 6)}px`, width: `${popW}px` }
+            : { left: `${popLeft}px`, bottom: `${Math.round(h - (cluster.anchorY - cluster.anchorR - 6))}px`, width: `${popW}px` }
           const svgW = popW - 20
           return (
             <div
@@ -688,7 +706,7 @@ function PartnerScatterCard({
               dir="rtl"
               role="dialog"
               aria-label={`شرکای هم‌پوشان (${fa(cluster.items.length)})`}
-              style={{ left: `${popLeft}px`, width: `${popW}px` }}
+              style={posStyle}
             >
               <div className="trends-scatter-cluster__head">
                 <b>شرکای هم‌پوشان ({fa(cluster.items.length)})</b>

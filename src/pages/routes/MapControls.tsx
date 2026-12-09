@@ -21,7 +21,7 @@ export function ViewBar({
   onIran,
   iranAvailable,
   showIran = true,
-  showTable = true,
+  showTable = false,
 }: {
   view: View
   onView: (v: View) => void
@@ -43,36 +43,42 @@ export function ViewBar({
     refs.current[v]?.focus()
   }
   return (
-    <div className="rctl rctl--bar">
+    <div className="rviewbar">
       {showIran && (
-        <>
-          <label className={`rswitch ${iranAvailable ? '' : 'is-off'}`}>
-            <button type="button" role="switch" aria-checked={iran} disabled={!iranAvailable} className="rswitch__track" onClick={() => onIran(!iran)}>
-              <span className="rswitch__thumb" aria-hidden="true" />
-            </button>
-            به سمت ایران
-          </label>
-          <span className="rctl__sep" aria-hidden="true" />
-        </>
-      )}
-      <div className="rseg" role="radiogroup" aria-label="نما" onKeyDown={onKey}>
-        {views.map((v) => (
+        <label className={`rswitch rswitch--outside ${iranAvailable ? '' : 'is-off'}`}>
           <button
-            key={v.key}
-            ref={(el) => {
-              refs.current[v.key] = el
-            }}
             type="button"
-            role="radio"
-            aria-checked={view === v.key}
-            tabIndex={view === v.key ? 0 : -1}
-            className="rseg__item"
-            onClick={() => onView(v.key)}
+            role="switch"
+            aria-checked={iran}
+            disabled={!iranAvailable}
+            className="rswitch__track"
+            onClick={() => onIran(!iran)}
           >
-            <v.icon size={14} aria-hidden="true" />
-            {v.label}
+            <span className="rswitch__thumb" aria-hidden="true" />
           </button>
-        ))}
+          <span>به سمت ایران</span>
+        </label>
+      )}
+      <div className="rctl rctl--bar">
+        <div className="rseg" role="radiogroup" aria-label="نما" onKeyDown={onKey}>
+          {views.map((v) => (
+            <button
+              key={v.key}
+              ref={(el) => {
+                refs.current[v.key] = el
+              }}
+              type="button"
+              role="radio"
+              aria-checked={view === v.key}
+              tabIndex={view === v.key ? 0 : -1}
+              className="rseg__item"
+              onClick={() => onView(v.key)}
+            >
+              <v.icon size={14} aria-hidden="true" />
+              {v.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )

@@ -21,6 +21,7 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
 const RoutesPage = lazy(() => import('./pages/routes/RoutesPage').then((m) => ({ default: m.RoutesPage })))
 const TradeTrendsPage = lazy(() => import('./pages/trends/TradeTrendsPage').then((m) => ({ default: m.TradeTrendsPage })))
 const IndustryPage = lazy(() => import('./pages/industry/IndustryPage').then((m) => ({ default: m.IndustryPage })))
+const ProductComparePage = lazy(() => import('./pages/compare/ProductComparePage').then((m) => ({ default: m.ProductComparePage })))
 
 // Pages built in later phases replace PendingPage here, keyed by route id.
 const built: Record<string, () => React.JSX.Element> = {
@@ -42,6 +43,11 @@ const built: Record<string, () => React.JSX.Element> = {
   'trade-industry': () => (
     <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری داشبورد تحلیلی صنعت" />}>
       <IndustryPage />
+    </Suspense>
+  ),
+  'trade-compare': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری مقایسه تولید محصولات" />}>
+      <ProductComparePage />
     </Suspense>
   ),
 }

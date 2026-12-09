@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Anchor,
+  Check,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   DollarSign,
   Globe,
   Info,
@@ -227,10 +229,10 @@ function OverviewCountriesCard({
   const max = Math.max(1e-9, ...rows.map((r) => r.value))
 
   return (
-    <section className="routes-glass-card routes-bars-card" aria-label="کشورهای اصلی در جریان تجارت جهانی">
+    <section className="routes-glass-card routes-bars-card" aria-label="کشورهای اصلی جریان تجارت">
       <header className="routes-card-head">
         <div className="routes-card-head__text">
-          <h3 className="routes-card-title">کشورهای اصلی در جریان تجارت جهانی</h3>
+          <h3 className="routes-card-title">کشورهای اصلی جریان تجارت</h3>
         </div>
 
         <div className="routes-mini-seg" role="group" aria-label="نقش کشورها">
@@ -269,6 +271,65 @@ function OverviewCountriesCard({
   )
 }
 
+function HeroInsightsDropdown({
+  iran,
+  big,
+  notes,
+}: {
+  iran: boolean
+  big?: { cp: Chokepoint; value: number; share: number }
+  notes: ReturnType<typeof insights>
+}) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div className={`routes-hero-insights ${open ? 'is-open' : ''}`} aria-label="نکات کلیدی">
+      <button
+        type="button"
+        className="routes-insights-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="routes-insights-toggle__text">
+          <span className="routes-dep-box__title">چه چیزی مهم است</span>
+        </span>
+        <ChevronDown size={15} className="routes-insights-toggle__chev" aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div className="routes-insights-body">
+          {iran && big && big.share > 60 && (
+            <p className="routes-alert-box" role="note">
+              <AlertTriangle size={14} aria-hidden="true" />
+              <span>
+                {pct(big.share)} واردات دریایی به بنادر ایران از {big.cp.short === 'هرمز' ? 'تنگهٔ هرمز' : big.cp.name} می‌گذرد.
+              </span>
+            </p>
+          )}
+
+          {notes.length > 0 ? (
+            <ul className="routes-insight-list">
+              {notes.map((n) => (
+                <li key={n.kind} className="routes-insight-item">
+                  <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
+                    {n.tone === 'up' ? <TrendingUp size={14} /> : n.tone === 'down' ? <TrendingDown size={14} /> : <Info size={14} />}
+                  </span>
+                  <div className="routes-insight-item__body">
+                    <strong>{n.main}</strong>
+                    <span>{n.sub}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="routes-card-note">با برداشتن فیلترها، خلاصه تغییرات گلوگاه‌ها در ۳ ماه کامل اخیر نمایش داده می‌شود.</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function buildOverviewCards(p: PanelProps) {
   const t = totalsOf(p.f)
   const ranked = rankedChokepoints(p.f)
@@ -289,12 +350,6 @@ function buildOverviewCards(p: PanelProps) {
         <div className="routes-hero-head">
           <div className="routes-card-top">
             <Breadcrumbs s={p.s} select={p.select} />
-            <div className="routes-head-btns">
-              <button type="button" className="routes-mini-btn" onClick={() => p.onTable('routes')} title="نمای جدول">
-                <Table size={13} aria-hidden="true" />
-                جدول
-              </button>
-            </div>
           </div>
 
           {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
@@ -346,47 +401,11 @@ function buildOverviewCards(p: PanelProps) {
             value,
             share,
           }))}
-          iran={p.s.iran}
           hoverCp={p.hoverCp}
           onHoverCp={p.onHoverCp}
-          onSelectCp={(id) => p.select({ cp: id, route: null })}
         />
 
-        <div className="routes-hero-insights" aria-label="نکات کلیدی">
-          <div className="routes-dep-box__head">
-            <div>
-              <h3 className="routes-dep-box__title">چه چیزی مهم است</h3>
-              <span className="routes-cp-countries__sub">تمرکز گلوگاه‌ها و تغییرات سه‌ماهه</span>
-            </div>
-          </div>
-
-          {p.s.iran && big && big.share > 60 && (
-            <p className="routes-alert-box" role="note">
-              <AlertTriangle size={14} aria-hidden="true" />
-              <span>
-                {pct(big.share)} واردات دریایی به بنادر ایران از {big.cp.short === 'هرمز' ? 'تنگهٔ هرمز' : big.cp.name} می‌گذرد.
-              </span>
-            </p>
-          )}
-
-          {notes.length > 0 ? (
-            <ul className="routes-insight-list">
-              {notes.map((n) => (
-                <li key={n.kind} className="routes-insight-item">
-                  <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
-                    {n.tone === 'up' ? <TrendingUp size={14} /> : n.tone === 'down' ? <TrendingDown size={14} /> : <Info size={14} />}
-                  </span>
-                  <div className="routes-insight-item__body">
-                    <strong>{n.main}</strong>
-                    <span>{n.sub}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="routes-card-note">با برداشتن فیلترها، خلاصه تغییرات گلوگاه‌ها در ۳ ماه کامل اخیر نمایش داده می‌شود.</p>
-          )}
-        </div>
+        <HeroInsightsDropdown iran={p.s.iran} big={big} notes={notes} />
       </section>
 
       <OverviewSideStack
@@ -563,7 +582,6 @@ function ChokepointSideStack({
                 {shownRoutes.map((r) => (
                   <li key={r.id}>
                     <button type="button" className="routes-transit-row" onClick={() => onSelectRoute(r.id)}>
-                      <span className="routes-transit-row__tick" aria-hidden="true" />
                       <span className="routes-transit-row__name">
                         {short(r.from.name)} ← {short(r.to.name)}
                         <span className="routes-transit-row__meta"> ({r.goods[0].name})</span>
@@ -920,6 +938,116 @@ function RouteSideStack({
   )
 }
 
+function RouteSwitcherBar({
+  routes,
+  current,
+  f,
+  onSelect,
+}: {
+  routes: TradeRoute[]
+  current: TradeRoute
+  f: Filters
+  onSelect: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const idx = Math.max(0, routes.findIndex((x) => x.id === current.id))
+  const total = routes.length
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  if (total <= 1) return null
+
+  const prevIdx = (idx - 1 + total) % total
+  const nextIdx = (idx + 1) % total
+
+  return (
+    <div className="routes-switcher" ref={rootRef}>
+      <button
+        type="button"
+        className="routes-switcher__nav"
+        aria-label="مسیر قبلی"
+        title="مسیر قبلی"
+        onClick={() => {
+          setOpen(false)
+          onSelect(routes[prevIdx].id)
+        }}
+      >
+        <ChevronRight size={14} aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        className="routes-switcher__pick"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span>جابه جایی بین مسیرها ({fa(idx + 1)} از {fa(total)})</span>
+        <ChevronDown size={13} className={`routes-switcher__chev ${open ? 'is-open' : ''}`} aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        className="routes-switcher__nav"
+        aria-label="مسیر بعدی"
+        title="مسیر بعدی"
+        onClick={() => {
+          setOpen(false)
+          onSelect(routes[nextIdx].id)
+        }}
+      >
+        <ChevronLeft size={14} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <ul className="routes-switcher__pop" role="listbox" aria-label="انتخاب مسیر">
+          {routes.map((item) => {
+            const active = item.id === current.id
+            return (
+              <li key={item.id} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  className={active ? 'is-active' : ''}
+                  onClick={() => {
+                    setOpen(false)
+                    onSelect(item.id)
+                  }}
+                >
+                  <span className="routes-switcher__opt">
+                    <span className="routes-switcher__opt-name">
+                      {short(item.from.name)} ← {short(item.to.name)}
+                    </span>
+                    <span className="routes-switcher__opt-meta">{item.goods[0]?.name}</span>
+                  </span>
+                  <span className="routes-switcher__opt-end">
+                    <span className="routes-switcher__opt-val">{money(routeValue(item, f))}</span>
+                    {active && <Check size={13} className="routes-switcher__check" aria-hidden="true" />}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
   const value = routeValue(r, p.f)
   const originName = COUNTRY_FA[r.originCountry] ?? r.originCountry
@@ -928,11 +1056,24 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
   const cargoForms = uniq(r.goods.map((g) => g.form))
   const vesselPatterns = uniq(r.goods.map((g) => g.vessel))
 
+  const allFiltered = filterRoutes(p.f)
+  const scoped = (cp ? allFiltered.filter((x) => x.chokepoints.includes(cp.id)) : allFiltered)
+    .slice()
+    .sort((a, b) => routeValue(b, p.f) - routeValue(a, p.f))
+  const contextRoutes = scoped.some((x) => x.id === r.id) ? scoped : [r, ...scoped]
+
   const sideCards = (
     <>
       <section className="routes-glass-card routes-hero-card routes-hero-card--route" aria-label={`جزئیات مسیر ${r.from.name} به ${r.to.name}`}>
         <div className="routes-hero-head">
           <Breadcrumbs s={p.s} cp={cp} route={r} select={p.select} />
+
+          <RouteSwitcherBar
+            routes={contextRoutes}
+            current={r}
+            f={p.f}
+            onSelect={(id) => p.select({ route: id })}
+          />
 
           {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
 
