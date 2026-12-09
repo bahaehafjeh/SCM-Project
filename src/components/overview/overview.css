@@ -1217,11 +1217,16 @@
 /* Alerts: severity chips on the start side, type dropdown on the end side */
 .alerts-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8) var(--space-12);
   margin-block-end: var(--space-16);
+}
+@media (max-width: 900px) {
+  .alerts-filters {
+    flex-wrap: wrap;
+  }
 }
 .alerts-filters .chips {
   gap: var(--space-8);
@@ -1233,6 +1238,7 @@
   height: 32px;
   padding: 0 var(--space-10, 10px);
   font-size: var(--type-paragraph-mini-size);
+  white-space: nowrap;
 }
 .chip--sev {
   display: inline-flex;

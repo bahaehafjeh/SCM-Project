@@ -23,6 +23,255 @@ const PARTNER_PALETTE = [
   '#cbd5e1',
 ]
 
+interface ScatterPoint {
+  p: CountrySummary['partners'][number]
+  cx: number
+  cy: number
+  r: number
+}
+
+interface ScatterNode {
+  key: string
+  cx: number
+  cy: number
+  r: number
+  items: CountrySummary['partners']
+}
+
+function ClusterZoomSvg({
+  countryTotalUsd,
+  items,
+  width,
+  hoverIso,
+  onHover,
+  onSelect,
+}: {
+  countryTotalUsd: number
+  items: CountrySummary['partners']
+  width: number
+  hoverIso: string | null
+  onHover: (iso3: string | null) => void
+  onSelect: (iso3: string) => void
+}) {
+  const h = 128
+  const padL = 50
+  const padR = 12
+  const padT = 10
+  const padB = 26
+
+  const shares = items.map((it) => it.sharePct)
+  const growths = items.map((it) => it.marketGrowthPct)
+  const sMinRaw = Math.min(...shares)
+  const sMaxRaw = Math.max(...shares)
+  const gMinRaw = Math.min(...growths)
+  const gMaxRaw = Math.max(...growths)
+
+  const sSpan = Math.max(2, sMaxRaw - sMinRaw)
+  const gSpan = Math.max(3, gMaxRaw - gMinRaw)
+  const sDomMin = Math.max(0, sMinRaw - sSpan * 0.28)
+  const sDomMax = sMaxRaw + sSpan * 0.28
+  const gDomMin = gMinRaw - gSpan * 0.3
+  const gDomMax = gMaxRaw + gSpan * 0.3
+
+  const zx = (share: number) => padL + ((share - sDomMin) / (sDomMax - sDomMin || 1)) * (width - padL - padR)
+  const zy = (g: number) => h - padB - ((g - gDomMin) / (gDomMax - gDomMin || 1)) * (h - padT - padB)
+
+  const pts = items.map((p) => ({
+    p,
+    cx: zx(p.sharePct),
+    cy: zy(p.marketGrowthPct),
+    r: Math.min(10.5, Math.max(5.5, 4.8 + Math.sqrt(p.sharePct) * 0.9)),
+  }))
+
+  for (let iter = 0; iter < 40; iter++) {
+    let moved = false
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        const a = pts[i]
+        const b = pts[j]
+        const dx = b.cx - a.cx
+        const dy = b.cy - a.cy
+        const dist = Math.hypot(dx, dy)
+        const minDist = a.r + b.r + 9
+        if (dist < minDist) {
+          moved = true
+          const angle = i * 2.39996 + j * 1.1
+          const ux = dist > 0.01 ? dx / dist : Math.cos(angle)
+          const uy = dist > 0.01 ? dy / dist : Math.sin(angle)
+          const push = (minDist - dist) * 0.5
+          a.cx -= ux * push
+          a.cy -= uy * push
+          b.cx += ux * push
+          b.cy += uy * push
+        }
+      }
+    }
+    for (const pt of pts) {
+      pt.cx = Math.max(padL + pt.r + 3, Math.min(width - padR - pt.r - 3, pt.cx))
+      pt.cy = Math.max(padT + pt.r + 3, Math.min(h - padB - pt.r - 3, pt.cy))
+    }
+    if (!moved) break
+  }
+
+  const xTicks = [sDomMin, (sDomMin + sDomMax) / 2, sDomMax]
+  const yTicksRaw = [gDomMin, (gDomMin + gDomMax) / 2, gDomMax]
+  const yTicks = gDomMin < 0 && gDomMax > 0 ? [gDomMin, 0, gDomMax] : yTicksRaw
+
+  const activePt = hoverIso ? pts.find((pt) => pt.p.iso3 === hoverIso) ?? null : null
+  const activeUsd = activePt ? formatUsd((countryTotalUsd * activePt.p.sharePct) / 100) : null
+
+  const renderOrder = [...pts].sort((a, b) => b.r - a.r)
+
+  return (
+    <div className="trends-scatter-cluster__wrap" onMouseLeave={() => onHover(null)}>
+      <svg viewBox={`0 0 ${width} ${h}`} width={width} height={h} className="trends-svg" role="img" aria-label="نمای بزرگ‌نمایی‌شده شرکای هم‌پوشان">
+        {yTicks.map((g, i) => {
+          const y = zy(g)
+          const isZero = Math.abs(g) < 0.05
+          return (
+            <g key={`zy-${i}`}>
+              <line
+                x1={padL}
+                y1={y}
+                x2={width - padR}
+                y2={y}
+                stroke={isZero ? 'var(--raw-slate-300)' : 'var(--color-border)'}
+                strokeDasharray={isZero ? '4 4' : '2 4'}
+                strokeWidth="1"
+              />
+              <text x={padL - 5} y={y + 3.5} className="trends-axis-text trends-axis-text--sm" textAnchor="end" direction="ltr">
+                {isZero ? '-' : `${g.toLocaleString('fa-IR', { maximumFractionDigits: 1 })}٪`}
+              </text>
+            </g>
+          )
+        })}
+
+        {xTicks.map((shVal, i) => {
+          const x = zx(shVal)
+          return (
+            <g key={`zx-${i}`}>
+              <line x1={x} y1={padT} x2={x} y2={h - padB} stroke="var(--color-border)" strokeDasharray="2 4" strokeWidth="1" />
+              <text x={x} y={h - 14} className="trends-axis-text trends-axis-text--sm" textAnchor="middle">
+                {shVal.toLocaleString('fa-IR', { maximumFractionDigits: 1 })}٪
+              </text>
+            </g>
+          )
+        })}
+
+        <line x1={padL} y1={padT} x2={padL} y2={h - padB} stroke="var(--color-border)" strokeWidth="1" />
+        <line x1={padL} y1={h - padB} x2={width - padR} y2={h - padB} stroke="var(--color-border)" strokeWidth="1" />
+
+        <text
+          x={8}
+          y={padT + (h - padT - padB) / 2}
+          transform={`rotate(-90 8 ${padT + (h - padT - padB) / 2})`}
+          className="trends-axis-title trends-axis-title--sm"
+          textAnchor="middle"
+        >
+          رشد (٪)
+        </text>
+        <text x={(padL + width - padR) / 2} y={h - 2} className="trends-axis-title trends-axis-title--sm" textAnchor="middle">
+          سهم (٪)
+        </text>
+
+        {renderOrder.map(({ p, cx, cy, r: baseR }) => {
+          const isHovered = hoverIso === p.iso3
+          const isGrowing = p.marketGrowthPct >= 0
+          const r = baseR * (isHovered ? 1.24 : 1)
+          const strokeColor = isGrowing ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)'
+          const fillColor = isGrowing
+            ? isHovered
+              ? 'color-mix(in srgb, var(--raw-emerald-500) 44%, transparent)'
+              : 'color-mix(in srgb, var(--raw-emerald-500) 24%, transparent)'
+            : isHovered
+              ? 'color-mix(in srgb, var(--raw-red-500) 42%, transparent)'
+              : 'color-mix(in srgb, var(--raw-red-500) 22%, transparent)'
+          const haloColor = isGrowing ? 'var(--raw-emerald-500)' : 'var(--raw-red-500)'
+
+          return (
+            <g
+              key={p.iso3}
+              className="trends-scatter-pt"
+              tabIndex={0}
+              role="button"
+              aria-label={`${p.nameFa}: سهم ${formatShare(p.sharePct)}، رشد بازار ${p.marketGrowthPct.toLocaleString('fa-IR')} درصد؛ کلیک برای انتخاب`}
+              onMouseEnter={() => onHover(p.iso3)}
+              onFocus={() => onHover(p.iso3)}
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect(p.iso3)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onSelect(p.iso3)
+                }
+              }}
+            >
+              {isHovered && <circle cx={cx} cy={cy} r={r + 4} fill={haloColor} opacity={0.18} />}
+              <circle
+                cx={cx}
+                cy={cy}
+                r={r}
+                fill={fillColor}
+                stroke={strokeColor}
+                strokeWidth={isHovered ? 2.2 : 1.5}
+                opacity={hoverIso === null || isHovered ? 1 : 0.35}
+              />
+            </g>
+          )
+        })}
+      </svg>
+
+      {activePt && activeUsd && (() => {
+        const isGrowing = activePt.p.marketGrowthPct >= 0
+        const showBelow = activePt.cy < h * 0.45
+        const tipHalf = Math.min(96, Math.max(0, width / 2))
+        const tipLeft = Math.max(tipHalf, Math.min(width - tipHalf, activePt.cx))
+        return (
+          <div
+            className={`trends-chart-tip chart-tip trends-scatter-zoom-tip ${showBelow ? 'is-below' : 'is-above'}`}
+            dir="rtl"
+            role="tooltip"
+            style={{
+              left: `${tipLeft}px`,
+              top: showBelow ? `${activePt.cy + activePt.r + 8}px` : `${activePt.cy - activePt.r - 8}px`,
+            }}
+          >
+            <p className="chart-tip__label">{activePt.p.nameFa}</p>
+            <ul className="chart-tip__list">
+              <li>
+                <span className="chart-tip__name">سهم شریک</span>
+                <span className="chart-tip__value">{formatShare(activePt.p.sharePct)}</span>
+              </li>
+              <li>
+                <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
+                <span className="chart-tip__value">
+                  {activeUsd.value} {activeUsd.unit}
+                </span>
+              </li>
+              <li>
+                <span className="chart-tip__name">رشد بازار شریک</span>
+                <span
+                  className="chart-tip__value"
+                  dir="ltr"
+                  style={{ color: isGrowing ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
+                >
+                  {activePt.p.marketGrowthPct > 0 ? '+' : ''}
+                  {activePt.p.marketGrowthPct.toLocaleString('fa-IR')}٪
+                </span>
+              </li>
+            </ul>
+            <p className="chart-tip__foot">
+              <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+            </p>
+          </div>
+        )
+      })()}
+    </div>
+  )
+}
+
 function PartnerScatterCard({
   country,
   partners,
@@ -36,7 +285,8 @@ function PartnerScatterCard({
   onHoverPartner: (iso3: string | null) => void
   onSelectCountry: (iso3: string) => void
 }) {
-  const [cluster, setCluster] = useState<{ items: CountrySummary['partners']; anchorX: number } | null>(null)
+  const [cluster, setCluster] = useState<{ key: string; items: CountrySummary['partners']; anchorX: number } | null>(null)
+  const [hoverClusterKey, setHoverClusterKey] = useState<string | null>(null)
   const [clusterHoverIso, setClusterHoverIso] = useState<string | null>(null)
   const [wrapRef, w] = usePlotWidth(500)
   const maxPartnerShare = Math.max(20, ...partners.map((p) => p.sharePct)) * 1.15
@@ -45,8 +295,33 @@ function PartnerScatterCard({
 
   useEffect(() => {
     setCluster(null)
+    setHoverClusterKey(null)
     setClusterHoverIso(null)
   }, [country.iso3, partners])
+
+  useEffect(() => {
+    if (!cluster) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCluster(null)
+        setClusterHoverIso(null)
+        onHoverPartner(null)
+      }
+    }
+    const onDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) {
+        setCluster(null)
+        setClusterHoverIso(null)
+        onHoverPartner(null)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onDown)
+    }
+  }, [cluster, onHoverPartner, wrapRef])
 
   const h = 166
   const padL = 48
@@ -66,18 +341,21 @@ function PartnerScatterCard({
   const xTicks: number[] = []
   for (let v = 0; v <= maxPartnerShare; v += xStep) xTicks.push(v)
 
-  const points = partners.map((p) => ({
+  const points: ScatterPoint[] = partners.map((p) => ({
     p,
     cx: sx(p.sharePct),
     cy: sy(p.marketGrowthPct),
     r: 4.8 + Math.sqrt(p.sharePct) * 1.15,
   }))
 
-  const findOverlapGroup = (clickedIso: string) => {
-    const startIdx = points.findIndex((pt) => pt.p.iso3 === clickedIso)
-    if (startIdx < 0) return []
-    const visited = new Set<number>([startIdx])
+  // Group only genuinely overlapping/touching circles into cluster nodes
+  const visited = new Set<number>()
+  const nodes: ScatterNode[] = []
+  for (let startIdx = 0; startIdx < points.length; startIdx++) {
+    if (visited.has(startIdx)) continue
+    visited.add(startIdx)
     const queue = [startIdx]
+    const groupIdxs = [startIdx]
     while (queue.length > 0) {
       const curIdx = queue.shift()!
       const cur = points[curIdx]
@@ -85,15 +363,29 @@ function PartnerScatterCard({
         if (visited.has(i)) continue
         const other = points[i]
         const dist = Math.hypot(cur.cx - other.cx, cur.cy - other.cy)
-        if (dist <= cur.r + other.r + 6) {
+        if (dist <= cur.r + other.r + 1) {
           visited.add(i)
           queue.push(i)
+          groupIdxs.push(i)
         }
       }
     }
-    return [...visited]
-      .map((idx) => points[idx])
-      .sort((a, b) => b.p.sharePct - a.p.sharePct)
+    const groupPts = groupIdxs.map((idx) => points[idx]).sort((a, b) => b.p.sharePct - a.p.sharePct)
+    if (groupPts.length === 1) {
+      const pt = groupPts[0]
+      nodes.push({ key: pt.p.iso3, cx: pt.cx, cy: pt.cy, r: pt.r, items: [pt.p] })
+    } else {
+      const avgX = groupPts.reduce((sum, pt) => sum + pt.cx, 0) / groupPts.length
+      const avgY = groupPts.reduce((sum, pt) => sum + pt.cy, 0) / groupPts.length
+      const maxR = Math.max(...groupPts.map((pt) => pt.r))
+      nodes.push({
+        key: groupPts.map((pt) => pt.p.iso3).join('+'),
+        cx: avgX,
+        cy: avgY,
+        r: Math.max(10.5, Math.min(14.5, maxR + 2.2)),
+        items: groupPts.map((pt) => pt.p),
+      })
+    }
   }
 
   const closeCluster = () => {
@@ -102,11 +394,12 @@ function PartnerScatterCard({
     onHoverPartner(null)
   }
 
-  const hoveredIdx = hoverPartner ? partners.findIndex((p) => p.iso3 === hoverPartner) : -1
-  const hoveredPartner = hoveredIdx >= 0 ? partners[hoveredIdx] : null
-  const bilateralUsd = hoveredPartner ? formatUsd((country.totalValueUsd * hoveredPartner.sharePct) / 100) : null
+  const hoveredSinglePartner = hoverPartner ? partners.find((p) => p.iso3 === hoverPartner) ?? null : null
+  const hoveredClusterNode = hoverClusterKey ? nodes.find((n) => n.key === hoverClusterKey) ?? null : null
+  const anyMainHover = hoveredSinglePartner !== null || hoveredClusterNode !== null
   const yAxisMid = padT + (h - padT - padB) / 2
   const xAxisMid = (padL + w - padR) / 2
+  const renderOrder = [...nodes].sort((a, b) => b.r - a.r)
 
   return (
     <section className="trends-chart-card" aria-label="شرکا: سهم در برابر رشد بازار">
@@ -131,6 +424,7 @@ function PartnerScatterCard({
         ref={wrapRef}
         className="trends-chart-wrap"
         onMouseLeave={() => {
+          setHoverClusterKey(null)
           if (!cluster) onHoverPartner(null)
         }}
       >
@@ -183,55 +477,120 @@ function PartnerScatterCard({
             سهم (٪)
           </text>
 
-          {points.map(({ p, cx, cy, r: baseR }, idx) => {
-            const isHovered = hoverPartner === p.iso3
-            const isGrowing = p.marketGrowthPct >= 0
-            const r = baseR * (isHovered ? 1.24 : 1)
-            const strokeColor = isGrowing ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)'
-            const fillColor = isGrowing
+          {renderOrder.map((node) => {
+            const isCluster = node.items.length > 1
+            const isOpenCluster = isCluster && cluster?.key === node.key
+            const isHovered = isCluster
+              ? hoverClusterKey === node.key || isOpenCluster
+              : hoverPartner === node.items[0].iso3
+            const allGrowing = node.items.every((it) => it.marketGrowthPct >= 0)
+            const allDeclining = node.items.every((it) => it.marketGrowthPct < 0)
+            const isMixed = !allGrowing && !allDeclining
+            const r = node.r * (isHovered ? 1.18 : 1)
+
+            const strokeColor = isMixed
+              ? 'var(--brand-shades-600)'
+              : allGrowing
+                ? 'var(--raw-emerald-600)'
+                : 'var(--raw-red-600)'
+            const fillColor = isMixed
               ? isHovered
-                ? 'color-mix(in srgb, var(--raw-emerald-500) 42%, transparent)'
-                : 'color-mix(in srgb, var(--raw-emerald-500) 24%, transparent)'
-              : isHovered
-                ? 'color-mix(in srgb, var(--raw-red-500) 40%, transparent)'
-                : 'color-mix(in srgb, var(--raw-red-500) 22%, transparent)'
-            const haloColor = isGrowing ? 'var(--raw-emerald-500)' : 'var(--raw-red-500)'
+                ? 'color-mix(in srgb, var(--brand-shades-500) 34%, transparent)'
+                : 'color-mix(in srgb, var(--brand-shades-500) 18%, transparent)'
+              : allGrowing
+                ? isHovered
+                  ? 'color-mix(in srgb, var(--raw-emerald-500) 42%, transparent)'
+                  : 'color-mix(in srgb, var(--raw-emerald-500) 24%, transparent)'
+                : isHovered
+                  ? 'color-mix(in srgb, var(--raw-red-500) 40%, transparent)'
+                  : 'color-mix(in srgb, var(--raw-red-500) 22%, transparent)'
+            const haloColor = isMixed
+              ? 'var(--brand-shades-500)'
+              : allGrowing
+                ? 'var(--raw-emerald-500)'
+                : 'var(--raw-red-500)'
+            const ptOpacity = !anyMainHover || isHovered ? 1 : 0.3
+
             return (
               <g
-                key={p.iso3}
+                key={node.key}
                 className="trends-scatter-pt"
+                tabIndex={0}
+                role="button"
+                aria-label={
+                  isCluster
+                    ? `${fa(node.items.length)} شریک هم‌پوشان؛ کلیک برای باز کردن و مشاهده تکی`
+                    : `${node.items[0].nameFa}: سهم ${formatShare(node.items[0].sharePct)}`
+                }
                 onMouseEnter={() => {
-                  if (!cluster) onHoverPartner(p.iso3)
+                  if (cluster) return
+                  if (isCluster) {
+                    setHoverClusterKey(node.key)
+                    onHoverPartner(null)
+                  } else {
+                    setHoverClusterKey(null)
+                    onHoverPartner(node.items[0].iso3)
+                  }
                 }}
                 onClick={(e) => {
                   e.stopPropagation()
-                  const group = findOverlapGroup(p.iso3)
-                  if (group.length > 1) {
-                    const items = group.map((gPt) => gPt.p)
-                    setCluster({ items, anchorX: cx })
-                    setClusterHoverIso(items[0].iso3)
-                    onHoverPartner(items[0].iso3)
+                  if (isCluster) {
+                    setHoverClusterKey(null)
+                    onHoverPartner(null)
+                    setClusterHoverIso(null)
+                    setCluster((cur) => (cur?.key === node.key ? null : { key: node.key, items: node.items, anchorX: node.cx }))
                   } else {
                     closeCluster()
-                    onSelectCountry(p.iso3)
+                    onSelectCountry(node.items[0].iso3)
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    if (isCluster) {
+                      setHoverClusterKey(null)
+                      onHoverPartner(null)
+                      setClusterHoverIso(null)
+                      setCluster((cur) => (cur?.key === node.key ? null : { key: node.key, items: node.items, anchorX: node.cx }))
+                    } else {
+                      closeCluster()
+                      onSelectCountry(node.items[0].iso3)
+                    }
                   }
                 }}
               >
-                {isHovered && (
-                  <circle cx={cx} cy={cy} r={r + 4} fill={haloColor} opacity={0.18} />
+                {isHovered && <circle cx={node.cx} cy={node.cy} r={r + 4} fill={haloColor} opacity={0.18} />}
+                {isCluster && (
+                  <circle
+                    cx={node.cx}
+                    cy={node.cy}
+                    r={r + 3.2}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth={1.1}
+                    strokeDasharray="2.5 2"
+                    opacity={ptOpacity * 0.65}
+                  />
                 )}
                 <circle
-                  cx={cx}
-                  cy={cy}
+                  cx={node.cx}
+                  cy={node.cy}
                   r={r}
                   fill={fillColor}
                   stroke={strokeColor}
-                  strokeWidth={isHovered ? 2.2 : 1.4}
-                  opacity={hoverPartner === null || isHovered ? 1 : 0.35}
+                  strokeWidth={isHovered ? 2.2 : isCluster ? 1.8 : 1.4}
+                  opacity={ptOpacity}
                 />
-                {idx < 3 && (
-                  <text x={cx} y={Math.max(padT + 9, cy - r - 4)} className="trends-scatter-label" textAnchor="middle">
-                    {p.nameFa}
+                {isCluster && (
+                  <text
+                    x={node.cx}
+                    y={node.cy + 3.5}
+                    className="trends-scatter-count"
+                    fill={strokeColor}
+                    textAnchor="middle"
+                    opacity={ptOpacity}
+                  >
+                    {fa(node.items.length)}
                   </text>
                 )}
               </g>
@@ -239,10 +598,45 @@ function PartnerScatterCard({
           })}
         </svg>
 
-        {!cluster && hoveredPartner && bilateralUsd && (() => {
-          const cx = sx(hoveredPartner.sharePct)
-          const isGrowing = hoveredPartner.marketGrowthPct >= 0
+        {!cluster && hoveredClusterNode && (() => {
           const tipHalf = Math.min(110, Math.max(0, w / 2 - 4))
+          const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, hoveredClusterNode.cx))
+          return (
+            <div
+              className="trends-chart-tip chart-tip trends-scatter-tip-above"
+              dir="rtl"
+              style={{ left: `${tipLeft}px` }}
+              role="tooltip"
+            >
+              <p className="chart-tip__label">{fa(hoveredClusterNode.items.length)} شریک هم‌پوشان</p>
+              <ul className="chart-tip__list">
+                {hoveredClusterNode.items.map((item) => {
+                  const up = item.marketGrowthPct >= 0
+                  return (
+                    <li key={item.iso3}>
+                      <span
+                        className="chart-tip__ind chart-tip__ind--dot"
+                        style={{ background: up ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)' }}
+                        aria-hidden="true"
+                      />
+                      <span className="chart-tip__name">{item.nameFa}</span>
+                      <span className="chart-tip__value">{formatShare(item.sharePct)}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+              <p className="chart-tip__foot">
+                <MousePointerClick size={13} aria-hidden="true" /> کلیک برای تفکیک و مشاهده تکی
+              </p>
+            </div>
+          )
+        })()}
+
+        {!cluster && !hoveredClusterNode && hoveredSinglePartner && (() => {
+          const bilateralUsd = formatUsd((country.totalValueUsd * hoveredSinglePartner.sharePct) / 100)
+          const cx = sx(hoveredSinglePartner.sharePct)
+          const isGrowing = hoveredSinglePartner.marketGrowthPct >= 0
+          const tipHalf = Math.min(115, Math.max(0, w / 2 - 4))
           const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, cx))
           return (
             <div
@@ -253,11 +647,11 @@ function PartnerScatterCard({
               }}
               role="tooltip"
             >
-              <p className="chart-tip__label">{hoveredPartner.nameFa}</p>
+              <p className="chart-tip__label">{hoveredSinglePartner.nameFa}</p>
               <ul className="chart-tip__list">
                 <li>
                   <span className="chart-tip__name">سهم شریک</span>
-                  <span className="chart-tip__value">{formatShare(hoveredPartner.sharePct)}</span>
+                  <span className="chart-tip__value">{formatShare(hoveredSinglePartner.sharePct)}</span>
                 </li>
                 <li>
                   <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
@@ -272,27 +666,28 @@ function PartnerScatterCard({
                     dir="ltr"
                     style={{ color: isGrowing ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
                   >
-                    {hoveredPartner.marketGrowthPct > 0 ? '+' : ''}
-                    {hoveredPartner.marketGrowthPct.toLocaleString('fa-IR')}٪
+                    {hoveredSinglePartner.marketGrowthPct > 0 ? '+' : ''}
+                    {hoveredSinglePartner.marketGrowthPct.toLocaleString('fa-IR')}٪
                   </span>
                 </li>
               </ul>
+              <p className="chart-tip__foot">
+                <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+              </p>
             </div>
           )
         })()}
 
         {cluster && (() => {
-          const activePartner = cluster.items.find((it) => it.iso3 === clusterHoverIso) ?? cluster.items[0]
-          const activeUsd = formatUsd((country.totalValueUsd * activePartner.sharePct) / 100)
-          const activeGrowing = activePartner.marketGrowthPct >= 0
-          const popW = Math.min(316, Math.max(240, w - 8))
+          const popW = Math.min(254, Math.max(210, Math.round(w * 0.72)))
           const popLeft = Math.max(0, Math.min(w - popW, cluster.anchorX - popW / 2))
+          const svgW = popW - 20
           return (
             <div
               className="trends-scatter-cluster"
               dir="rtl"
               role="dialog"
-              aria-label="شرکای هم‌پوشان"
+              aria-label={`شرکای هم‌پوشان (${fa(cluster.items.length)})`}
               style={{ left: `${popLeft}px`, width: `${popW}px` }}
             >
               <div className="trends-scatter-cluster__head">
@@ -302,68 +697,20 @@ function PartnerScatterCard({
                 </button>
               </div>
 
-              <ul className="trends-scatter-cluster__list" role="listbox" aria-label="انتخاب شریک">
-                {cluster.items.map((item) => {
-                  const isActive = item.iso3 === activePartner.iso3
-                  const up = item.marketGrowthPct >= 0
-                  return (
-                    <li key={item.iso3}>
-                      <button
-                        type="button"
-                        className={`trends-scatter-cluster__item ${isActive ? 'is-active' : ''}`}
-                        onMouseEnter={() => {
-                          setClusterHoverIso(item.iso3)
-                          onHoverPartner(item.iso3)
-                        }}
-                        onFocus={() => {
-                          setClusterHoverIso(item.iso3)
-                          onHoverPartner(item.iso3)
-                        }}
-                        onClick={() => {
-                          closeCluster()
-                          onSelectCountry(item.iso3)
-                        }}
-                      >
-                        <span className="trends-scatter-cluster__item-name">
-                          <i className={`trends-dot ${up ? 'trends-dot--grow' : 'trends-dot--decline'}`} aria-hidden="true" />
-                          <span>{item.nameFa}</span>
-                        </span>
-                        <span className="trends-scatter-cluster__item-share">{formatShare(item.sharePct)}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-
-              <div className="trends-scatter-cluster__detail">
-                <p className="chart-tip__label">{activePartner.nameFa}</p>
-                <ul className="chart-tip__list">
-                  <li>
-                    <span className="chart-tip__name">سهم شریک</span>
-                    <span className="chart-tip__value">{formatShare(activePartner.sharePct)}</span>
-                  </li>
-                  <li>
-                    <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
-                    <span className="chart-tip__value">
-                      {activeUsd.value} {activeUsd.unit}
-                    </span>
-                  </li>
-                  <li>
-                    <span className="chart-tip__name">رشد بازار شریک</span>
-                    <span
-                      className="chart-tip__value"
-                      dir="ltr"
-                      style={{ color: activeGrowing ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
-                    >
-                      {activePartner.marketGrowthPct > 0 ? '+' : ''}
-                      {activePartner.marketGrowthPct.toLocaleString('fa-IR')}٪
-                    </span>
-                  </li>
-                </ul>
-                <p className="chart-tip__foot">
-                  <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
-                </p>
-              </div>
+              <ClusterZoomSvg
+                countryTotalUsd={country.totalValueUsd}
+                items={cluster.items}
+                width={svgW}
+                hoverIso={clusterHoverIso}
+                onHover={(iso) => {
+                  setClusterHoverIso(iso)
+                  onHoverPartner(iso)
+                }}
+                onSelect={(iso) => {
+                  closeCluster()
+                  onSelectCountry(iso)
+                }}
+              />
             </div>
           )
         })()}

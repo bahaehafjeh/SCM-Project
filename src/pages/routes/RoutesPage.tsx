@@ -202,7 +202,9 @@ export function RoutesPage() {
           </div>
 
           <div className="routes-overlay-ui">
-            <div className="routes-float-side">{sideCards}</div>
+            <div className="routes-float-side routes-float-side--stack">
+              {sideCards}
+            </div>
 
             <div className="routes-bottom-stack">
               <div className="routes-bottom-controls">
@@ -211,7 +213,7 @@ export function RoutesPage() {
                 </div>
               </div>
 
-              <div className={`routes-float-bottom is-${bottomMode}`}>{bottomCards}</div>
+              {bottomCards && <div className={`routes-float-bottom is-${bottomMode}`}>{bottomCards}</div>}
             </div>
           </div>
         </section>

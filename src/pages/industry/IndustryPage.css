@@ -167,14 +167,14 @@
   text-decoration: underline;
 }
 
-/* ── Filter: the same card as «نقشه مسیرها» ── */
+/* ── Filter: unified single-row inline filter card ── */
 .ind-filter {
   position: relative;
   /* Its menus and the month picker open over the cards and their tooltips, under the sticky top bar (20) */
   z-index: 19;
   display: grid;
   gap: var(--s10);
-  padding: var(--space-12) var(--space-16);
+  padding: var(--space-10, 10px) var(--space-16);
   border-radius: var(--rounded-2xl);
   background: var(--color-card);
 }
@@ -193,13 +193,16 @@
 }
 .ind-filter__clear {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-4);
+  margin-inline-start: auto;
   border: 0;
   background: none;
   color: var(--color-muted-foreground);
   font: inherit;
   font-size: 12px;
+  white-space: nowrap;
   cursor: not-allowed;
 }
 .ind-filter__clear.is-on {
@@ -208,36 +211,46 @@
 }
 .ind-filter__title {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-6);
   margin: 0;
   font-size: 13.5px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .ind-filter__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s10);
+  gap: var(--space-10, 10px);
 }
-/* Up to a 1440px screen the three fields share the free width; past it they keep their 1440 size. Reset sits at the far (left) end */
+.ind-filter__row--inline {
+  flex-wrap: nowrap;
+}
+@media (max-width: 1100px) {
+  .ind-filter__row--inline {
+    flex-wrap: wrap;
+  }
+}
+/* Up to a 1440px screen the fields share the free width smoothly in one row */
 .ind-field--sym {
-  flex: 1 1 0;
-  max-width: 360px;
+  flex: 1 1 150px;
+  max-width: 280px;
 }
 .ind-field-wrap--pre {
-  flex: 1 1 0;
-  max-width: 360px;
+  flex: 1 1 140px;
+  max-width: 260px;
 }
 .ind-field-wrap--rng {
-  flex: 1.4 1 0;
-  max-width: 360px;
+  flex: 1.25 1 160px;
+  max-width: 280px;
 }
-/* Fields shrink (their value cut with «…») before the row wraps; each stays at least 150px */
+/* Fields shrink (their value cut with «…») before the row wraps; each stays at least 120px */
 .ind-field--sym,
 .ind-field-wrap--pre,
 .ind-field-wrap--rng {
-  min-width: 150px;
+  min-width: 120px;
 }
 .ind-filter__row .ind-field {
   width: 100%;
@@ -245,8 +258,6 @@
 }
 .ind-filter__row > .seg {
   flex: none;
-  /* Always at the far (left) end of the row */
-  margin-inline-start: auto;
 }
 .ind-field {
   display: flex;
@@ -3764,14 +3775,14 @@ button.ind-field:focus-visible {
   color: var(--color-foreground);
 }
 .ind-cov-fwrap {
-  flex: 0 1 auto;
-  min-width: 200px;
-  max-width: 300px;
+  flex: 1 1 140px;
+  min-width: 130px;
+  max-width: 240px;
 }
 .ind-cov-fwrap > .ind-field {
-  width: auto;
-  min-width: 200px;
-  max-width: 300px;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
 }
 .ind-cov-umenu {
   min-width: max(100%, 200px);

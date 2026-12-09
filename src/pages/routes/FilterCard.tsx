@@ -2,22 +2,39 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown, Filter, Search, SlidersHorizontal, X } from 'lucide-react'
 import { CHOKEPOINTS, COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, ROUTES } from '../../data/routes'
 import type { Mode, Port } from '../../data/routes'
+import { LAST_COMPLETE } from '../../lib/routes/metrics'
 import { GOOD_SLUG } from '../../lib/routes/url'
 import type { RoutesState } from '../../lib/routes/url'
-import { fa } from './format'
+import { fa, persianMonth } from './format'
 
 type Opt = { value: string; label: string }
 const norm = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
 
-/** One filter field: label, value and a chevron; active: blue, and the chevron clears it (§8) */
-function Field({ label, opts, value, onChange, single = false, search = false }: { label: string; opts: Opt[]; value: string[]; onChange: (v: string[]) => void; single?: boolean; search?: boolean }) {
+/** One filter field: label, value and a chevron; active: blue, and the X clears it */
+function Field({
+  label,
+  opts,
+  value,
+  onChange,
+  search = false,
+  placeholder = 'همه',
+  clearable = true,
+}: {
+  label: string
+  opts: Opt[]
+  value: string[]
+  onChange: (v: string[]) => void
+  search?: boolean
+  placeholder?: string
+  clearable?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const id = useId()
-  const active = value.length > 0
+  const active = value.length > 0 && (clearable || value[0] !== 'all')
   const first = opts.find((o) => o.value === value[0])?.label
-  const text = !active ? 'همه' : value.length === 1 ? first : `${first} +${fa(value.length - 1)}`
+  const text = !value.length ? placeholder : first
   useEffect(() => {
     if (!open) return
     const out = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
@@ -30,14 +47,18 @@ function Field({ label, opts, value, onChange, single = false, search = false }:
     }
   }, [open])
   const shown = opts.filter((o) => norm(o.label).includes(norm(q.trim())))
-  const toggle = (v: string) => (single ? (onChange(value[0] === v ? [] : [v]), setOpen(false)) : onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]))
+  const selectOpt = (v: string) => {
+    onChange(clearable && value[0] === v ? [] : [v])
+    setOpen(false)
+    setQ('')
+  }
   return (
     <div className={`rfield ${active ? 'is-active' : ''}`} ref={root}>
       <button type="button" className="rfield__btn" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="rfield__label">{label}</span>
         <span className="rfield__value">{text}</span>
       </button>
-      {active ? (
+      {active && clearable ? (
         <button type="button" className="rfield__clear" aria-label={`برداشتن فیلتر ${label}`} onClick={() => onChange([])}>
           <X size={14} aria-hidden="true" />
         </button>
@@ -52,17 +73,18 @@ function Field({ label, opts, value, onChange, single = false, search = false }:
               <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`جستجوی ${label}…`} aria-label={`جستجوی ${label}`} />
             </label>
           )}
-          <ul role="listbox" aria-multiselectable={!single} aria-label={label}>
-            {shown.map((o) => (
-              <li key={o.value} role="option" aria-selected={value.includes(o.value)}>
-                <button type="button" onClick={() => toggle(o.value)}>
-                  <span className={`rfield__box ${single ? 'is-radio' : ''}`} aria-hidden="true">
-                    {value.includes(o.value) && <Check size={12} />}
-                  </span>
-                  {o.label}
-                </button>
-              </li>
-            ))}
+          <ul role="listbox" aria-label={label}>
+            {shown.map((o) => {
+              const selected = value.includes(o.value)
+              return (
+                <li key={o.value} role="option" aria-selected={selected}>
+                  <button type="button" onClick={() => selectOpt(o.value)}>
+                    <span className="rfield__opt-label">{o.label}</span>
+                    {selected && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
+                  </button>
+                </li>
+              )
+            })}
             {!shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
@@ -87,54 +109,97 @@ const quartileOpts: Opt[] = [
   { value: '1', label: 'چارک ۱ (۲۵٪ کوچک‌ترین)' },
 ]
 
-/** Last month constant for clear reset */
 const LAST = MONTHS[MONTHS.length - 1]
+const periodOpts: Opt[] = [
+  { value: 'all', label: 'کل دوره داده‌های مسیر' },
+  { value: '6m', label: '۶ ماه اخیر' },
+  { value: '3m', label: '۳ ماه کامل اخیر' },
+  ...MONTHS.map((m) => ({ value: `m:${m}`, label: persianMonth(m) })),
+]
 
 /**
- * The filter card (§8): 4 primary dropdowns + «فیلترهای بیشتر» toggle revealing the remaining 4 filters.
+ * The filter bar:
+ * 4 primary filters in order (کالا، کشور مبدأ، کشور مقصد، گلوگاه کاندید)
+ * + a borderless collapsible icon revealing secondary filters.
  */
 export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: Partial<RoutesState>) => void; compact: boolean }) {
   const [sheet, setSheet] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
-  const activeCount = s.via.length + s.mode.length + s.goods.length + s.origin.length
-  const extraCount = s.lp.length + s.up.length + s.dest.length + (s.q ? 1 : 0)
+
+  const periodValue = s.month
+    ? `m:${s.month}`
+    : s.from === MONTHS[0] && s.to === LAST
+      ? 'all'
+      : s.from === MONTHS[Math.max(0, MONTHS.length - 6)] && s.to === LAST
+        ? '6m'
+        : s.from === MONTHS[Math.max(0, LAST_COMPLETE - 2)] && s.to === MONTHS[LAST_COMPLETE]
+          ? '3m'
+          : 'all'
+
+  const setPeriod = (val: string) => {
+    if (val === 'all') set({ from: MONTHS[0], to: LAST, month: null })
+    else if (val === '6m') set({ from: MONTHS[Math.max(0, MONTHS.length - 6)], to: LAST, month: null })
+    else if (val === '3m') set({ from: MONTHS[Math.max(0, LAST_COMPLETE - 2)], to: MONTHS[LAST_COMPLETE], month: null })
+    else if (val.startsWith('m:')) set({ month: val.slice(2) as RoutesState['month'] })
+  }
+
+  const periodActive = s.month !== null || s.from !== MONTHS[0] || s.to !== LAST
+  const activeCount = s.goods.length + s.origin.length + s.dest.length + s.via.length
+  const extraCount = s.mode.length + s.lp.length + s.up.length + (s.q ? 1 : 0) + (periodActive ? 1 : 0)
   const anyActive = activeCount + extraCount + s.form.length > 0
 
   const moreFields = (
     <div className="rfilters__row rfilters__row--more">
+      <Field label="روش حمل‌ونقل" opts={modeOpts} value={s.mode} onChange={(mode) => set({ mode: mode as Mode[] })} />
       <Field label="بندر بارگیری" opts={ports((r) => r.from)} value={s.lp} onChange={(lp) => set({ lp })} search />
       <Field label="بندر تخلیه" opts={ports((r) => r.to)} value={s.up} onChange={(up) => set({ up })} search />
-      <Field label="کشور مقصد" opts={countries((r) => r.destCountry)} value={s.dest} onChange={(dest) => set({ dest })} search />
       <Field
         label="چارک ارزش تجارت"
         opts={quartileOpts}
         value={s.q ? [String(s.q)] : []}
         onChange={(v) => set({ q: v[0] ? (Number(v[0]) as 1 | 2 | 3 | 4) : null })}
-        single
+      />
+      <Field
+        label="بازه زمانی"
+        opts={periodOpts}
+        value={[periodValue]}
+        onChange={(v) => setPeriod(v[0] ?? 'all')}
+        clearable={false}
       />
     </div>
   )
 
-  const fields = (
+  const clearBtn = (
+    <button
+      type="button"
+      className={`rfilters__clear ${anyActive ? 'is-on' : ''}`}
+      disabled={!anyActive}
+      onClick={() => set({ goods: [], origin: [], dest: [], mode: [], from: MONTHS[0], to: LAST, month: null, lp: [], up: [], via: [], q: null, form: [] })}
+    >
+      پاک کردن فیلترها
+    </button>
+  )
+
+  const moreIconBtn = (
+    <button
+      type="button"
+      className={`routes-more-icon ${moreOpen ? 'is-open' : ''} ${extraCount > 0 ? 'has-active' : ''}`}
+      aria-expanded={moreOpen}
+      aria-label="فیلترهای بیشتر"
+      title="فیلترهای بیشتر"
+      onClick={() => setMoreOpen((v) => !v)}
+    >
+      <SlidersHorizontal size={16} aria-hidden="true" />
+      {extraCount > 0 && <span className="routes-more-icon__dot" aria-hidden="true" />}
+    </button>
+  )
+
+  const primaryFields = (
     <>
-      <div className="rfilters__row rfilters__row--with-more">
-        <Field label="گلوگاه کاندید" opts={cpOpts} value={s.via} onChange={(via) => set({ via })} search />
-        <Field label="روش حمل‌ونقل" opts={modeOpts} value={s.mode} onChange={(mode) => set({ mode: mode as Mode[] })} />
-        <Field label="کالا" opts={goodsOpts} value={s.goods} onChange={(goods) => set({ goods })} search />
-        <Field label="کشور مبدأ" opts={countries((r) => r.originCountry)} value={s.origin} onChange={(origin) => set({ origin })} search />
-        <button
-          type="button"
-          className={`routes-more-btn ${moreOpen ? 'is-open' : ''} ${extraCount > 0 ? 'has-active' : ''}`}
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((v) => !v)}
-        >
-          <SlidersHorizontal size={14} aria-hidden="true" />
-          <span>فیلترهای بیشتر</span>
-          {extraCount > 0 && <span className="routes-more-btn__badge">{fa(extraCount)}</span>}
-          <ChevronDown size={14} className="routes-more-btn__chev" aria-hidden="true" />
-        </button>
-      </div>
-      {moreOpen && moreFields}
+      <Field label="کالا" opts={goodsOpts} value={s.goods} onChange={(goods) => set({ goods })} search />
+      <Field label="کشور مبدأ" opts={countries((r) => r.originCountry)} value={s.origin} onChange={(origin) => set({ origin })} search />
+      <Field label="کشور مقصد" opts={countries((r) => r.destCountry)} value={s.dest} onChange={(dest) => set({ dest })} search />
+      <Field label="گلوگاه کاندید" opts={cpOpts} value={s.via} onChange={(via) => set({ via })} search />
     </>
   )
 
@@ -144,14 +209,7 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
         <Filter size={15} aria-hidden="true" />
         فیلترها
       </h2>
-      <button
-        type="button"
-        className={`rfilters__clear ${anyActive ? 'is-on' : ''}`}
-        disabled={!anyActive}
-        onClick={() => set({ goods: [], origin: [], dest: [], mode: [], from: MONTHS[0], to: LAST, lp: [], up: [], via: [], q: null, form: [] })}
-      >
-        پاک کردن فیلترها
-      </button>
+      {clearBtn}
     </div>
   )
 
@@ -168,7 +226,11 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
             <div className="rsheet__scrim" onClick={() => setSheet(false)} aria-hidden="true" />
             <div className="rsheet__body">
               {head}
-              {fields}
+              <div className="rfilters__row rfilters__row--with-more">
+                {primaryFields}
+                {moreIconBtn}
+              </div>
+              {moreOpen && moreFields}
               <div className="rmore__foot">
                 <button type="button" className="abtn abtn--primary abtn--sm" onClick={() => setSheet(false)}>
                   تأیید
@@ -181,10 +243,17 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
     )
 
   return (
-    <section className="rfilters" aria-label="فیلترها">
-      {head}
-      {fields}
+    <section className="rfilters rfilters--inline" aria-label="فیلترها">
+      <div className="rfilters__inline-row">
+        <h2 className="rfilters__inline-title">
+          <Filter size={15} aria-hidden="true" />
+          فیلترها
+        </h2>
+        <div className="rfilters__inline-fields">{primaryFields}</div>
+        {moreIconBtn}
+        <div className="rfilters__inline-clear">{clearBtn}</div>
+      </div>
+      {moreOpen && moreFields}
     </section>
   )
 }
-

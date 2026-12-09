@@ -249,11 +249,6 @@ const FLOW_OPTIONS: { value: TradeFlow; label: string }[] = [
   { value: 'export', label: 'صادرات' },
 ]
 
-const BASIS_OPTIONS: { value: CalcBasis; label: string }[] = [
-  { value: 'value', label: 'ارزش' },
-  { value: 'weight', label: 'وزن' },
-]
-
 export function TrendsFilterCard({
   goods,
   flow,
@@ -263,7 +258,6 @@ export function TrendsFilterCard({
   onBasis,
   onReset,
   compact,
-  basisVariant = 'switch',
 }: {
   goods: string[]
   flow: TradeFlow
@@ -273,7 +267,6 @@ export function TrendsFilterCard({
   onBasis: (basis: CalcBasis) => void
   onReset: () => void
   compact: boolean
-  basisVariant?: 'switch' | 'tabs'
 }) {
   const [sheet, setSheet] = useState(false)
   const activeCount = goods.length + (flow !== 'import' ? 1 : 0) + (basis !== 'value' ? 1 : 0)
@@ -285,43 +278,32 @@ export function TrendsFilterCard({
     </button>
   )
 
-  const fields =
-    basisVariant === 'tabs' ? (
-      <div className="trends-filter-inline-row">
-        {!compact && (
-          <h2 className="trends-filter-inline-title">
-            <Filter size={15} aria-hidden="true" />
-            فیلترها
-          </h2>
-        )}
-        <div className="trends-filter-good">
-          <CommodityField value={goods} onChange={onGoods} />
-        </div>
-        <div className="trends-filter-segs">
-          <SwitchField ariaLabel="جریان تجارت" value={flow} options={FLOW_OPTIONS} onChange={onFlow} />
-          <SwitchField
-            ariaLabel="مبنای نمایش"
-            value={basis}
-            options={[
-              { value: 'value', label: 'بر اساس ارزش' },
-              { value: 'weight', label: 'بر اساس وزن' },
-            ]}
-            onChange={onBasis}
-          />
-        </div>
-        {!compact && <div className="trends-filter-inline-clear">{clearBtn}</div>}
+  const fields = (
+    <div className="trends-filter-inline-row">
+      {!compact && (
+        <h2 className="trends-filter-inline-title">
+          <Filter size={15} aria-hidden="true" />
+          فیلترها
+        </h2>
+      )}
+      <div className="trends-filter-good">
+        <CommodityField value={goods} onChange={onGoods} />
       </div>
-    ) : (
-      <div className="rfilters__row rfilters__row--3">
-        <div className="trends-filter-good">
-          <CommodityField value={goods} onChange={onGoods} />
-        </div>
-        <div className="trends-filter-segs">
-          <SwitchField ariaLabel="جریان تجارت" value={flow} options={FLOW_OPTIONS} onChange={onFlow} />
-          <SwitchField label="مبنای محاسبه" value={basis} options={BASIS_OPTIONS} onChange={onBasis} />
-        </div>
+      <div className="trends-filter-segs">
+        <SwitchField ariaLabel="جریان تجارت" value={flow} options={FLOW_OPTIONS} onChange={onFlow} />
+        <SwitchField
+          ariaLabel="مبنای نمایش"
+          value={basis}
+          options={[
+            { value: 'value', label: 'بر اساس ارزش' },
+            { value: 'weight', label: 'بر اساس وزن' },
+          ]}
+          onChange={onBasis}
+        />
       </div>
-    )
+      {!compact && <div className="trends-filter-inline-clear">{clearBtn}</div>}
+    </div>
+  )
 
   const head = (
     <div className="rfilters__head">
@@ -358,8 +340,7 @@ export function TrendsFilterCard({
     )
 
   return (
-    <section className={`rfilters ${basisVariant === 'tabs' ? 'trends-filters--inline' : ''}`} aria-label="فیلترها">
-      {basisVariant !== 'tabs' && head}
+    <section className="rfilters trends-filters--inline" aria-label="فیلترها">
       {fields}
     </section>
   )
@@ -405,8 +386,20 @@ export function PerformanceFilterCard({
     (countryIso !== defaultIso ? 1 : 0)
   const anyActive = activeCount > 0
 
+  const clearBtn = (
+    <button type="button" className={`rfilters__clear ${anyActive ? 'is-on' : ''}`} disabled={!anyActive} onClick={onReset}>
+      پاک کردن فیلترها
+    </button>
+  )
+
   const fields = (
-    <div className="rfilters__row rfilters__row--3 trends-perf-filters">
+    <div className="trends-filter-inline-row trends-filter-inline-row--perf">
+      {!compact && (
+        <h2 className="trends-filter-inline-title">
+          <Filter size={15} aria-hidden="true" />
+          فیلترها
+        </h2>
+      )}
       <div className="trends-perf-field trends-perf-field--country">
         <CountryField countries={countries} value={countryIso} onChange={onCountry} />
       </div>
@@ -431,6 +424,7 @@ export function PerformanceFilterCard({
           <span className="trends-toggle-pill__thumb" />
         </span>
       </button>
+      {!compact && <div className="trends-filter-inline-clear">{clearBtn}</div>}
     </div>
   )
 
@@ -440,9 +434,7 @@ export function PerformanceFilterCard({
         <Filter size={15} aria-hidden="true" />
         فیلترها
       </h2>
-      <button type="button" className={`rfilters__clear ${anyActive ? 'is-on' : ''}`} disabled={!anyActive} onClick={onReset}>
-        پاک کردن فیلترها
-      </button>
+      {clearBtn}
     </div>
   )
 
@@ -454,7 +446,7 @@ export function PerformanceFilterCard({
           فیلترها{anyActive ? ` (${fa(activeCount)})` : ''}
         </button>
         {sheet && (
-          <div className="rsheet" role="dialog" aria-modal="true" aria-label="فیلترها">
+          <div className="rsheet" role="dialog" aria-modal="true" aria-label="فیلترهای عملکرد تجارت">
             <div className="rsheet__scrim" onClick={() => setSheet(false)} aria-hidden="true" />
             <div className="rsheet__body">
               {head}
@@ -471,8 +463,7 @@ export function PerformanceFilterCard({
     )
 
   return (
-    <section className="rfilters" aria-label="فیلترهای عملکرد تجارت">
-      {head}
+    <section className="rfilters trends-filters--inline" aria-label="فیلترهای عملکرد تجارت">
       {fields}
     </section>
   )

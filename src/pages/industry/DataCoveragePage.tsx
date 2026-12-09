@@ -1046,24 +1046,13 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
         </div>
       ) : (
         <div id="ind-cov-panel-coverage" className="ind-cov-tabbody" role="tabpanel" aria-labelledby="ind-cov-tab-coverage">
-          {/* Site-wide unified filter card matching FilterBar (.ind-filter + .ind-field + .ind-menu + .seg) */}
-          <section className="ind-filter" aria-label="فیلترهای پوشش داده">
-            <div className="ind-filter__head">
+          {/* Site-wide unified single-row inline filter card */}
+          <section className="ind-filter ind-filter--inline" aria-label="فیلترهای پوشش داده">
+            <div ref={filterMenusRef} className="ind-filter__row ind-filter__row--inline ind-cov-frow">
               <h2 className="ind-filter__title">
                 <Funnel size={15} aria-hidden="true" />
-                فیلتر
+                فیلترها
               </h2>
-              <button
-                type="button"
-                className={`ind-filter__clear ${hasActiveFilters ? 'is-on' : ''}`}
-                disabled={!hasActiveFilters}
-                onClick={clearAllFilters}
-              >
-                پاک کردن فیلترها
-              </button>
-            </div>
-
-            <div ref={filterMenusRef} className="ind-filter__row ind-cov-frow">
               {/* Searchable Symbol dropdown matching FilterBar (.ind-pos + .ind-field + .ind-menu) */}
               <div className="ind-pos ind-cov-fwrap">
                 <button
@@ -1412,6 +1401,14 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                   )
                 })()}
               </div>
+              <button
+                type="button"
+                className={`ind-filter__clear ${hasActiveFilters ? 'is-on' : ''}`}
+                disabled={!hasActiveFilters}
+                onClick={clearAllFilters}
+              >
+                پاک کردن فیلترها
+              </button>
             </div>
           </section>
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import Map, { Layer, Marker, Source } from 'react-map-gl/maplibre'
 import type { MapLayerMouseEvent, MapRef } from 'react-map-gl/maplibre'
-import type { FeatureCollection, LineString, Polygon, Position } from 'geojson'
+import type { FeatureCollection, LineString, MultiLineString, Polygon, Position } from 'geojson'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 // MapLibre finds its worker next to its own module; Vite's pre-bundled copy has none there, so the
@@ -48,6 +48,56 @@ const boundsOf = (coords: Position[]): Bounds => {
     [Math.min(...xs), Math.min(...ys)],
     [Math.max(...xs), Math.max(...ys)],
   ]
+}
+
+function wrapLng(lng: number): number {
+  let x = lng
+  while (x > 180) x -= 360
+  while (x < -180) x += 360
+  return x
+}
+
+function splitAntimeridian(coords: Position[]): LineString | MultiLineString {
+  if (coords.length < 2) return { type: 'LineString', coordinates: coords }
+  const parts: Position[][] = []
+  let cur: Position[] = [[wrapLng(coords[0][0]), coords[0][1]]]
+
+  for (let i = 1; i < coords.length; i++) {
+    const x0 = wrapLng(coords[i - 1][0])
+    const y0 = coords[i - 1][1]
+    let x1 = wrapLng(coords[i][0])
+    const y1 = coords[i][1]
+
+    const dx = x1 - x0
+    if (Math.abs(dx) > 180) {
+      x1 += dx > 180 ? -360 : 360
+    }
+
+    if (x1 < -180) {
+      const t = (-180 - x0) / (x1 - x0)
+      const latCross = y0 + (y1 - y0) * t
+      cur.push([-180, latCross])
+      if (cur.length >= 2) parts.push(cur)
+      cur = [
+        [180, latCross],
+        [wrapLng(x1), y1],
+      ]
+    } else if (x1 > 180) {
+      const t = (180 - x0) / (x1 - x0)
+      const latCross = y0 + (y1 - y0) * t
+      cur.push([180, latCross])
+      if (cur.length >= 2) parts.push(cur)
+      cur = [
+        [-180, latCross],
+        [wrapLng(x1), y1],
+      ]
+    } else {
+      cur.push([x1, y1])
+    }
+  }
+  if (cur.length >= 2) parts.push(cur)
+  if (parts.length <= 1) return { type: 'LineString', coordinates: parts[0] ?? coords }
+  return { type: 'MultiLineString', coordinates: parts }
 }
 
 /** A white arrow for the selected route's direction (no glyphs needed) */
@@ -101,6 +151,7 @@ export function MapView(p: MapViewProps) {
   const [center, setCenter] = useState<[number, number]>([GLOBE_CENTER.longitude, GLOBE_CENTER.latitude])
   const [labels, setLabels] = useState<{ iso: string; name: string; lng: number; lat: number }[]>([])
   const [hover, setHover] = useState<{ x: number; y: number; c: CorridorProps } | null>(null)
+  const [cpTip, setCpTip] = useState<{ cp: (typeof CHOKEPOINTS)[number]; x: number; y: number } | null>(null)
   const [pick, setPick] = useState<{ x: number; y: number; routes: string[] } | null>(null)
   const colors = useMemo(dataColors, [])
   // The projection the map starts with is part of the style; later switches wait for the style (below)
@@ -116,7 +167,9 @@ export function MapView(p: MapViewProps) {
 
   const getPad = () => {
     if (typeof window !== 'undefined' && window.innerWidth >= 1100 && p.cardsOpen !== false) {
-      return { top: 64, bottom: 250, left: 24, right: 344 }
+      return selected || p.cp
+        ? { top: 64, bottom: 32, left: 68, right: 416 }
+        : { top: 48, bottom: 48, left: 24, right: 416 }
     }
     return CAMERA_PADDING
   }
@@ -134,17 +187,40 @@ export function MapView(p: MapViewProps) {
         const modes = new Set(x.properties.routes.map((id) => byId.get(id)!.mode))
         // One mode on the whole stretch: its colour; mixed stretches stay the sea colour
         const color = modes.size === 1 ? colors.mode[[...modes][0]] : colors.mode.sea
-        return { ...x, id: i, properties: { ...x.properties, fid: i, w: corridorWidth(x.properties.value, max), color, routesJson: JSON.stringify(x.properties.routes) } }
+        const geometry = p.view === '2d' ? splitAntimeridian(x.geometry.coordinates) : x.geometry
+        return { ...x, id: i, geometry, properties: { ...x.properties, fid: i, w: corridorWidth(x.properties.value, max), color, routesJson: JSON.stringify(x.properties.routes) } }
       }),
-    } as FeatureCollection<LineString>
+    } as FeatureCollection<LineString | MultiLineString>
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.routes, p.f, metric])
+  }, [p.routes, p.f, metric, p.view])
   const zones: FeatureCollection<Polygon> = useMemo(() => ({ type: 'FeatureCollection', features: CHOKEPOINTS.map((c) => ({ type: 'Feature', properties: { id: c.id, color: colors.level[dependencyOf(c).level] }, geometry: c.zone })) }), [colors])
-  const alternatives: FeatureCollection<LineString> = useMemo(() => {
+  const alternatives: FeatureCollection<LineString | MultiLineString> = useMemo(() => {
     const src = selected ? [selected] : p.routes
-    return { type: 'FeatureCollection', features: p.layers.includes('alt') ? src.filter((r) => r.alternative).map((r) => ({ type: 'Feature', properties: { id: r.id }, geometry: r.alternative!.geometry })) : [] }
-  }, [selected, p.routes, p.layers])
-  const selectedFc: FeatureCollection<LineString> = { type: 'FeatureCollection', features: selected ? [{ type: 'Feature', properties: {}, geometry: selected.geometry }] : [] }
+    return {
+      type: 'FeatureCollection',
+      features: p.layers.includes('alt')
+        ? src
+            .filter((r) => r.alternative)
+            .map((r) => ({
+              type: 'Feature',
+              properties: { id: r.id },
+              geometry: p.view === '2d' ? splitAntimeridian(r.alternative!.geometry.coordinates) : r.alternative!.geometry,
+            }))
+        : [],
+    }
+  }, [selected, p.routes, p.layers, p.view])
+  const selectedFc: FeatureCollection<LineString | MultiLineString> = {
+    type: 'FeatureCollection',
+    features: selected
+      ? [
+          {
+            type: 'Feature',
+            properties: {},
+            geometry: p.view === '2d' ? splitAntimeridian(selected.geometry.coordinates) : selected.geometry,
+          },
+        ]
+      : [],
+  }
 
   // ── Country names: the 20 most populous, in Persian, from the local base map ──
   useEffect(() => {
@@ -193,7 +269,8 @@ export function MapView(p: MapViewProps) {
     const opts = { padding: pad, duration: p.view === '3d' ? 1200 : 600 }
     if (selected) {
       const coords = [...selected.geometry.coordinates, ...(p.layers.includes('alt') && selected.alternative ? selected.alternative.geometry.coordinates : [])]
-      m.fitBounds(boundsOf(coords), opts)
+      const crossesAntimeridian = p.view === '2d' && coords.some((pt) => pt[0] < -180 || pt[0] > 180)
+      m.fitBounds(crossesAntimeridian ? WORLD_BOUNDS : boundsOf(coords), opts)
     } else if (p.cp) {
       const c = CHOKEPOINTS.find((x) => x.id === p.cp)!
       const main = [...p.routes]
@@ -201,12 +278,14 @@ export function MapView(p: MapViewProps) {
         .sort((a, b) => b.value - a.value)
         .slice(0, 3)
       const coords: Position[] = [c.lngLat, ...main.flatMap((r) => r.geometry.coordinates)]
-      if (coords.length > 1) m.fitBounds(boundsOf(coords), opts)
+      const crossesAntimeridian = p.view === '2d' && coords.some((pt) => pt[0] < -180 || pt[0] > 180)
+      if (crossesAntimeridian) m.fitBounds(WORLD_BOUNDS, opts)
+      else if (coords.length > 1) m.fitBounds(boundsOf(coords), opts)
       else m.flyTo({ center: c.lngLat, zoom: 4, padding: pad, duration: opts.duration })
     } else if (p.view === '3d') m.flyTo({ center: [GLOBE_CENTER.longitude, GLOBE_CENTER.latitude], zoom: GLOBE_CENTER.zoom, padding: pad, duration: opts.duration })
     else m.fitBounds(WORLD_BOUNDS, opts)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, p.cp, p.route])
+  }, [loaded, p.view, p.cp, p.route])
 
   // The container changes width when the panel opens or closes: resize, do not re-fit
   useEffect(() => {
@@ -259,11 +338,21 @@ export function MapView(p: MapViewProps) {
         mapStyle={style}
         interactiveLayerIds={['corridors']}
         renderWorldCopies={false}
-        cursor={hover ? 'pointer' : 'grab'}
+        cursor={hover || cpTip ? 'pointer' : 'grab'}
         attributionControl={false}
         onLoad={(e) => {
           const m = e.target
           if (!m.hasImage('route-arrow')) m.addImage('route-arrow', arrowImage())
+          m.setTransformConstrain((lngLat, z) => {
+            const isGlobe = m.getProjection()?.type === 'globe'
+            return {
+              center: new maplibregl.LngLat(
+                isGlobe ? lngLat.lng : Math.max(-175, Math.min(175, lngLat.lng)),
+                Math.max(isGlobe ? -82 : -72, Math.min(isGlobe ? 82 : 72, lngLat.lat)),
+              ),
+              zoom: Math.max(0.85, Math.min(8, z)),
+            }
+          })
           const c = m.getCenter()
           setLoaded(true)
           setZoom(m.getZoom())
@@ -344,12 +433,29 @@ export function MapView(p: MapViewProps) {
                 style={{ width: size, height: size, ['--lvl' as string]: colors.level[d.level] }}
                 aria-label={`${c.name}، سهم ${fa1(share)} درصد، وابستگی ${LEVEL_LABEL[d.level]}`}
                 aria-pressed={on}
-                onMouseEnter={() => p.onHoverCp(c.id)}
-                onMouseLeave={() => p.onHoverCp(null)}
-                onFocus={() => p.onHoverCp(c.id)}
-                onBlur={() => p.onHoverCp(null)}
+                onMouseEnter={() => {
+                  const pt = mapRef.current?.project(c.lngLat)
+                  setHover(null)
+                  setCpTip(pt ? { cp: c, x: pt.x, y: pt.y } : null)
+                  p.onHoverCp(c.id)
+                }}
+                onMouseLeave={() => {
+                  setCpTip(null)
+                  p.onHoverCp(null)
+                }}
+                onFocus={() => {
+                  const pt = mapRef.current?.project(c.lngLat)
+                  setHover(null)
+                  setCpTip(pt ? { cp: c, x: pt.x, y: pt.y } : null)
+                  p.onHoverCp(c.id)
+                }}
+                onBlur={() => {
+                  setCpTip(null)
+                  p.onHoverCp(null)
+                }}
                 onClick={(e) => {
                   e.stopPropagation()
+                  setCpTip(null)
                   p.onSelectCp(c.id)
                 }}
               >
@@ -359,20 +465,49 @@ export function MapView(p: MapViewProps) {
                     {fa1(n + 1)}
                   </span>
                 )}
-                <span className="rcp__tip" role="tooltip">
-                  <strong>{c.name}</strong>
-                  <span>
-                    سهم {fa1(share)}٪ · وابستگی {LEVEL_LABEL[d.level]}
-                  </span>
-                </span>
               </button>
             </Marker>
           )
         })}
       </Map>
 
+      {/* Chokepoint marker tooltip matching standard map chart-tip */}
+      {cpTip && !pick && (
+        <div
+          className="rtip chart-tip"
+          dir="rtl"
+          style={{
+            left: Math.max(12, Math.min(cpTip.x + 14, (wrapRef.current?.clientWidth ?? 600) - 248)),
+            top: Math.max(12, Math.min(cpTip.y + 12, (wrapRef.current?.clientHeight ?? 400) - 140)),
+          }}
+          role="tooltip"
+        >
+          <p className="chart-tip__label">{cpTip.cp.name}</p>
+          <ul className="chart-tip__list">
+            <li>
+              <span
+                className="chart-tip__ind chart-tip__ind--dot"
+                style={{ background: colors.level[dependencyOf(cpTip.cp).level] }}
+                aria-hidden="true"
+              />
+              <span className="chart-tip__name">ارزش عبوری</span>
+              <span className="chart-tip__value">{money(cpValue(cpTip.cp, p.f))}</span>
+            </li>
+            <li>
+              <span className="chart-tip__name">سهم و مواجهه</span>
+              <span className="chart-tip__value">
+                {fa1(shareOf(cpTip.cp, p.f))}٪ · {LEVEL_LABEL[dependencyOf(cpTip.cp).level]}
+              </span>
+            </li>
+          </ul>
+          <p className="chart-tip__foot">
+            <MousePointerClick size={13} aria-hidden="true" /> کلیک برای جزئیات گلوگاه
+          </p>
+        </div>
+      )}
+
       {/* Corridor tooltip (§12), clamped cleanly inside stage */}
-      {hover && !pick && (
+      {hover && !cpTip && !pick && (
         <div
           className="rtip chart-tip"
           dir="rtl"

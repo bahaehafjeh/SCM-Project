@@ -30,7 +30,7 @@ export const dataColors = () => ({
   iran: token('--brand-shades-900', '#1e3a8a'),
   level: {
     high: token('--raw-red-600', '#dc2626'),
-    medium: token('--raw-amber-600', '#d97706'),
+    medium: token('--raw-yellow-500', '#eab308'),
     low: token('--raw-neutral-400', '#a3a3a3'),
   } satisfies Record<Level, string>,
   mode: {

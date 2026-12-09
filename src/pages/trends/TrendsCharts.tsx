@@ -89,6 +89,7 @@ export function MonthlyTrendCard({
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const [wrapRef, w] = usePlotWidth(500)
+  const areaGradId = useId()
   const rawVals = series.map((p) => (basis === 'value' ? p.valueUsd : p.weightTonnes))
   const { div, unit } = unitScale(rawVals, basis)
   const scaled = rawVals.map((v) => (v !== null ? v / div : null))
@@ -111,6 +112,10 @@ export function MonthlyTrendCard({
   const yAt = (v: number) => h - padB - (v / yTop) * (h - padT - padB)
 
   const pts = valid.map((p) => `${xAt(p.i).toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ')
+  const areaPath =
+    valid.length >= 2
+      ? `M${xAt(valid[0].i).toFixed(1)},${yAt(0).toFixed(1)} ${valid.map((p) => `L${xAt(p.i).toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ')} L${xAt(valid[valid.length - 1].i).toFixed(1)},${yAt(0).toFixed(1)} Z`
+      : ''
   const hoveredValidIdx = hoverIdx !== null && scaled[hoverIdx] !== null ? hoverIdx : null
   const pinnedIdx =
     hoveredValidIdx === null && highlightMonthIndex !== null && highlightMonthIndex >= 0 && highlightMonthIndex < scaled.length && scaled[highlightMonthIndex] !== null
@@ -174,8 +179,16 @@ export function MonthlyTrendCard({
             )
           })}
 
+          <defs>
+            <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={lineColor} stopOpacity="0.16" />
+              <stop offset="100%" stopColor={lineColor} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
           <line x1={padL} y1={padT} x2={padL} y2={h - padB} stroke="var(--color-border)" strokeWidth="1" />
 
+          {areaPath && <path d={areaPath} fill={`url(#${areaGradId})`} />}
           {pts && <polyline points={pts} fill="none" stroke={lineColor} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />}
 
           {activeIdx !== null && scaled[activeIdx] !== null && (

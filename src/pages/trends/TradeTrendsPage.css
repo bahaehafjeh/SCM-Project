@@ -159,24 +159,19 @@
 }
 
 /* Performance Filter Bar fields & Borderless Toggle Switch */
-.trends-page .trends-perf-filters {
-  flex-wrap: nowrap;
-  gap: var(--space-10, 10px);
+.trends-filter-inline-row--perf .trends-perf-field {
+  flex: 1 1 115px;
+  min-width: 108px;
+  max-width: 195px;
 }
 
-.trends-page .trends-perf-field {
-  flex: 1 1 0;
+.trends-filter-inline-row--perf .trends-perf-field--good {
+  flex: 1.15 1 130px;
   min-width: 120px;
-  max-width: 220px;
+  max-width: 215px;
 }
 
-.trends-page .trends-perf-field--good {
-  flex: 1.15 1 0;
-  min-width: 135px;
-  max-width: 240px;
-}
-
-.trends-page .trends-perf-filters .trends-filter-segs {
+.trends-filter-inline-row--perf .trends-filter-segs {
   flex: 0 0 auto;
 }
 
@@ -1295,12 +1290,23 @@
   cursor: pointer;
 }
 
-.trends-scatter-label {
-  fill: var(--color-foreground);
-  font-size: 10.5px;
-  font-weight: 600;
+.trends-scatter-pt:focus-visible {
+  outline: none;
+}
+
+.trends-scatter-count {
+  font-size: 10px;
+  font-weight: 700;
   font-family: inherit;
   pointer-events: none;
+}
+
+.trends-axis-text--sm {
+  font-size: 9px;
+}
+
+.trends-axis-title--sm {
+  font-size: 9.5px;
 }
 
 .trends-scatter-tip-above {
@@ -1311,11 +1317,11 @@
 
 .trends-scatter-cluster {
   position: absolute;
-  bottom: calc(100% + 8px);
-  z-index: 22;
+  bottom: calc(100% + 6px);
+  z-index: 24;
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: 4px;
+  padding: 9px 10px;
   border: 1px solid var(--color-unofficial-border-1, var(--color-border));
   border-radius: var(--rounded-xl);
   background: var(--color-card);
@@ -1330,14 +1336,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 11.5px;
 }
 
 .trends-scatter-cluster__close {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 0;
   border-radius: var(--rounded-md);
@@ -1351,60 +1357,21 @@
   color: var(--color-foreground);
 }
 
-.trends-scatter-cluster__list {
-  display: grid;
-  gap: 3px;
-  max-height: 112px;
-  overflow-y: auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trends-scatter-cluster__item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-foreground);
-  font: inherit;
-  font-size: 11.5px;
-  text-align: start;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.trends-scatter-cluster__item:hover,
-.trends-scatter-cluster__item.is-active {
-  background: var(--ext-primary-subtle);
-  color: var(--ext-primary-strong);
-  font-weight: 600;
-}
-
-.trends-scatter-cluster__item-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.trends-scatter-cluster__wrap {
+  position: relative;
   min-width: 0;
 }
 
-.trends-scatter-cluster__item-share {
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  direction: ltr;
+.trends-scatter-zoom-tip {
+  z-index: 26;
 }
 
-.trends-scatter-cluster__detail {
-  display: grid;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
-  font-size: 11.5px;
+.trends-scatter-zoom-tip.is-above {
+  transform: translate(-50%, -100%);
+}
+
+.trends-scatter-zoom-tip.is-below {
+  transform: translate(-50%, 0);
 }
 
 /* ── Tablet / Mobile: stack glass cards neatly below the map stage ── */
@@ -1636,16 +1603,16 @@
   }
 }
 
-/* ── Inline Single-Row Filter Bar for Comparison Tabs ── */
+/* ── Inline Single-Row Filter Bar ── */
 .trends-page .trends-filters--inline {
   padding-block: var(--space-10, 10px);
 }
 
 .trends-filter-inline-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--space-12);
+  gap: var(--space-10, 10px);
 }
 
 .trends-filter-inline-title {
@@ -1653,6 +1620,7 @@
   align-items: center;
   gap: var(--space-6);
   margin: 0;
+  flex-shrink: 0;
   color: var(--color-foreground);
   font-size: 13.5px;
   font-weight: 700;
@@ -1660,13 +1628,24 @@
 }
 
 .trends-filter-inline-row .trends-filter-good {
-  flex: 1 1 220px;
-  min-width: 190px;
+  flex: 1 1 200px;
+  min-width: 180px;
   max-width: 280px;
 }
 
 .trends-filter-inline-clear {
+  flex-shrink: 0;
   margin-inline-start: auto;
+}
+
+.trends-filter-inline-clear .rfilters__clear {
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .trends-filter-inline-row {
+    flex-wrap: wrap;
+  }
 }
 
 /* ── Side-Stack Comparison Tab: Segmented Launcher + Single Card Below Side Card ── */

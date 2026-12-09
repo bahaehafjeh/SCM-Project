@@ -118,25 +118,13 @@ export function FilterBar({
   useDismiss(pickerOpen, () => onPicker(false), rngRef, rngBtn)
 
   return (
-    <section className="ind-filter" aria-labelledby="ind-filter-title">
-      <div className="ind-filter__head">
+    <section className="ind-filter ind-filter--inline" aria-labelledby="ind-filter-title">
+      <div className="ind-filter__row ind-filter__row--inline">
         <h2 id="ind-filter-title" className="ind-filter__title">
           <Funnel size={15} aria-hidden="true" />
-          فیلتر
+          فیلترها
         </h2>
-        <button
-          type="button"
-          className={`ind-filter__clear ${dirty ? 'is-on' : ''}`}
-          disabled={!dirty}
-          onClick={() => {
-            setCustom(false)
-            onReset()
-          }}
-        >
-          پاک کردن فیلترها
-        </button>
-      </div>
-      <div className="ind-filter__row">
+
         <div className="ind-field--sym">
           <MenuField label="نماد" value={symbol} options={SYMBOLS.map((s) => ({ id: s, label: s, on: s === symbol }))} onPick={onSymbol} />
         </div>
@@ -188,6 +176,18 @@ export function FilterBar({
         )}
 
         <Seg label="واحد مبلغ" value={unit} onChange={onUnit} options={(['usd', 'mr'] as const).map((u) => ({ value: u, label: UNIT_LABEL[u] }))} />
+
+        <button
+          type="button"
+          className={`ind-filter__clear ${dirty ? 'is-on' : ''}`}
+          disabled={!dirty}
+          onClick={() => {
+            setCustom(false)
+            onReset()
+          }}
+        >
+          پاک کردن فیلترها
+        </button>
       </div>
     </section>
   )

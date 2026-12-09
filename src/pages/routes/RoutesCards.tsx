@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import {
   AlertTriangle,
+  Anchor,
+  ChevronDown,
   ChevronLeft,
+  DollarSign,
+  Globe,
   Info,
-  Link2,
+  Route,
   Table,
   TrendingDown,
   TrendingUp,
@@ -27,9 +31,8 @@ import {
 import type { Filters, Level } from '../../lib/routes/metrics'
 import { GOOD_SLUG } from '../../lib/routes/url'
 import type { RoutesState } from '../../lib/routes/url'
-import { notify } from '../../lib/alertStore'
 import { fa, fa1, fa2, km, money, persianMonth } from './format'
-import { RoutesInfoTip, TransitMonthlyCard } from './RoutesCharts'
+import { ChokepointsPieSection, RoutesInfoTip, TransitMonthlyCard } from './RoutesCharts'
 
 export interface PanelProps {
   s: RoutesState
@@ -44,13 +47,6 @@ export interface PanelProps {
 const short = (name: string) => name.replace(/^بندر\s/, '')
 const pct = (n: number) => `${fa1(n)}٪`
 const uniq = (xs: string[]) => [...new Set(xs)].join('، ')
-
-const copyShareLink = () => {
-  navigator.clipboard?.writeText(window.location.href).then(
-    () => notify('لینک کپی شد'),
-    () => notify('کپی لینک انجام نشد'),
-  )
-}
 
 function Breadcrumbs({
   s,
@@ -140,55 +136,78 @@ export function buildRoutesCards(
 }
 
 // ── 1. Overview Cards ──
-function OverviewRankedCard(p: PanelProps) {
-  const [all, setAll] = useState(false)
-  const ranked = rankedChokepoints(p.f)
-  const max = Math.max(1, ...ranked.map((x) => x.share))
-  const list = p.s.iran ? ranked : all ? ranked : ranked.slice(0, 6)
+function OverviewSideStack({
+  monthlySeries,
+  selectedMonth,
+  onSelectMonth,
+  iran,
+  routes,
+  f,
+  onFilterOrigin,
+  onFilterDest,
+}: {
+  monthlySeries: number[]
+  selectedMonth: Month | null
+  onSelectMonth: (m: Month | null) => void
+  iran: boolean
+  routes: TradeRoute[]
+  f: Filters
+  onFilterOrigin: (iso: string) => void
+  onFilterDest: (iso: string) => void
+}) {
+  const [activeTab, setActiveTab] = useState<'monthly' | 'countries' | null>(null)
 
   return (
-    <section className="routes-glass-card routes-list-card" aria-label="گلوگاه‌ها به ترتیب سهم">
-      <div className="trends-sidecard__head">
-        <div>
-          <h3 className="trends-sidecard__title">
-            {p.s.iran ? 'گلوگاه‌های مسیر ایران' : 'گلوگاه‌ها به ترتیب سهم'}
-          </h3>
-          <span className="trends-eyebrow">برای جزئیات روی هر گلوگاه کلیک کنید</span>
-        </div>
-        {!p.s.iran && ranked.length > 6 && (
-          <button type="button" className="routes-text-btn" onClick={() => setAll((v) => !v)}>
-            {all ? 'کمتر' : `همه (${fa(ranked.length)})`}
-          </button>
-        )}
+    <>
+      <div className="routes-stack-launcher" role="tablist" aria-label="جزئیات تکمیلی جریان‌ها">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'monthly'}
+          className={`routes-stack-tab ${activeTab === 'monthly' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((cur) => (cur === 'monthly' ? null : 'monthly'))}
+        >
+          <TrendingUp size={14} aria-hidden="true" />
+          <span>روند ماهانه</span>
+          <ChevronDown size={13} className="routes-stack-tab__chev" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'countries'}
+          className={`routes-stack-tab ${activeTab === 'countries' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((cur) => (cur === 'countries' ? null : 'countries'))}
+        >
+          <Globe size={14} aria-hidden="true" />
+          <span>کشورهای اصلی</span>
+          <ChevronDown size={13} className="routes-stack-tab__chev" aria-hidden="true" />
+        </button>
       </div>
 
-      <ul className="routes-rank-list">
-        {list.map(({ cp, value, share }) => {
-          const level = dependencyOf(cp).level
-          return (
-            <li key={cp.id}>
-              <button
-                type="button"
-                className={`routes-rank-row ${p.hoverCp === cp.id ? 'is-hover' : ''}`}
-                onMouseEnter={() => p.onHoverCp(cp.id)}
-                onMouseLeave={() => p.onHoverCp(null)}
-                onFocus={() => p.onHoverCp(cp.id)}
-                onBlur={() => p.onHoverCp(null)}
-                onClick={() => p.select({ cp: cp.id, route: null })}
-              >
-                <span className={`rdot rdot--${level}`} aria-hidden="true" />
-                <span className="routes-rank-row__name">{cp.short}</span>
-                <span className="routes-rank-row__track" aria-hidden="true">
-                  <span className={`rbar rbar--${level}`} style={{ width: `${Math.max(5, (share / max) * 100)}%` }} />
-                </span>
-                <span className="routes-rank-row__share">{pct(share)}</span>
-                <span className="routes-rank-row__val">{money(value, false)}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
+      {activeTab && (
+        <div className="routes-stack-panel">
+          {activeTab === 'monthly' ? (
+            <TransitMonthlyCard
+              title="روند ماهانه ارزش جریان‌ها"
+              subtitle={iran ? 'واردات دریایی به بنادر ایران' : 'مجموع ماهانه کل تجارت'}
+              values={monthlySeries}
+              selectedMonth={selectedMonth}
+              onSelectMonth={onSelectMonth}
+              tone="blue"
+              infoText="ارزش عبوری و کل تجارت بر اساس ۱۲ ماه منتهی به آوریل ۲۰۲۶ (ماه پایانی ناقص با خط‌چین)."
+            />
+          ) : (
+            <OverviewCountriesCard
+              routes={routes}
+              f={f}
+              onFilterOrigin={onFilterOrigin}
+              onFilterDest={onFilterDest}
+            />
+          )}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -208,11 +227,10 @@ function OverviewCountriesCard({
   const max = Math.max(1e-9, ...rows.map((r) => r.value))
 
   return (
-    <section className="routes-glass-card routes-bars-card" aria-label="کشورهای اصلی در تجارت‌های انتخاب‌شده">
+    <section className="routes-glass-card routes-bars-card" aria-label="کشورهای اصلی در جریان تجارت جهانی">
       <header className="routes-card-head">
         <div className="routes-card-head__text">
-          <h3 className="routes-card-title">کشورهای اصلی در تجارت‌های انتخاب‌شده</h3>
-          <p className="routes-card-sub">کلیک برای فیلتر روی نقشه</p>
+          <h3 className="routes-card-title">کشورهای اصلی در جریان تجارت جهانی</h3>
         </div>
 
         <div className="routes-mini-seg" role="group" aria-label="نقش کشورها">
@@ -268,20 +286,30 @@ function buildOverviewCards(p: PanelProps) {
   const sideCards = (
     <>
       <section className="routes-glass-card routes-hero-card" aria-label={p.s.iran ? 'خلاصه مسیرهای ایران' : 'خلاصه جریان‌ها'}>
-        <Breadcrumbs s={p.s} select={p.select} />
-
-        {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
-
-        <div className="trends-sidecard__head">
-          <div>
-            <span className="routes-kicker">{p.s.iran ? 'مقصد بندرهای ایران' : 'شبکه جهانی مسیرها'}</span>
-            <h2 className="routes-hero-title">{p.s.iran ? 'به سمت ایران' : 'همهٔ جریان‌ها'}</h2>
+        <div className="routes-hero-head">
+          <div className="routes-card-top">
+            <Breadcrumbs s={p.s} select={p.select} />
+            <div className="routes-head-btns">
+              <button type="button" className="routes-mini-btn" onClick={() => p.onTable('routes')} title="نمای جدول">
+                <Table size={13} aria-hidden="true" />
+                جدول
+              </button>
+            </div>
           </div>
-          {p.s.iran && (
-            <button type="button" className="routes-text-btn" onClick={() => p.set({ iran: false })}>
-              برگشت به جهان
-            </button>
-          )}
+
+          {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
+
+          <div className="trends-sidecard__head">
+            <div>
+              <span className="routes-kicker">{p.s.iran ? 'مقصد بندرهای ایران' : 'شبکه جهانی مسیرها'}</span>
+              <h2 className="routes-hero-title">{p.s.iran ? 'به سمت ایران' : 'همهٔ جریان‌ها'}</h2>
+            </div>
+            {p.s.iran && (
+              <button type="button" className="routes-text-btn" onClick={() => p.set({ iran: false })}>
+                برگشت به جهان
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="routes-orange-banner">
@@ -309,88 +337,76 @@ function buildOverviewCards(p: PanelProps) {
           </div>
         </div>
 
-        <p className="routes-card-note">
-          {fromRoutes
-            ? `محاسبه از ${fa(routes.length)} مسیر نمونهٔ مطابق فیلتر.`
-            : `${money(t.routed)} (${fa(Math.round((t.routed / Math.max(0.1, t.value)) * 100))}٪) مسیر ثبت‌شده دارد.`}
-        </p>
+        <ChokepointsPieSection
+          title={p.s.iran ? 'گلوگاه‌های مسیر ایران' : 'گلوگاه‌ها به ترتیب سهم'}
+          items={ranked.map(({ cp, value, share }) => ({
+            id: cp.id,
+            name: cp.name,
+            short: cp.short,
+            value,
+            share,
+          }))}
+          iran={p.s.iran}
+          hoverCp={p.hoverCp}
+          onHoverCp={p.onHoverCp}
+          onSelectCp={(id) => p.select({ cp: id, route: null })}
+        />
+
+        <div className="routes-hero-insights" aria-label="نکات کلیدی">
+          <div className="routes-dep-box__head">
+            <div>
+              <h3 className="routes-dep-box__title">چه چیزی مهم است</h3>
+              <span className="routes-cp-countries__sub">تمرکز گلوگاه‌ها و تغییرات سه‌ماهه</span>
+            </div>
+          </div>
+
+          {p.s.iran && big && big.share > 60 && (
+            <p className="routes-alert-box" role="note">
+              <AlertTriangle size={14} aria-hidden="true" />
+              <span>
+                {pct(big.share)} واردات دریایی به بنادر ایران از {big.cp.short === 'هرمز' ? 'تنگهٔ هرمز' : big.cp.name} می‌گذرد.
+              </span>
+            </p>
+          )}
+
+          {notes.length > 0 ? (
+            <ul className="routes-insight-list">
+              {notes.map((n) => (
+                <li key={n.kind} className="routes-insight-item">
+                  <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
+                    {n.tone === 'up' ? <TrendingUp size={14} /> : n.tone === 'down' ? <TrendingDown size={14} /> : <Info size={14} />}
+                  </span>
+                  <div className="routes-insight-item__body">
+                    <strong>{n.main}</strong>
+                    <span>{n.sub}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="routes-card-note">با برداشتن فیلترها، خلاصه تغییرات گلوگاه‌ها در ۳ ماه کامل اخیر نمایش داده می‌شود.</p>
+          )}
+        </div>
       </section>
 
-      <OverviewRankedCard {...p} />
-    </>
-  )
-
-  const bottomCards = (
-    <>
-      <TransitMonthlyCard
-        title="روند ماهانه ارزش جریان‌ها"
-        subtitle={p.s.iran ? 'واردات دریایی به بنادر ایران' : 'مجموع ماهانه کل تجارت'}
-        values={monthlySeries}
+      <OverviewSideStack
+        monthlySeries={monthlySeries}
         selectedMonth={p.s.month}
         onSelectMonth={(m) => p.set({ month: m })}
-        tone="blue"
-        infoText="ارزش عبوری و کل تجارت بر اساس ۱۲ ماه منتهی به آوریل ۲۰۲۶ (ماه پایانی ناقص با خط‌چین)."
-      />
-
-      <OverviewCountriesCard
+        iran={p.s.iran}
         routes={routes}
         f={p.f}
         onFilterOrigin={(c) => p.set({ origin: [c] })}
         onFilterDest={(c) => p.set({ dest: [c] })}
       />
-
-      <section className="routes-glass-card routes-insights-card" aria-label="نکات کلیدی">
-        <header className="routes-card-head">
-          <div className="routes-card-head__text">
-            <h3 className="routes-card-title">چه چیزی مهم است</h3>
-            <p className="routes-card-sub">تمرکز گلوگاه‌ها و تغییرات سه‌ماهه</p>
-          </div>
-          <div className="routes-head-btns">
-            <button type="button" className="routes-mini-btn" onClick={() => p.onTable('routes')} title="نمای جدول">
-              <Table size={13} aria-hidden="true" />
-              جدول
-            </button>
-            <button type="button" className="routes-mini-btn" onClick={copyShareLink} title="کپی لینک">
-              <Link2 size={13} aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-
-        {p.s.iran && big && big.share > 60 && (
-          <p className="routes-alert-box" role="note">
-            <AlertTriangle size={14} aria-hidden="true" />
-            <span>
-              {pct(big.share)} واردات دریایی به بنادر ایران از {big.cp.short === 'هرمز' ? 'تنگهٔ هرمز' : big.cp.name} می‌گذرد.
-            </span>
-          </p>
-        )}
-
-        {notes.length > 0 ? (
-          <ul className="routes-insight-list">
-            {notes.map((n) => (
-              <li key={n.kind} className="routes-insight-item">
-                <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
-                  {n.tone === 'up' ? <TrendingUp size={15} /> : n.tone === 'down' ? <TrendingDown size={15} /> : <Info size={15} />}
-                </span>
-                <div className="routes-insight-item__body">
-                  <strong>{n.main}</strong>
-                  <span>{n.sub}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="routes-card-note">با برداشتن فیلترها، خلاصه تغییرات گلوگاه‌ها در ۳ ماه کامل اخیر نمایش داده می‌شود.</p>
-        )}
-      </section>
     </>
   )
 
-  return { sideCards, bottomCards, bottomMode: 'overview' as const }
+  return { sideCards, bottomCards: null, bottomMode: 'overview' as const }
 }
 
 // ── 2. Chokepoint Cards ──
-function ChokepointCountriesCard({
+function ChokepointCountriesSection({
   through,
   f,
   bd,
@@ -429,13 +445,12 @@ function ChokepointCountriesCard({
   }
 
   return (
-    <section className="routes-glass-card routes-bars-card" aria-label="کشورها و کالاهای مرتبط">
-      <header className="routes-card-head">
-        <div className="routes-card-head__text">
-          <h3 className="routes-card-title">
+    <div className="routes-cp-countries">
+      <div className="routes-voyage-countries__head">
+        <div>
+          <span className="routes-dep-box__title">
             {mode === 'origin' ? 'کشورهای مبدأ مرتبط' : mode === 'dest' ? 'کشورهای مقصد مرتبط' : 'کالاهای عبوری اصلی'}
-          </h3>
-          <p className="routes-card-sub">کلیک برای فیلتر روی نقشه</p>
+          </span>
         </div>
 
         <div className="routes-mini-seg" role="group" aria-label="تفکیک گلوگاه">
@@ -449,7 +464,7 @@ function ChokepointCountriesCard({
             کالا
           </button>
         </div>
-      </header>
+      </div>
 
       {rows.length > 0 ? (
         <ul className="routes-bar-list">
@@ -468,7 +483,109 @@ function ChokepointCountriesCard({
       ) : (
         <p className="routes-card-note">داده‌ای با فیلترهای فعلی برای نمایش وجود ندارد.</p>
       )}
-    </section>
+    </div>
+  )
+}
+
+function ChokepointSideStack({
+  cp,
+  monthlySeries,
+  selectedMonth,
+  onSelectMonth,
+  shownRoutes,
+  remainingRoutes,
+  f,
+  onSelectRoute,
+  onTable,
+}: {
+  cp: Chokepoint
+  monthlySeries: number[]
+  selectedMonth: Month | null
+  onSelectMonth: (m: Month | null) => void
+  shownRoutes: TradeRoute[]
+  remainingRoutes: number
+  f: Filters
+  onSelectRoute: (id: string) => void
+  onTable: () => void
+}) {
+  const [activeTab, setActiveTab] = useState<'monthly' | 'routes' | null>(null)
+
+  return (
+    <>
+      <div className="routes-stack-launcher" role="tablist" aria-label="نمودارها و مسیرهای گلوگاه">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'monthly'}
+          className={`routes-stack-tab ${activeTab === 'monthly' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((cur) => (cur === 'monthly' ? null : 'monthly'))}
+        >
+          <TrendingUp size={14} aria-hidden="true" />
+          <span>روند ماهانه</span>
+          <ChevronDown size={13} className="routes-stack-tab__chev" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'routes'}
+          className={`routes-stack-tab ${activeTab === 'routes' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((cur) => (cur === 'routes' ? null : 'routes'))}
+        >
+          <Route size={14} aria-hidden="true" />
+          <span>مسیرهای عبوری</span>
+          <ChevronDown size={13} className="routes-stack-tab__chev" aria-hidden="true" />
+        </button>
+      </div>
+
+      {activeTab && (
+        <div className="routes-stack-panel">
+          {activeTab === 'monthly' ? (
+            <TransitMonthlyCard
+              title="روند ماهانه ارزش عبوری"
+              subtitle={`${cp.name} · ${persianMonth(MONTHS[0])} تا ${persianMonth(MONTHS[MONTHS.length - 1])}`}
+              values={monthlySeries}
+              selectedMonth={selectedMonth}
+              onSelectMonth={onSelectMonth}
+              tone="orange"
+              infoText="ارزش ماهانه تجارت‌های عبوری از این گلوگاه؛ کلیک روی هر ماه فیلتر زمانی نقشه را تنظیم می‌کند."
+            />
+          ) : (
+            <section className="routes-glass-card routes-routes-card" aria-label="مسیرهای عبوری">
+              <header className="routes-card-head">
+                <div className="routes-card-head__text">
+                  <h3 className="routes-card-title">مسیرهای عبوری</h3>
+                  <p className="routes-card-sub">برای مشاهده مسیر روی نقشه کلیک کنید</p>
+                </div>
+              </header>
+
+              <ul className="routes-transit-list">
+                {shownRoutes.map((r) => (
+                  <li key={r.id}>
+                    <button type="button" className="routes-transit-row" onClick={() => onSelectRoute(r.id)}>
+                      <span className="routes-transit-row__tick" aria-hidden="true" />
+                      <span className="routes-transit-row__name">
+                        {short(r.from.name)} ← {short(r.to.name)}
+                        <span className="routes-transit-row__meta"> ({r.goods[0].name})</span>
+                      </span>
+                      <span className="routes-transit-row__val">{money(routeValue(r, f))}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+
+              {remainingRoutes > 0 && (
+                <button type="button" className="routes-more-table-btn" onClick={onTable}>
+                  <Table size={13} aria-hidden="true" />
+                  <span>مشاهده {fa(remainingRoutes)} مسیر دیگر در جدول</span>
+                  <ChevronLeft size={13} aria-hidden="true" />
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -495,18 +612,51 @@ function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
 
   const sideCards = (
     <>
-      <section className="routes-glass-card routes-hero-card" aria-label={`جزئیات ${cp.name}`}>
-        <Breadcrumbs s={p.s} cp={cp} select={p.select} />
+      <section className="routes-glass-card routes-hero-card routes-hero-card--cp" aria-label={`جزئیات ${cp.name}`}>
+        <div className="routes-hero-head">
+          <Breadcrumbs s={p.s} cp={cp} select={p.select} />
 
-        {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
+          {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
 
-        <div className="routes-cp-header">
-          <h2 className="routes-hero-title">{cp.name}</h2>
-          <ExposureTag level={d.level} />
+          <div className="routes-cp-header">
+            <div className="routes-cp-title-wrap">
+              <h2 className="routes-hero-title">{cp.name}</h2>
+              <div className="routes-specs-wrap routes-cp-info-wrap">
+                <button type="button" className="routes-cp-info-btn" aria-label="مشخصات گلوگاه" aria-describedby="cp-specs-pop">
+                  <Info size={14} aria-hidden="true" />
+                </button>
+                <div className="routes-specs-pop" id="cp-specs-pop" role="tooltip">
+                  <p className="routes-specs-pop__title">مشخصات</p>
+                  <dl className="routes-specs-pop__list">
+                    <div>
+                      <dt>مبنای ارتباط</dt>
+                      <dd>عبور ثبت‌شده در مسیر تجارت</dd>
+                    </div>
+                    <div>
+                      <dt>تجارت‌های دارای ارزش معتبر</dt>
+                      <dd>{fa(tradesN)}</dd>
+                    </div>
+                    <div>
+                      <dt>ابعاد جغرافیایی تأییدشده</dt>
+                      <dd>در داده‌ها موجود نیست</dd>
+                    </div>
+                    <div>
+                      <dt>سهم از تجارت جهانی</dt>
+                      <dd>از این مجموعه داده قابل محاسبه نیست</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+            <ExposureTag level={d.level} />
+          </div>
         </div>
 
         <div className="routes-orange-banner">
-          <span className="routes-orange-banner__label">ارزش عبوری</span>
+          <span className="routes-orange-banner__label">
+            <DollarSign size={14} aria-hidden="true" />
+            <span>ارزش عبوری</span>
+          </span>
           <strong className="routes-orange-banner__val">
             {fa1(Math.round(value * 10) / 10)} <span className="routes-orange-banner__unit">میلیارد دلار</span>
           </strong>
@@ -538,107 +688,37 @@ function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
             <strong className="trends-kpi-tile__val routes-kpi-val--sm">{fa(tradesN)}</strong>
           </div>
         </div>
+
+        <ChokepointCountriesSection
+          through={through}
+          f={p.f}
+          bd={bd}
+          fromRoutes={fromRoutes}
+          onFilterOrigin={(c) => p.set({ origin: [c] })}
+          onFilterDest={(c) => p.set({ dest: [c] })}
+          onFilterGood={(slug) => p.set({ goods: [slug] })}
+        />
       </section>
 
-      <section className="routes-glass-card routes-compact-card" aria-label="جایگزین و مشخصات گلوگاه">
-        {cp.alt && (
-          <p className="routes-alt-note">
-            <strong>مسیر جایگزین:</strong> {cp.alt}
-          </p>
-        )}
-
-        <div className="routes-mini-actions">
-          <div className="routes-specs-wrap">
-            <button type="button" className="abtn abtn--secondary abtn--sm routes-specs-btn" aria-describedby="cp-specs-pop">
-              <Info size={14} aria-hidden="true" />
-              مشخصات
-            </button>
-            <div className="routes-specs-pop" id="cp-specs-pop" role="tooltip">
-              <p className="routes-specs-pop__title">مشخصات</p>
-              <dl className="routes-specs-pop__list">
-                <div>
-                  <dt>مبنای ارتباط</dt>
-                  <dd>عبور ثبت‌شده در مسیر تجارت</dd>
-                </div>
-                <div>
-                  <dt>تجارت‌های دارای ارزش معتبر</dt>
-                  <dd>{fa(tradesN)}</dd>
-                </div>
-                <div>
-                  <dt>ابعاد جغرافیایی تأییدشده</dt>
-                  <dd>در داده‌ها موجود نیست</dd>
-                </div>
-                <div>
-                  <dt>سهم از تجارت جهانی</dt>
-                  <dd>از این مجموعه داده قابل محاسبه نیست</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        </div>
-      </section>
-    </>
-  )
-
-  const bottomCards = (
-    <>
-      <TransitMonthlyCard
-        title="روند ماهانه ارزش عبوری"
-        subtitle={`${cp.name} · ${persianMonth(MONTHS[0])} تا ${persianMonth(MONTHS[MONTHS.length - 1])}`}
-        values={monthlySeries}
+      <ChokepointSideStack
+        key={cp.id}
+        cp={cp}
+        monthlySeries={monthlySeries}
         selectedMonth={p.s.month}
         onSelectMonth={(m) => p.set({ month: m })}
-        tone="orange"
-        infoText="ارزش ماهانه تجارت‌های عبوری از این گلوگاه؛ کلیک روی هر ماه فیلتر زمانی نقشه را تنظیم می‌کند."
-      />
-
-      <section className="routes-glass-card routes-routes-card" aria-label="مسیرهای عبوری">
-        <header className="routes-card-head">
-          <div className="routes-card-head__text">
-            <h3 className="routes-card-title">مسیرهای عبوری</h3>
-            <p className="routes-card-sub">برای مشاهده مسیر روی نقشه کلیک کنید</p>
-          </div>
-          {remainingRoutes > 0 && (
-            <button type="button" className="routes-text-btn" onClick={() => p.onTable('routes')}>
-              +{fa(remainingRoutes)} مسیر دیگر
-            </button>
-          )}
-        </header>
-
-        <ul className="routes-transit-list">
-          {shownRoutes.map((r) => (
-            <li key={r.id}>
-              <button type="button" className="routes-transit-row" onClick={() => p.select({ route: r.id })}>
-                <span className="routes-transit-row__tick" aria-hidden="true" />
-                <span className="routes-transit-row__name">
-                  {short(r.from.name)} ← {short(r.to.name)}
-                </span>
-                <span className="routes-transit-row__meta">{r.goods[0].name}</span>
-                <span className="routes-transit-row__val">{money(routeValue(r, p.f))}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <ChokepointCountriesCard
-        through={through}
+        shownRoutes={shownRoutes}
+        remainingRoutes={remainingRoutes}
         f={p.f}
-        bd={bd}
-        fromRoutes={fromRoutes}
-        onFilterOrigin={(c) => p.set({ origin: [c] })}
-        onFilterDest={(c) => p.set({ dest: [c] })}
-        onFilterGood={(slug) => p.set({ goods: [slug] })}
+        onSelectRoute={(id) => p.select({ route: id })}
+        onTable={() => p.onTable('routes')}
       />
     </>
   )
 
-  return { sideCards, bottomCards, bottomMode: 'chokepoint' as const }
+  return { sideCards, bottomCards: null, bottomMode: 'chokepoint' as const }
 }
 
 // ── 3. Route Cards ──
-const listFa = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join('، ')} و ${xs[xs.length - 1]}`)
-
 function RouteVoyageAndCountriesCard({
   r,
   cpIds,
@@ -662,39 +742,82 @@ function RouteVoyageAndCountriesCard({
   const activeCountry = role === 'dest' ? destName : originName
 
   return (
-    <section className="routes-glass-card routes-voyage-card" aria-label="مسیر و گلوگاه‌های عبوری">
+    <section className="routes-glass-card routes-voyage-card" aria-label="مسیر و گلوگاه‌های کاندید عبوری">
       <header className="routes-card-head">
         <div className="routes-card-head__text">
-          <h3 className="routes-card-title">مسیر و گلوگاه‌های عبوری</h3>
-          <p className="routes-card-sub">ترتیب بنادر و گلوگاه‌های کاندید در سفر</p>
+          <h3 className="routes-card-title">مسیر و گلوگاه‌های کاندید عبوری</h3>
+          <p className="routes-card-sub">ترتیب عبور، امتیاز مواجهه و کلیک برای مشاهده گلوگاه</p>
         </div>
         <span className="routes-card-unit">{km(r.km)}</span>
       </header>
 
-      <ol className="rstrip">
-        <li className="rstrip__port" title={`${r.from.name} · ${r.from.code}`}>
-          <span className="rstrip__sq" aria-hidden="true" />
-          <span>{short(r.from.name)}</span>
+      <div className="routes-vtimeline__cols">
+        <span>نقطه عبور</span>
+        <span className="routes-vtimeline__cols-score">
+          امتیاز مواجهه
+          <RoutesInfoTip text="امتیاز مواجهه (۰ تا ۱۰۰) میزان حساسیت و تمرکز ریسک در عبور از این گلوگاه را نشان می‌دهد." />
+        </span>
+      </div>
+
+      <ol className="routes-vtimeline">
+        <li className="routes-vtimeline__stop routes-vtimeline__stop--port" title={`${r.from.name} · ${r.from.code}`}>
+          <span className="routes-vtimeline__rail" aria-hidden="true">
+            <span className="routes-vtimeline__port-icon">
+              <Anchor size={11} />
+            </span>
+          </span>
+          <div className="routes-vtimeline__port-row">
+            <span className="routes-vtimeline__label">
+              <strong className="routes-vtimeline__name">{short(r.from.name)}</strong>
+              <span className="routes-vtimeline__sub"> ({originName})</span>
+            </span>
+            <span className="routes-vtimeline__tag">مبدأ</span>
+          </div>
         </li>
-        {cpIds.map((id, i) => {
-          const c = chokepointById(id)!
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                className={`rstrip__cp rstrip__cp--${dependencyOf(c).level}`}
-                onClick={() => onSelectCp(id)}
-                aria-label={`${i + 1}. ${c.name}`}
-              >
-                <span className="rstrip__n">{fa(i + 1)}</span>
-                <span>{c.short}</span>
-              </button>
-            </li>
-          )
-        })}
-        <li className="rstrip__port" title={`${r.to.name} · ${r.to.code}`}>
-          <span className="rstrip__sq" aria-hidden="true" />
-          <span>{short(r.to.name)}</span>
+
+        {cpIds.length > 0 ? (
+          cpIds.map((id, i) => {
+            const c = chokepointById(id)!
+            const dep = dependencyOf(c)
+            return (
+              <li key={id} className="routes-vtimeline__stop">
+                <button
+                  type="button"
+                  className={`routes-vtimeline__cp is-${dep.level}`}
+                  onClick={() => onSelectCp(id)}
+                  aria-label={`${i + 1}. ${c.name} · امتیاز مواجهه ${fa(dep.score)} درصد`}
+                >
+                  <span className="routes-vtimeline__rail" aria-hidden="true">
+                    <span className="routes-vtimeline__num">{fa(i + 1)}</span>
+                  </span>
+                  <span className="routes-vtimeline__cp-name">{c.name}</span>
+                  <span className="routes-vtimeline__score">{fa(dep.score)}٪</span>
+                </button>
+              </li>
+            )
+          })
+        ) : (
+          <li className="routes-vtimeline__stop routes-vtimeline__stop--empty">
+            <span className="routes-vtimeline__rail" aria-hidden="true">
+              <span className="routes-vtimeline__dot" />
+            </span>
+            <span className="routes-vtimeline__empty-note">گلوگاه کاندیدی در این مسیر ثبت نشده است.</span>
+          </li>
+        )}
+
+        <li className="routes-vtimeline__stop routes-vtimeline__stop--port" title={`${r.to.name} · ${r.to.code}`}>
+          <span className="routes-vtimeline__rail" aria-hidden="true">
+            <span className="routes-vtimeline__port-icon is-dest">
+              <Anchor size={11} />
+            </span>
+          </span>
+          <div className="routes-vtimeline__port-row">
+            <span className="routes-vtimeline__label">
+              <strong className="routes-vtimeline__name">{short(r.to.name)}</strong>
+              <span className="routes-vtimeline__sub"> ({destName})</span>
+            </span>
+            <span className="routes-vtimeline__tag">مقصد</span>
+          </div>
         </li>
       </ol>
 
@@ -713,18 +836,87 @@ function RouteVoyageAndCountriesCard({
 
         <button
           type="button"
-          className="routes-bar-row"
+          className="routes-country-kv-row"
           onClick={() => (role === 'dest' ? onFilterDest(r.destCountry) : onFilterOrigin(r.originCountry))}
           title="فیلتر روی این کشور"
         >
-          <span className="routes-bar-row__name">{activeCountry}</span>
-          <span className="routes-bar-row__track" aria-hidden="true">
-            <span className="routes-bar-row__fill routes-bar-row__fill--slate" style={{ width: '100%' }} />
-          </span>
-          <span className="routes-bar-row__val">{money(value)}</span>
+          <span className="routes-country-kv-row__name">{activeCountry}</span>
+          <span className="routes-country-kv-row__val">{money(value)}</span>
         </button>
       </div>
     </section>
+  )
+}
+
+function RouteSideStack({
+  p,
+  r,
+  value,
+  originName,
+  destName,
+}: {
+  p: PanelProps
+  r: TradeRoute
+  value: number
+  originName: string
+  destName: string
+}) {
+  const [activeTab, setActiveTab] = useState<'monthly' | 'voyage' | null>(null)
+
+  return (
+    <>
+      <div className="routes-stack-launcher" role="tablist" aria-label="جزئیات تکمیلی مسیر">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'monthly'}
+          className={`routes-stack-tab ${activeTab === 'monthly' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((cur) => (cur === 'monthly' ? null : 'monthly'))}
+        >
+          <TrendingUp size={14} aria-hidden="true" />
+          <span>روند ماهانه</span>
+          <ChevronDown size={13} className="routes-stack-tab__chev" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'voyage'}
+          className={`routes-stack-tab ${activeTab === 'voyage' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((cur) => (cur === 'voyage' ? null : 'voyage'))}
+        >
+          <Route size={14} aria-hidden="true" />
+          <span>مسیر و گلوگاه‌ها</span>
+          <ChevronDown size={13} className="routes-stack-tab__chev" aria-hidden="true" />
+        </button>
+      </div>
+
+      {activeTab && (
+        <div className="routes-stack-panel">
+          {activeTab === 'monthly' ? (
+            <TransitMonthlyCard
+              title="روند ماهانه ارزش مسیر"
+              subtitle={`${short(r.from.name)} ← ${short(r.to.name)}`}
+              values={r.monthly}
+              selectedMonth={p.s.month}
+              onSelectMonth={(m) => p.set({ month: m })}
+              tone="orange"
+            />
+          ) : (
+            <RouteVoyageAndCountriesCard
+              r={r}
+              cpIds={r.chokepoints}
+              value={value}
+              originName={originName}
+              destName={destName}
+              onSelectCp={(id) => p.select({ cp: id, route: null })}
+              onFilterOrigin={(iso) => p.set({ origin: [iso] })}
+              onFilterDest={(iso) => p.set({ dest: [iso] })}
+            />
+          )}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -736,28 +928,25 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
   const cargoForms = uniq(r.goods.map((g) => g.form))
   const vesselPatterns = uniq(r.goods.map((g) => g.vessel))
 
-  const routeCps = r.chokepoints
-    .map((id) => chokepointById(id))
-    .filter((c): c is Chokepoint => Boolean(c))
-
   const sideCards = (
     <>
-      <section className="routes-glass-card routes-hero-card" aria-label={`جزئیات مسیر ${r.from.name} به ${r.to.name}`}>
-        <Breadcrumbs s={p.s} cp={cp} route={r} select={p.select} />
+      <section className="routes-glass-card routes-hero-card routes-hero-card--route" aria-label={`جزئیات مسیر ${r.from.name} به ${r.to.name}`}>
+        <div className="routes-hero-head">
+          <Breadcrumbs s={p.s} cp={cp} route={r} select={p.select} />
 
-        {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
+          {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
 
-        <div>
-          <p className="routes-kicker">
-            مسیر تجارت · {originName} ← {destName}
-          </p>
           <h2 className="routes-hero-title">
-            {short(r.from.name)} ← {short(r.to.name)}
+            {short(r.from.name)} <span className="routes-hero-title__country">({originName})</span> ← {short(r.to.name)}{' '}
+            <span className="routes-hero-title__country">({destName})</span>
           </h2>
         </div>
 
         <div className="routes-orange-banner">
-          <span className="routes-orange-banner__label">ارزش مسیر</span>
+          <span className="routes-orange-banner__label">
+            <DollarSign size={14} aria-hidden="true" />
+            <span>ارزش تجارت</span>
+          </span>
           <strong className="routes-orange-banner__val">
             {fa2(Math.round(value * 100) / 100)} <span className="routes-orange-banner__unit">میلیارد دلار</span>
           </strong>
@@ -769,150 +958,66 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
             <strong className="trends-kpi-tile__val routes-kpi-val--sm">{fa(r.trades)}</strong>
           </div>
           <div className="trends-kpi-tile">
-            <span className="trends-kpi-tile__label">ماه فعال</span>
-            <strong className="trends-kpi-tile__val routes-kpi-val--sm">{fa(r.activeMonths)}</strong>
-            <span className="trends-kpi-tile__unit">از {fa(MONTHS.length)} ماه</span>
-          </div>
-          <div className="trends-kpi-tile">
             <span className="trends-kpi-tile__label">وزن معتبر</span>
             <strong className="trends-kpi-tile__val routes-kpi-val--sm">{fa2(r.tonnes)}</strong>
             <span className="trends-kpi-tile__unit">میلیون تن</span>
           </div>
+          <div className="trends-kpi-tile" title={km(r.km)}>
+            <span className="trends-kpi-tile__label">مسافت</span>
+            <strong className="trends-kpi-tile__val routes-kpi-val--sm">{fa(Math.round(r.km / 100) * 100)}</strong>
+            <span className="trends-kpi-tile__unit">کیلومتر</span>
+          </div>
         </div>
 
-        {routeCps.length > 0 && (
-          <div className="routes-dep-box">
-            <div className="routes-dep-box__head">
-              <span className="routes-dep-box__title">گلوگاه‌های کاندید این مسیر</span>
-              <span className="routes-card-unit">امتیاز مواجهه</span>
+        <div className="routes-dep-box routes-dep-box--borderless">
+          <div className="routes-dep-box__head">
+            <span className="routes-dep-box__title">مشخصات مسیر</span>
+          </div>
+
+          <div className="routes-specs-rows routes-specs-rows--route">
+            <div>
+              <span>کشور مبدأ</span>
+              <strong>{originName}</strong>
             </div>
-            <ul className="routes-route-cps">
-              {routeCps.map((c) => {
-                const dep = dependencyOf(c)
-                return (
-                  <li key={c.id}>
-                    <button type="button" className="routes-route-cp-row" onClick={() => p.select({ cp: c.id, route: null })}>
-                      <span className={`rdot rdot--${dep.level}`} aria-hidden="true" />
-                      <span className="routes-route-cp-row__name">{c.name}</span>
-                      <span className="routes-route-cp-row__track" aria-hidden="true">
-                        <span className={`rbar rbar--${dep.level}`} style={{ width: `${dep.score}%` }} />
-                      </span>
-                      <span className="routes-route-cp-row__val">{fa(dep.score)}٪</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      <section className="routes-glass-card routes-compact-card" aria-label="مشخصات مسیر و جایگزین">
-        <div className="routes-dep-box__head">
-          <span className="routes-dep-box__title">مشخصات مسیر</span>
-          <span className="routes-card-unit">
-            {MODE_LABEL[r.mode]}
-            {r.modeEstimated ? ' (برآورد)' : ''}
-          </span>
-        </div>
-
-        <div className="routes-specs-rows">
-          <div>
-            <span>مسافت</span>
-            <strong>{km(r.km)}</strong>
-          </div>
-          <div>
-            <span>بندر بارگیری</span>
-            <strong dir="ltr">
-              {short(r.from.name)} ({r.from.code})
-            </strong>
-          </div>
-          <div>
-            <span>بندر تخلیه</span>
-            <strong dir="ltr">
-              {short(r.to.name)} ({r.to.code})
-            </strong>
-          </div>
-          <div>
-            <span>کالاها</span>
-            <strong>{goodsNames}</strong>
-          </div>
-          <div>
-            <span>شکل محموله</span>
-            <strong>{cargoForms}</strong>
-          </div>
-          <div>
-            <span>الگوی شناور</span>
-            <strong>{vesselPatterns}</strong>
+            <div>
+              <span>کشور مقصد</span>
+              <strong>{destName}</strong>
+            </div>
+            <div>
+              <span>بندر بارگیری</span>
+              <strong>
+                {short(r.from.name)} <span dir="ltr">({r.from.code})</span>
+              </strong>
+            </div>
+            <div>
+              <span>بندر تخلیه</span>
+              <strong>
+                {short(r.to.name)} <span dir="ltr">({r.to.code})</span>
+              </strong>
+            </div>
+            <div>
+              <span>روش حمل</span>
+              <strong>{r.modeEstimated ? `احتمالاً ${MODE_LABEL[r.mode]}` : MODE_LABEL[r.mode]}</strong>
+            </div>
+            <div>
+              <span>شکل محموله</span>
+              <strong>{cargoForms}</strong>
+            </div>
+            <div>
+              <span>الگوی شناور</span>
+              <strong>{vesselPatterns}</strong>
+            </div>
+            <div>
+              <span>کالاها</span>
+              <strong>{goodsNames}</strong>
+            </div>
           </div>
         </div>
-
-        {r.alternative ? (
-          <p className="routes-alt-note">
-            <strong>مسیر جایگزین ({r.alternative.via}):</strong> {km(r.alternative.km)} ({fa(r.alternative.extraKm)}+) · حدود{' '}
-            {fa(r.alternative.extraDays)} روز بیشتر · بدون {listFa(r.alternative.skips.map((x) => chokepointById(x)!.short))}
-          </p>
-        ) : (
-          <p className="routes-card-note">برای این مسیر جایگزین دریایی کوتاه‌تری در مدل ثبت نشده است.</p>
-        )}
       </section>
+
+      <RouteSideStack key={r.id} p={p} r={r} value={value} originName={originName} destName={destName} />
     </>
   )
 
-  const bottomCards = (
-    <>
-      <TransitMonthlyCard
-        title="روند ماهانه ارزش مسیر"
-        subtitle={`${short(r.from.name)} ← ${short(r.to.name)}`}
-        values={r.monthly}
-        selectedMonth={p.s.month}
-        onSelectMonth={(m) => p.set({ month: m })}
-        tone="orange"
-      />
-
-      <RouteVoyageAndCountriesCard
-        r={r}
-        cpIds={r.chokepoints}
-        value={value}
-        originName={originName}
-        destName={destName}
-        onSelectCp={(id) => p.select({ cp: id, route: null })}
-        onFilterOrigin={(iso) => p.set({ origin: [iso] })}
-        onFilterDest={(iso) => p.set({ dest: [iso] })}
-      />
-
-      <section className="routes-glass-card routes-goods-card" aria-label="کالاهای مسیر">
-        <header className="routes-card-head">
-          <div className="routes-card-head__text">
-            <h3 className="routes-card-title">کالاهای این مسیر</h3>
-            <p className="routes-card-sub">تفکیک محموله، شناور و ارزش</p>
-          </div>
-          <span className="routes-card-unit">میلیارد دلار</span>
-        </header>
-
-        <table className="rgoods">
-          <thead>
-            <tr>
-              <th scope="col">کالا</th>
-              <th scope="col">شکل محموله</th>
-              <th scope="col">شناور</th>
-              <th scope="col">ارزش</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.goods.map((g) => (
-              <tr key={g.name}>
-                <th scope="row">{g.name}</th>
-                <td>{g.form}</td>
-                <td>{g.vessel}</td>
-                <td>{fa1(g.value)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-    </>
-  )
-
-  return { sideCards, bottomCards, bottomMode: 'route' as const }
+  return { sideCards, bottomCards: null, bottomMode: 'route' as const }
 }
