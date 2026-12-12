@@ -70,29 +70,30 @@
 
 .cmp-heat-scroll {
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 4px 3px 6px;
   scrollbar-width: thin;
 }
 
 .cmp-heat-table {
   display: grid;
-  gap: 3px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: center;
   width: 100%;
   min-width: 680px;
 }
 
 .cmp-heat-row,
 .cmp-heat-axis-row {
-  display: grid;
-  grid-template-columns: 162px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
+  display: contents;
 }
 
 .cmp-heat-label {
   overflow: hidden;
+  max-width: 152px;
   color: var(--color-foreground);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   text-align: right;
   text-overflow: ellipsis;
@@ -112,18 +113,19 @@
 .cmp-heat-cells,
 .cmp-heat-axis {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   align-items: center;
 }
 
 .cmp-heat-cell {
   width: 100%;
-  height: 22px;
+  height: 27px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 5px;
   background: var(--color-muted);
   cursor: pointer;
+  transition: box-shadow 120ms ease;
 }
 
 .cmp-heat-cell.is-empty {
@@ -135,9 +137,12 @@
 .cmp-heat-cell.is-active,
 .cmp-heat-cell:focus-visible {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   outline: none;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-foreground) 28%, transparent);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-card) 92%, transparent),
+    0 0 0 2px var(--color-foreground),
+    0 2px 6px rgb(15 23 42 / 0.16);
 }
 
 .cmp-heat-axis {
@@ -147,35 +152,50 @@
 .cmp-heat-tick {
   overflow: visible;
   color: var(--color-muted-foreground);
-  font-size: 10.5px;
+  font-size: 11px;
   text-align: center;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .cmp-heat-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(74px, 1fr);
+  align-items: start;
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .cmp-heat-legend__item {
   display: grid;
   justify-items: center;
-  gap: 5px;
-  min-width: 62px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .cmp-heat-legend__swatch {
   display: block;
   width: 100%;
-  height: 8px;
-  border-radius: 4px;
+  height: 10px;
+  border-radius: 0;
+}
+
+.cmp-heat-legend__item:first-child .cmp-heat-legend__swatch {
+  border-start-start-radius: 999px;
+  border-end-start-radius: 999px;
+}
+
+.cmp-heat-legend__item:last-child .cmp-heat-legend__swatch {
+  border-start-end-radius: 999px;
+  border-end-end-radius: 999px;
 }
 
 .cmp-heat-legend__lbl {
+  padding-inline: 4px;
   color: var(--color-muted-foreground);
   font-size: 10.5px;
   white-space: nowrap;
@@ -205,17 +225,16 @@
 }
 
 @media (max-width: 767px) {
-  .cmp-heat-row,
-  .cmp-heat-axis-row {
-    grid-template-columns: 124px minmax(0, 1fr);
-    gap: 8px;
+  .cmp-heat-table {
+    column-gap: 8px;
+  }
+
+  .cmp-heat-label {
+    max-width: 120px;
+    font-size: 11px;
   }
 
   .cmp-heat-cell {
-    height: 18px;
-  }
-
-  .cmp-heat-legend__item {
-    min-width: 54px;
+    height: 21px;
   }
 }

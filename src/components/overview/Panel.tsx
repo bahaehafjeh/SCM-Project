@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useId } from 'react'
-import { CircleAlert, Inbox, Info, RotateCw } from 'lucide-react'
+import { CircleAlert, Inbox, RotateCw } from 'lucide-react'
+import { InfoGuideTip } from '../ui/InfoGuideTip'
 
 export type PanelState = 'ready' | 'loading' | 'empty' | 'error'
 
@@ -56,14 +57,7 @@ export function Panel({
           <h2 id={id} className="ov-panel__title">
             {titleAdornment}
             {title}
-            {guide && (
-              <span className="ov-guide" tabIndex={0} aria-label="راهنما" aria-describedby={`${id}-guide`}>
-                <Info size={16} aria-hidden="true" />
-                <span id={`${id}-guide`} role="tooltip" className="ov-guide__pop">
-                  {guide}
-                </span>
-              </span>
-            )}
+            {guide && <InfoGuideTip text={guide} iconSize={16} />}
           </h2>
           {subtitle && <p className="ov-panel__subtitle">{subtitle}</p>}
         </div>

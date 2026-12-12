@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Funnel, Info } from 'lucide-react'
+import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { DEFAULT_RANGE, PRESETS, UNIT_LABEL, presetOf } from '../../lib/industry/derive'
 import type { Dataset, Range, Unit } from '../../lib/industry/derive'
 import { AXIS, AXIS_END, AXIS_START, DATA_START, FISCAL_YEAR_END, MONTH_NAMES, faDigits, monthName, yearOf } from '../../lib/industry/months'
@@ -14,8 +15,8 @@ export type { Symbol }
 /** Codal has no stable link per report in the data; the link opens Codal itself */
 export const CODAL_URL = 'https://www.codal.ir/'
 
-/** Closes on Escape and on a click outside `root`; focus goes back to `back` */
-function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, back: RefObject<HTMLElement | null>) {
+/** Closes on Escape and on a click outside `root` and `pop`; focus goes back to `back` */
+function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, back: RefObject<HTMLElement | null>, pop?: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -25,12 +26,13 @@ function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElemen
       back.current?.focus()
     }
     const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close()
+      const t = e.target as Node
+      if (!root.current?.contains(t) && !pop?.current?.contains(t)) close()
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onDown)
     return () => (document.removeEventListener('keydown', onKey), document.removeEventListener('pointerdown', onDown))
-  }, [open, close, root, back])
+  }, [open, close, root, back, pop])
 }
 
 /** «غبشهر — صنعتی بهشهر» shown as «غبشهر | صنعتی بهشهر» (a grey vertical rule) */
@@ -52,7 +54,8 @@ function MenuField<T extends string>({ label, value, options, onPick, extra }: {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
-  useDismiss(open, () => setOpen(false), root, btn)
+  const pop = useRef<HTMLDivElement>(null)
+  useDismiss(open, () => setOpen(false), root, btn, pop)
   const pick = (f: () => void) => () => {
     f()
     setOpen(false)
@@ -65,7 +68,7 @@ function MenuField<T extends string>({ label, value, options, onPick, extra }: {
         <span className="ind-field__value">{withSep(value)}</span>
         <ChevronDown size={16} className="ind-field__icon" aria-hidden="true" />
       </button>
-      {open && (
+      <AnchoredPopoverPortal anchorEl={btn.current} open={open} align="start" prefer="bottom" offset={6} matchMinWidth popRef={pop} className="ind-page">
         <ul className="ind-menu" role="listbox" aria-label={label}>
           {[...options.map((o) => ({ key: o.id as string, label: o.label, meta: o.meta, on: o.on, onPick: () => onPick(o.id) })), ...(extra ? [{ key: '__extra', label: extra.label, meta: undefined, on: extra.on, onPick: extra.onPick }] : [])].map((o) => (
             <li key={o.key} role="option" aria-selected={o.on}>
@@ -76,7 +79,7 @@ function MenuField<T extends string>({ label, value, options, onPick, extra }: {
             </li>
           ))}
         </ul>
-      )}
+      </AnchoredPopoverPortal>
     </div>
   )
 }
@@ -115,7 +118,8 @@ export function FilterBar({
   const dirty = custom || symbol !== DATA_SYMBOL || unit !== 'usd' || range.from !== DEFAULT_RANGE.from || range.to !== DEFAULT_RANGE.to
   const rngRef = useRef<HTMLDivElement>(null)
   const rngBtn = useRef<HTMLButtonElement>(null)
-  useDismiss(pickerOpen, () => onPicker(false), rngRef, rngBtn)
+  const rngPop = useRef<HTMLDivElement>(null)
+  useDismiss(pickerOpen, () => onPicker(false), rngRef, rngBtn, rngPop)
 
   return (
     <section className="ind-filter ind-filter--inline" aria-labelledby="ind-filter-title">
@@ -161,7 +165,7 @@ export function FilterBar({
                 {monthName(AXIS[range.from])} تا {monthName(AXIS[range.to])}
               </span>
             </button>
-            {pickerOpen && (
+            <AnchoredPopoverPortal anchorEl={rngBtn.current} open={pickerOpen} align="start" prefer="bottom" offset={6} popRef={rngPop} className="ind-page">
               <RangePicker
                 ds={ds}
                 range={range}
@@ -171,7 +175,7 @@ export function FilterBar({
                   rngBtn.current?.focus()
                 }}
               />
-            )}
+            </AnchoredPopoverPortal>
           </div>
         )}
 
@@ -211,7 +215,21 @@ export function SymbolInfo({
   const factsPopId = useId()
   const factsRootRef = useRef<HTMLDivElement>(null)
   const factsBtnRef = useRef<HTMLButtonElement>(null)
-  useDismiss(factsOpen, () => setFactsOpen(false), factsRootRef, factsBtnRef)
+  const factsPopRef = useRef<HTMLDivElement>(null)
+  const closeTimerRef = useRef<number | null>(null)
+  useDismiss(factsOpen, () => setFactsOpen(false), factsRootRef, factsBtnRef, factsPopRef)
+
+  const showFacts = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    setFactsOpen(true)
+  }
+  const hideFactsLater = () => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = window.setTimeout(() => setFactsOpen(false), 80)
+  }
 
   return (
     <div className="ind-symbol">
@@ -221,7 +239,12 @@ export function SymbolInfo({
           {!hasData && <span className="ind-symbol__note">(داده‌ای برای این نماد ثبت نشده است)</span>}
         </p>
         {hasData && (
-          <div ref={factsRootRef} className={`ind-symfacts ${factsOpen ? 'is-open' : ''}`}>
+          <div
+            ref={factsRootRef}
+            className={`ind-symfacts ${factsOpen ? 'is-open' : ''}`}
+            onMouseEnter={showFacts}
+            onMouseLeave={hideFactsLater}
+          >
             <button
               ref={factsBtnRef}
               type="button"
@@ -229,27 +252,41 @@ export function SymbolInfo({
               aria-expanded={factsOpen}
               aria-describedby={factsPopId}
               onClick={() => setFactsOpen((v) => !v)}
+              onFocus={showFacts}
+              onBlur={hideFactsLater}
             >
               <Info size={14} aria-hidden="true" />
               <span>اطلاعات گزارش</span>
             </button>
-            <div id={factsPopId} role="group" aria-label="اطلاعات گزارش نماد" className="ind-symfacts__pop">
-              <strong className="ind-symfacts__title">اطلاعات گزارش</strong>
-              <dl className="ind-symfacts__list">
-                <div>
-                  <dt>شروع داده‌ها</dt>
-                  <dd className="n">{DATA_START}</dd>
-                </div>
-                <div>
-                  <dt>آخرین گزارش{version ? ` (${version})` : ''}</dt>
-                  <dd className="n">{end ?? to}</dd>
-                </div>
-                <div>
-                  <dt>پایان سال مالی</dt>
-                  <dd className="n">{FISCAL_YEAR_END}</dd>
-                </div>
-              </dl>
-            </div>
+            <AnchoredPopoverPortal
+              anchorEl={factsBtnRef.current}
+              open={factsOpen}
+              align="start"
+              prefer="bottom"
+              offset={8}
+              popRef={factsPopRef}
+              className="ind-page"
+              onMouseEnter={showFacts}
+              onMouseLeave={hideFactsLater}
+            >
+              <div id={factsPopId} role="group" aria-label="اطلاعات گزارش نماد" className="ind-symfacts__pop">
+                <strong className="ind-symfacts__title">اطلاعات گزارش</strong>
+                <dl className="ind-symfacts__list">
+                  <div>
+                    <dt>شروع داده‌ها</dt>
+                    <dd className="n">{DATA_START}</dd>
+                  </div>
+                  <div>
+                    <dt>آخرین گزارش{version ? ` (${version})` : ''}</dt>
+                    <dd className="n">{end ?? to}</dd>
+                  </div>
+                  <div>
+                    <dt>پایان سال مالی</dt>
+                    <dd className="n">{FISCAL_YEAR_END}</dd>
+                  </div>
+                </dl>
+              </div>
+            </AnchoredPopoverPortal>
           </div>
         )}
       </div>

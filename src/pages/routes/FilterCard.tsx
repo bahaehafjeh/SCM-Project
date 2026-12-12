@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown, Filter, Search, SlidersHorizontal, X } from 'lucide-react'
+import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { CHOKEPOINTS, COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, ROUTES } from '../../data/routes'
 import type { Mode, Port } from '../../data/routes'
 import { LAST_COMPLETE } from '../../lib/routes/metrics'
@@ -31,13 +32,17 @@ function Field({
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const root = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
   const active = value.length > 0 && (clearable || value[0] !== 'all')
   const first = opts.find((o) => o.value === value[0])?.label
   const text = !value.length ? placeholder : first
   useEffect(() => {
     if (!open) return
-    const out = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const out = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !popRef.current?.contains(target)) setOpen(false)
+    }
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', out)
     document.addEventListener('keydown', esc)
@@ -65,7 +70,18 @@ function Field({
       ) : (
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       )}
-      {open && (
+      <AnchoredPopoverPortal
+        anchorEl={root.current}
+        open={open}
+        prefer="bottom"
+        align="start"
+        offset={4}
+        matchMinWidth
+        minWidth={240}
+        popRef={popRef}
+        className="routes-page routes-page--glass"
+        interactive
+      >
         <div className="rfield__pop" id={id}>
           {search && (
             <label className="rfield__search">
@@ -88,7 +104,7 @@ function Field({
             {!shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
-      )}
+      </AnchoredPopoverPortal>
     </div>
   )
 }

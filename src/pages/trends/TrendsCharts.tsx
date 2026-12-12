@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Info } from 'lucide-react'
+import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
+import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import type { Month } from '../../data/routes'
 import type { CalcBasis, TradeFlow } from '../../data/tradeFlows'
 import { formatUsd, formatWeight, fullMonthFa, numericMonthFa } from './trendsFormat'
@@ -31,17 +32,6 @@ function barPath(x: number, w: number, y0: number, y1: number, rTop: number, rBo
   return [`M${x} ${y0 + t}`, `Q${x} ${y0} ${x + t} ${y0}`, `L${x + w - t} ${y0}`, `Q${x + w} ${y0} ${x + w} ${y0 + t}`, `L${x + w} ${y1 - b}`, `Q${x + w} ${y1} ${x + w - b} ${y1}`, `L${x + b} ${y1}`, `Q${x} ${y1} ${x} ${y1 - b}`, 'Z'].join(' ')
 }
 
-function TitleGuide({ text }: { text: string }) {
-  const id = useId()
-  return (
-    <span className="ov-guide" tabIndex={0} aria-label="راهنما" aria-describedby={id}>
-      <Info size={15} aria-hidden="true" />
-      <span id={id} role="tooltip" className="ov-guide__pop">
-        {text}
-      </span>
-    </span>
-  )
-}
 
 function computeAxisIndices(len: number): number[] {
   if (len <= 0) return []
@@ -146,7 +136,7 @@ export function MonthlyTrendCard({
             <span>
               روند ماهانه {basisLabel} {flowLabel} {commodityLabel}
             </span>
-            <TitleGuide text="ارزش و وزن فقط از تجارت‌هایی محاسبه شده‌اند که هر دو مقدار معتبر دارند." />
+            <InfoGuideTip text="ارزش و وزن فقط از تجارت‌هایی محاسبه شده‌اند که هر دو مقدار معتبر دارند." iconSize={15} prefer="top" portalClassName="trends-page" />
           </h3>
           <p className="trends-chart-card__sub">
             {scopeLabel}
@@ -230,34 +220,26 @@ export function MonthlyTrendCard({
         </svg>
 
         {hoveredValidIdx !== null && activeFormatted && (() => {
-          const ptX = xAt(hoveredValidIdx)
-          const ptY = yAt(scaled[hoveredValidIdx]!)
-          const tipHalf = Math.min(124, Math.max(0, w / 2 - 4))
-          const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, ptX))
-          const tipTop = ptY < 80 ? Math.min(h - 74, ptY + 14) : Math.max(4, ptY - 76)
+          const rect = wrapRef.current?.getBoundingClientRect()
+          if (!rect) return null
+          const vpX = rect.left + xAt(hoveredValidIdx)
+          const vpY = rect.top + yAt(scaled[hoveredValidIdx]!)
           return (
-            <div
-              className="trends-chart-tip chart-tip"
-              dir="rtl"
-              style={{
-                left: `${tipLeft}px`,
-                top: `${tipTop}px`,
-                transform: 'translateX(-50%)',
-              }}
-              role="tooltip"
-            >
-              <p className="chart-tip__label">{fullMonthFa(series[hoveredValidIdx].month)}</p>
-              <ul className="chart-tip__list">
-                <li>
-                  <span className="chart-tip__name">
-                    {basisLabel} {flowLabel}
-                  </span>
-                  <span className="chart-tip__value">
-                    {activeFormatted.value} {activeFormatted.unit}
-                  </span>
-                </li>
-              </ul>
-            </div>
+            <CursorTooltipPortal x={vpX} y={vpY} offsetX={12} offsetY={-78} className="trends-page">
+              <div className="trends-chart-tip chart-tip" role="tooltip">
+                <p className="chart-tip__label">{fullMonthFa(series[hoveredValidIdx].month)}</p>
+                <ul className="chart-tip__list">
+                  <li>
+                    <span className="chart-tip__name">
+                      {basisLabel} {flowLabel}
+                    </span>
+                    <span className="chart-tip__value">
+                      {activeFormatted.value} {activeFormatted.unit}
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </CursorTooltipPortal>
           )
         })()}
       </div>
@@ -314,7 +296,7 @@ export function MonthlyGrowthCard({
         <div>
           <h3 className="trends-chart-card__title">
             <span>رشد ماهانه نسبت به دوره قبل</span>
-            <TitleGuide text="رشد هر دوره نسبت به دوره قبل؛ دوره اول، دوره فاقد داده و دوره‌ای با مبنای صفر، رشد درصدی ندارند." />
+            <InfoGuideTip text="رشد هر دوره نسبت به دوره قبل؛ دوره اول، دوره فاقد داده و دوره‌ای با مبنای صفر، رشد درصدی ندارند." iconSize={15} prefer="top" portalClassName="trends-page" />
           </h3>
           <p className="trends-chart-card__sub">
             {basisLabel} {flowLabel} · {scopeLabel}
@@ -399,38 +381,31 @@ export function MonthlyGrowthCard({
         </svg>
 
         {hoverIdx !== null && series[hoverIdx]?.growthPct !== null && (() => {
-          const hx = xCenter(hoverIdx)
+          const rect = wrapRef.current?.getBoundingClientRect()
+          if (!rect) return null
           const hg = series[hoverIdx].growthPct!
-          const tipHalf = Math.min(124, Math.max(0, w / 2 - 4))
-          const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, hx))
           const barAnchorY = hg >= 0 ? Math.min(yAt(hg), zeroY - 2) : zeroY
-          const tipTop = barAnchorY < 80 ? Math.min(h - 74, barAnchorY + 14) : Math.max(4, barAnchorY - 76)
+          const vpX = rect.left + xCenter(hoverIdx)
+          const vpY = rect.top + barAnchorY
           return (
-            <div
-              className="trends-chart-tip chart-tip"
-              dir="rtl"
-              style={{
-                left: `${tipLeft}px`,
-                top: `${tipTop}px`,
-                transform: 'translateX(-50%)',
-              }}
-              role="tooltip"
-            >
-              <p className="chart-tip__label">{fullMonthFa(series[hoverIdx].month)}</p>
-              <ul className="chart-tip__list">
-                <li>
-                  <span className="chart-tip__name">{hg >= 0 ? 'افزایش ماهانه' : 'کاهش ماهانه'}</span>
-                  <span
-                    className="chart-tip__value"
-                    dir="ltr"
-                    style={{ color: hg >= 0 ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
-                  >
-                    {hg > 0 ? '+' : ''}
-                    {hg.toLocaleString('fa-IR')}٪
-                  </span>
-                </li>
-              </ul>
-            </div>
+            <CursorTooltipPortal x={vpX} y={vpY} offsetX={12} offsetY={-78} className="trends-page">
+              <div className="trends-chart-tip chart-tip" role="tooltip">
+                <p className="chart-tip__label">{fullMonthFa(series[hoverIdx].month)}</p>
+                <ul className="chart-tip__list">
+                  <li>
+                    <span className="chart-tip__name">{hg >= 0 ? 'افزایش ماهانه' : 'کاهش ماهانه'}</span>
+                    <span
+                      className="chart-tip__value"
+                      dir="ltr"
+                      style={{ color: hg >= 0 ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
+                    >
+                      {hg > 0 ? '+' : ''}
+                      {hg.toLocaleString('fa-IR')}٪
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </CursorTooltipPortal>
           )
         })()}
       </div>

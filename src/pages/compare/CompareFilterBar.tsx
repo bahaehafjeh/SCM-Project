@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown, Filter, Search, X } from 'lucide-react'
+import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import {
   COMPARE_COUNTRIES,
   COMPARE_METRICS,
@@ -44,13 +45,17 @@ function RouteStyleField({
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const root = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
   const active = value !== defaultValue
   const currentLabel = opts.find((o) => o.value === value)?.label ?? '—'
 
   useEffect(() => {
     if (!open) return
-    const out = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const out = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !popRef.current?.contains(target)) setOpen(false)
+    }
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', out)
     document.addEventListener('keydown', esc)
@@ -95,7 +100,18 @@ function RouteStyleField({
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       )}
 
-      {open && (
+      <AnchoredPopoverPortal
+        anchorEl={root.current}
+        open={open}
+        prefer="bottom"
+        align="start"
+        offset={4}
+        matchMinWidth
+        minWidth={240}
+        popRef={popRef}
+        className="routes-page routes-page--glass"
+        interactive
+      >
         <div className={`rfield__pop ${popClassName ?? ''}`} id={id}>
           {search && (
             <label className="rfield__search">
@@ -124,7 +140,7 @@ function RouteStyleField({
             {!shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
-      )}
+      </AnchoredPopoverPortal>
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CalendarClock, ChevronLeft, CircleUserRound, Clock, FileText, Inbox, ListFilter, OctagonAlert, Package, Search, ShoppingCart, Truck, UserRound, UsersRound, X } from 'lucide-react'
 import { routeById } from '../config/routes'
 import { PageHeader } from '../components/PageHeader'
+import { AnchoredPopoverPortal } from '../components/ui/FloatingPortal'
 import { Select } from '../components/ui/Select'
 import { SeverityGauge } from '../components/overview/SeverityGauge'
 import { severityLabel } from '../components/overview/AlertParts'
@@ -511,11 +512,18 @@ function ActionRow({ a, me, now, index, selected, q, onOpen }: { a: ActionItem; 
 function MoreFilters({ open, setOpen, values, options, count, onApply }: { open: boolean; setOpen: (v: boolean) => void; values: Record<string, string>; options: Record<string, { value: string; label: string }[]>; count: (vals: Record<string, string>) => number; onApply: (vals: Record<string, string>) => void }) {
   const [draft, setDraft] = useState(values)
   const root = useRef<HTMLDivElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
   const n = Object.values(values).filter(Boolean).length
   useEffect(() => {
     if (!open) return
     setDraft(values)
-    const onDown = (e: PointerEvent) => !root.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.ds-select') && setOpen(false)
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (!root.current?.contains(e.target as Node) && !popRef.current?.contains(e.target as Node) && !target?.closest?.('.ds-select, .ds-select__pop')) {
+        setOpen(false)
+      }
+    }
     const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
@@ -528,12 +536,12 @@ function MoreFilters({ open, setOpen, values, options, count, onApply }: { open:
   const field = (k: FilterKey): ReactNode => <Select key={k} label={FILTER_LABEL[k]} value={draft[k] || 'all'} options={[{ value: 'all', label: 'همه' }, ...options[k]]} onChange={(v) => setDraft({ ...draft, [k]: v === 'all' ? '' : v })} searchPlaceholder="جستجو…" />
   return (
     <div className="amore" ref={root}>
-      <button type="button" className="amore__btn" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+      <button ref={btnRef} type="button" className="amore__btn" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
         <ListFilter size={14} aria-hidden="true" />
         فیلترهای بیشتر
         {n > 0 && <span className="amore__n">{fa(n)}</span>}
       </button>
-      {open && (
+      <AnchoredPopoverPortal anchorEl={btnRef.current} open={open} align="start" prefer="bottom" offset={6} popRef={popRef} className="actions-page">
         <div className="amore__pop" role="dialog" aria-label="فیلترهای بیشتر">
           <div className="amore__grid">{MORE.map(field)}</div>
           <div className="amore__foot">
@@ -552,7 +560,7 @@ function MoreFilters({ open, setOpen, values, options, count, onApply }: { open:
             </button>
           </div>
         </div>
-      )}
+      </AnchoredPopoverPortal>
     </div>
   )
 }

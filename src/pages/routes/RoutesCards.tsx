@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Anchor,
-  Check,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   DollarSign,
   Globe,
   Info,
@@ -15,6 +13,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react'
+import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, TOTAL_MONTHLY, chokepointById, routeById } from '../../data/routes'
 import type { Chokepoint, Month, TradeRoute } from '../../data/routes'
 import {
@@ -300,8 +299,10 @@ function HeroInsightsDropdown({
         <div className="routes-insights-body">
           {iran && big && big.share > 60 && (
             <p className="routes-alert-box" role="note">
-              <AlertTriangle size={14} aria-hidden="true" />
-              <span>
+              <span className="rinsights__icon is-info" aria-hidden="true">
+                <AlertTriangle size={14} />
+              </span>
+              <span className="routes-alert-box__text">
                 {pct(big.share)} واردات دریایی به بنادر ایران از {big.cp.short === 'هرمز' ? 'تنگهٔ هرمز' : big.cp.name} می‌گذرد.
               </span>
             </p>
@@ -387,8 +388,8 @@ function buildOverviewCards(p: PanelProps) {
             <span className="trends-kpi-tile__label">{p.s.iran ? 'کشور مبدأ' : 'وزن معتبر'}</span>
             <strong className="trends-kpi-tile__val routes-kpi-val--sm">
               {p.s.iran ? fa(originsCount) : t.tonnesBn >= 1 ? fa1(Math.round(t.tonnesBn * 100) / 100) : fa1(t.tonnesBn * 1000)}
+              {!p.s.iran && <span className="routes-kpi-inline-unit">{t.tonnesBn >= 1 ? 'میلیارد تن' : 'میلیون تن'}</span>}
             </strong>
-            {!p.s.iran && <span className="trends-kpi-tile__unit">{t.tonnesBn >= 1 ? 'میلیارد تن' : 'میلیون تن'}</span>}
           </div>
         </div>
 
@@ -607,6 +608,113 @@ function ChokepointSideStack({
   )
 }
 
+function ChokepointSpecsButton({ tradesN }: { tradesN: number }) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  const closeTimerRef = useRef<number | null>(null)
+
+  const clearTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
+
+  const show = () => {
+    clearTimer()
+    setOpen(true)
+  }
+
+  const scheduleHide = () => {
+    clearTimer()
+    closeTimerRef.current = window.setTimeout(() => setOpen(false), 90)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!wrapRef.current?.contains(target) && !popRef.current?.contains(target)) {
+        setOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  useEffect(() => () => clearTimer(), [])
+
+  return (
+    <div
+      ref={wrapRef}
+      className="routes-specs-wrap routes-cp-info-wrap"
+      onMouseEnter={show}
+      onMouseLeave={scheduleHide}
+    >
+      <button
+        ref={btnRef}
+        type="button"
+        className="routes-cp-info-btn"
+        aria-label="مشخصات گلوگاه"
+        aria-expanded={open}
+        aria-describedby={open ? 'cp-specs-pop' : undefined}
+        onFocus={show}
+        onBlur={scheduleHide}
+        onClick={(e) => {
+          e.stopPropagation()
+          setOpen((v) => !v)
+        }}
+      >
+        <Info size={14} aria-hidden="true" />
+      </button>
+
+      <AnchoredPopoverPortal
+        anchorEl={btnRef.current}
+        open={open}
+        prefer="bottom"
+        align="start"
+        offset={8}
+        popRef={popRef}
+        className="routes-page routes-page--glass"
+        interactive
+        onMouseEnter={show}
+        onMouseLeave={scheduleHide}
+      >
+        <div className="routes-specs-pop" id="cp-specs-pop" role="tooltip">
+          <p className="routes-specs-pop__title">مشخصات</p>
+          <dl className="routes-specs-pop__list">
+            <div>
+              <dt>مبنای ارتباط</dt>
+              <dd>عبور ثبت‌شده در مسیر تجارت</dd>
+            </div>
+            <div>
+              <dt>تجارت‌های دارای ارزش معتبر</dt>
+              <dd>{fa(tradesN)}</dd>
+            </div>
+            <div>
+              <dt>ابعاد جغرافیایی تأییدشده</dt>
+              <dd>در داده‌ها موجود نیست</dd>
+            </div>
+            <div>
+              <dt>سهم از تجارت جهانی</dt>
+              <dd>از این مجموعه داده قابل محاسبه نیست</dd>
+            </div>
+          </dl>
+        </div>
+      </AnchoredPopoverPortal>
+    </div>
+  )
+}
+
 function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
   const d = dependencyOf(cp)
   const fromRoutes = hasRouteFilters(p.f)
@@ -639,32 +747,7 @@ function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
           <div className="routes-cp-header">
             <div className="routes-cp-title-wrap">
               <h2 className="routes-hero-title">{cp.name}</h2>
-              <div className="routes-specs-wrap routes-cp-info-wrap">
-                <button type="button" className="routes-cp-info-btn" aria-label="مشخصات گلوگاه" aria-describedby="cp-specs-pop">
-                  <Info size={14} aria-hidden="true" />
-                </button>
-                <div className="routes-specs-pop" id="cp-specs-pop" role="tooltip">
-                  <p className="routes-specs-pop__title">مشخصات</p>
-                  <dl className="routes-specs-pop__list">
-                    <div>
-                      <dt>مبنای ارتباط</dt>
-                      <dd>عبور ثبت‌شده در مسیر تجارت</dd>
-                    </div>
-                    <div>
-                      <dt>تجارت‌های دارای ارزش معتبر</dt>
-                      <dd>{fa(tradesN)}</dd>
-                    </div>
-                    <div>
-                      <dt>ابعاد جغرافیایی تأییدشده</dt>
-                      <dd>در داده‌ها موجود نیست</dd>
-                    </div>
-                    <div>
-                      <dt>سهم از تجارت جهانی</dt>
-                      <dd>از این مجموعه داده قابل محاسبه نیست</dd>
-                    </div>
-                  </dl>
-                </div>
-              </div>
+              <ChokepointSpecsButton tradesN={tradesN} />
             </div>
             <ExposureTag level={d.level} />
           </div>
@@ -766,7 +849,6 @@ function RouteVoyageAndCountriesCard({
           <h3 className="routes-card-title">مسیر و گلوگاه‌های کاندید عبوری</h3>
           <p className="routes-card-sub">ترتیب عبور، امتیاز مواجهه و کلیک برای مشاهده گلوگاه</p>
         </div>
-        <span className="routes-card-unit">{km(r.km)}</span>
       </header>
 
       <div className="routes-vtimeline__cols">
@@ -938,116 +1020,6 @@ function RouteSideStack({
   )
 }
 
-function RouteSwitcherBar({
-  routes,
-  current,
-  f,
-  onSelect,
-}: {
-  routes: TradeRoute[]
-  current: TradeRoute
-  f: Filters
-  onSelect: (id: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const idx = Math.max(0, routes.findIndex((x) => x.id === current.id))
-  const total = routes.length
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  if (total <= 1) return null
-
-  const prevIdx = (idx - 1 + total) % total
-  const nextIdx = (idx + 1) % total
-
-  return (
-    <div className="routes-switcher" ref={rootRef}>
-      <button
-        type="button"
-        className="routes-switcher__nav"
-        aria-label="مسیر قبلی"
-        title="مسیر قبلی"
-        onClick={() => {
-          setOpen(false)
-          onSelect(routes[prevIdx].id)
-        }}
-      >
-        <ChevronRight size={14} aria-hidden="true" />
-      </button>
-
-      <button
-        type="button"
-        className="routes-switcher__pick"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span>جابه جایی بین مسیرها ({fa(idx + 1)} از {fa(total)})</span>
-        <ChevronDown size={13} className={`routes-switcher__chev ${open ? 'is-open' : ''}`} aria-hidden="true" />
-      </button>
-
-      <button
-        type="button"
-        className="routes-switcher__nav"
-        aria-label="مسیر بعدی"
-        title="مسیر بعدی"
-        onClick={() => {
-          setOpen(false)
-          onSelect(routes[nextIdx].id)
-        }}
-      >
-        <ChevronLeft size={14} aria-hidden="true" />
-      </button>
-
-      {open && (
-        <ul className="routes-switcher__pop" role="listbox" aria-label="انتخاب مسیر">
-          {routes.map((item) => {
-            const active = item.id === current.id
-            return (
-              <li key={item.id} role="option" aria-selected={active}>
-                <button
-                  type="button"
-                  className={active ? 'is-active' : ''}
-                  onClick={() => {
-                    setOpen(false)
-                    onSelect(item.id)
-                  }}
-                >
-                  <span className="routes-switcher__opt">
-                    <span className="routes-switcher__opt-name">
-                      {short(item.from.name)} ← {short(item.to.name)}
-                    </span>
-                    <span className="routes-switcher__opt-meta">{item.goods[0]?.name}</span>
-                  </span>
-                  <span className="routes-switcher__opt-end">
-                    <span className="routes-switcher__opt-val">{money(routeValue(item, f))}</span>
-                    {active && <Check size={13} className="routes-switcher__check" aria-hidden="true" />}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </div>
-  )
-}
-
 function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
   const value = routeValue(r, p.f)
   const originName = COUNTRY_FA[r.originCountry] ?? r.originCountry
@@ -1056,24 +1028,11 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
   const cargoForms = uniq(r.goods.map((g) => g.form))
   const vesselPatterns = uniq(r.goods.map((g) => g.vessel))
 
-  const allFiltered = filterRoutes(p.f)
-  const scoped = (cp ? allFiltered.filter((x) => x.chokepoints.includes(cp.id)) : allFiltered)
-    .slice()
-    .sort((a, b) => routeValue(b, p.f) - routeValue(a, p.f))
-  const contextRoutes = scoped.some((x) => x.id === r.id) ? scoped : [r, ...scoped]
-
   const sideCards = (
     <>
       <section className="routes-glass-card routes-hero-card routes-hero-card--route" aria-label={`جزئیات مسیر ${r.from.name} به ${r.to.name}`}>
         <div className="routes-hero-head">
           <Breadcrumbs s={p.s} cp={cp} route={r} select={p.select} />
-
-          <RouteSwitcherBar
-            routes={contextRoutes}
-            current={r}
-            f={p.f}
-            onSelect={(id) => p.select({ route: id })}
-          />
 
           {p.s.month && <MonthFilterBadge month={p.s.month} onClear={() => p.set({ month: null })} />}
 
@@ -1100,13 +1059,17 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
           </div>
           <div className="trends-kpi-tile">
             <span className="trends-kpi-tile__label">وزن معتبر</span>
-            <strong className="trends-kpi-tile__val routes-kpi-val--sm">{fa2(r.tonnes)}</strong>
-            <span className="trends-kpi-tile__unit">میلیون تن</span>
+            <strong className="trends-kpi-tile__val routes-kpi-val--sm">
+              {fa2(r.tonnes)}
+              <span className="routes-kpi-inline-unit">میلیون تن</span>
+            </strong>
           </div>
           <div className="trends-kpi-tile" title={km(r.km)}>
             <span className="trends-kpi-tile__label">مسافت</span>
-            <strong className="trends-kpi-tile__val routes-kpi-val--sm">{fa(Math.round(r.km / 100) * 100)}</strong>
-            <span className="trends-kpi-tile__unit">کیلومتر</span>
+            <strong className="trends-kpi-tile__val routes-kpi-val--sm">
+              {fa(Math.round(r.km / 100) * 100)}
+              <span className="routes-kpi-inline-unit">کیلومتر</span>
+            </strong>
           </div>
         </div>
 

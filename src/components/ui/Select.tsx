@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Check, ChevronDown, Search, X } from 'lucide-react'
+import { AnchoredPopoverPortal } from './FloatingPortal'
 import './Select.css'
 
 export interface SelectOption {
@@ -34,6 +35,7 @@ export function Select({
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
   const current = options.find((o) => o.value === value)
   const shown = options.filter((o) => norm(o.label).includes(norm(query.trim())))
@@ -42,12 +44,16 @@ export function Select({
     if (!open) return
     setQuery('')
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
-    searchRef.current?.focus()
+    const raf = requestAnimationFrame(() => searchRef.current?.focus())
     const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+      const t = e.target as Node
+      if (!rootRef.current?.contains(t) && !popRef.current?.contains(t)) setOpen(false)
     }
     document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('pointerdown', onDown)
+    }
   }, [open, options, value])
 
   const close = () => {
@@ -103,7 +109,17 @@ export function Select({
         <span className="ds-select__value">{current?.label}</span>
         <ChevronDown size={16} aria-hidden="true" className="ds-select__chevron" />
       </button>
-      {open && (
+      <AnchoredPopoverPortal
+        anchorEl={triggerRef.current}
+        open={open}
+        align="start"
+        prefer="bottom"
+        offset={6}
+        matchMinWidth
+        minWidth={240}
+        popRef={popRef}
+        className="ds-select"
+      >
         <div className="ds-select__pop">
           <div className="ds-select__searchwrap">
             <Search size={14} className="ds-select__searchicon" aria-hidden="true" />
@@ -158,7 +174,7 @@ export function Select({
             {shown.length === 0 && <li className="ds-select__empty">موردی یافت نشد</li>}
           </ul>
         </div>
-      )}
+      </AnchoredPopoverPortal>
     </div>
   )
 }

@@ -7,6 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { ArrowLeft, BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from 'lucide-react'
+import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
@@ -596,72 +597,68 @@ export function PerformanceMap({
         )}
 
         {hoverTip && (hoverTip.isFocus || hoverTip.partner || hoverTip.globalSummary) && (() => {
+          const rect = stageRef.current?.getBoundingClientRect()
+          if (!rect) return null
           const focusUsd = formatUsd(country.totalValueUsd)
           const partnerUsd = hoverTip.partner ? formatUsd((country.totalValueUsd * hoverTip.partner.sharePct) / 100) : null
           return (
-            <div
-              className="trends-maptip chart-tip"
-              dir="rtl"
-              style={{
-                left: Math.max(12, Math.min(hoverTip.x + 14, (stageRef.current?.clientWidth ?? 600) - 235)),
-                top: Math.max(12, Math.min(hoverTip.y + 12, (stageRef.current?.clientHeight ?? 400) - 150)),
-              }}
-              role="tooltip"
-            >
-              <p className="chart-tip__label">
-                {hoverTip.partner ? (
-                  <span className="trends-maptip__flow">
-                    <span>{flow === 'import' ? hoverTip.name : country.nameFa}</span>
-                    <ArrowLeft size={13} aria-hidden="true" />
-                    <span>{flow === 'import' ? country.nameFa : hoverTip.name}</span>
-                  </span>
-                ) : (
-                  <>
-                    {hoverTip.name}
-                    {hoverTip.isFocus ? ' (کشور منتخب)' : ''}
-                  </>
-                )}
-              </p>
-              {hoverTip.isFocus ? (
-                <ul className="chart-tip__list">
-                  <li>
-                    <span className="chart-tip__name">{flow === 'import' ? 'ارزش واردات' : 'ارزش صادرات'}</span>
-                    <span className="chart-tip__value">
-                      {focusUsd.value} {focusUsd.unit}
+            <CursorTooltipPortal x={rect.left + hoverTip.x} y={rect.top + hoverTip.y} className="trends-page">
+              <div className="trends-maptip chart-tip" role="tooltip">
+                <p className="chart-tip__label">
+                  {hoverTip.partner ? (
+                    <span className="trends-maptip__flow">
+                      <span>{flow === 'import' ? hoverTip.name : country.nameFa}</span>
+                      <ArrowLeft size={13} aria-hidden="true" />
+                      <span>{flow === 'import' ? country.nameFa : hoverTip.name}</span>
                     </span>
-                  </li>
-                  <li>
-                    <span className="chart-tip__name">سهم جهانی</span>
-                    <span className="chart-tip__value">{formatShare(country.sharePct)}</span>
-                  </li>
-                </ul>
-              ) : hoverTip.partner && partnerUsd ? (
-                <>
+                  ) : (
+                    <>
+                      {hoverTip.name}
+                      {hoverTip.isFocus ? ' (کشور منتخب)' : ''}
+                    </>
+                  )}
+                </p>
+                {hoverTip.isFocus ? (
                   <ul className="chart-tip__list">
                     <li>
-                      <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
+                      <span className="chart-tip__name">{flow === 'import' ? 'ارزش واردات' : 'ارزش صادرات'}</span>
                       <span className="chart-tip__value">
-                        {partnerUsd.value} {partnerUsd.unit}
+                        {focusUsd.value} {focusUsd.unit}
                       </span>
                     </li>
                     <li>
-                      <span className="chart-tip__name">سهم از {country.nameFa}</span>
-                      <span className="chart-tip__value">{formatShare(hoverTip.partner.sharePct)}</span>
+                      <span className="chart-tip__name">سهم جهانی</span>
+                      <span className="chart-tip__value">{formatShare(country.sharePct)}</span>
                     </li>
                   </ul>
-                  <p className="chart-tip__foot">
-                    <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
-                  </p>
-                </>
-              ) : (
-                <>
-                  <span className="trends-maptip__empty">خارج از شرکای فعال نمایش‌داده‌شده</span>
-                  <p className="chart-tip__foot">
-                    <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
-                  </p>
-                </>
-              )}
-            </div>
+                ) : hoverTip.partner && partnerUsd ? (
+                  <>
+                    <ul className="chart-tip__list">
+                      <li>
+                        <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
+                        <span className="chart-tip__value">
+                          {partnerUsd.value} {partnerUsd.unit}
+                        </span>
+                      </li>
+                      <li>
+                        <span className="chart-tip__name">سهم از {country.nameFa}</span>
+                        <span className="chart-tip__value">{formatShare(hoverTip.partner.sharePct)}</span>
+                      </li>
+                    </ul>
+                    <p className="chart-tip__foot">
+                      <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <span className="trends-maptip__empty">خارج از شرکای فعال نمایش‌داده‌شده</span>
+                    <p className="chart-tip__foot">
+                      <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+                    </p>
+                  </>
+                )}
+              </div>
+            </CursorTooltipPortal>
           )
         })()}
 

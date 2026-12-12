@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, Filter, Search, X } from 'lucide-react'
+import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { GOODS, MONTHS } from '../../data/routes'
 import type { CountrySummary } from '../../data/tradeFlows'
 import { GOOD_SLUG } from '../../lib/routes/url'
@@ -18,6 +19,7 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const root = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
   const selectedSlug = value[0] ?? null
   const active = selectedSlug !== null
@@ -26,7 +28,10 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
 
   useEffect(() => {
     if (!open) return
-    const out = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const out = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !popRef.current?.contains(target)) setOpen(false)
+    }
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', out)
     document.addEventListener('keydown', esc)
@@ -56,7 +61,18 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
       ) : (
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       )}
-      {open && (
+      <AnchoredPopoverPortal
+        anchorEl={root.current}
+        open={open}
+        prefer="bottom"
+        align="start"
+        offset={4}
+        matchMinWidth
+        minWidth={240}
+        popRef={popRef}
+        className="trends-page routes-page routes-page--glass"
+        interactive
+      >
         <div className="rfield__pop" id={id}>
           <label className="rfield__search">
             <Search size={14} aria-hidden="true" />
@@ -76,7 +92,7 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
             {!shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
-      )}
+      </AnchoredPopoverPortal>
     </div>
   )
 }
@@ -93,12 +109,16 @@ function CountryField({
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const root = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
   const current = countries.find((c) => c.iso3 === value) ?? countries[0]
 
   useEffect(() => {
     if (!open) return
-    const out = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const out = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !popRef.current?.contains(target)) setOpen(false)
+    }
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', out)
     document.addEventListener('keydown', esc)
@@ -117,7 +137,18 @@ function CountryField({
         <span className="rfield__value">{current?.nameFa ?? '—'}</span>
       </button>
       <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
-      {open && (
+      <AnchoredPopoverPortal
+        anchorEl={root.current}
+        open={open}
+        prefer="bottom"
+        align="start"
+        offset={4}
+        matchMinWidth
+        minWidth={240}
+        popRef={popRef}
+        className="trends-page routes-page routes-page--glass"
+        interactive
+      >
         <div className="rfield__pop" id={id}>
           <label className="rfield__search">
             <Search size={14} aria-hidden="true" />
@@ -144,7 +175,7 @@ function CountryField({
             {!shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
-      )}
+      </AnchoredPopoverPortal>
     </div>
   )
 }
@@ -154,6 +185,7 @@ const ALL_MONTHS = MONTHS.map((_, i) => i)
 function PeriodField({ value, onChange }: { value: number[]; onChange: (months: number[]) => void }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
   const selectedMonth = value.length === 1 ? value[0] : null
   const active = selectedMonth !== null
@@ -161,7 +193,10 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
 
   useEffect(() => {
     if (!open) return
-    const out = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const out = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !popRef.current?.contains(target)) setOpen(false)
+    }
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', out)
     document.addEventListener('keydown', esc)
@@ -189,7 +224,18 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
       ) : (
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       )}
-      {open && (
+      <AnchoredPopoverPortal
+        anchorEl={root.current}
+        open={open}
+        prefer="bottom"
+        align="start"
+        offset={4}
+        matchMinWidth
+        minWidth={240}
+        popRef={popRef}
+        className="trends-page routes-page routes-page--glass"
+        interactive
+      >
         <div className="rfield__pop trends-period-pop" id={id}>
           <ul role="listbox" aria-label="انتخاب ماه">
             {MONTHS.map((m, idx) => {
@@ -207,7 +253,7 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
             })}
           </ul>
         </div>
-      )}
+      </AnchoredPopoverPortal>
     </div>
   )
 }

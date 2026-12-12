@@ -24,7 +24,7 @@ export function token(name: string, fallback: string): string {
 
 /** Token-backed colours of the data layers */
 export const dataColors = () => ({
-  corridor: token('--raw-sky-600', '#0284c7'),
+  corridor: token('--raw-blue-600', '#416dff'),
   selected: token('--raw-orange-500', '#f97316'),
   alternative: token('--raw-violet-500', '#8b5cf6'),
   iran: token('--brand-shades-900', '#1e3a8a'),
@@ -34,7 +34,7 @@ export const dataColors = () => ({
     low: token('--raw-neutral-400', '#a3a3a3'),
   } satisfies Record<Level, string>,
   mode: {
-    sea: token('--raw-sky-600', '#0284c7'),
+    sea: token('--raw-blue-600', '#416dff'),
     road: token('--raw-emerald-600', '#059669'),
     mixed: token('--raw-amber-500', '#f59e0b'),
     unknown: token('--raw-slate-500', '#64748b'),

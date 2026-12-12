@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ArrowDown, ArrowUp, MousePointerClick, PieChart, X } from 'lucide-react'
+import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd, formatWeight } from './trendsFormat'
@@ -53,6 +54,7 @@ function ClusterZoomSvg({
   onHover: (iso3: string | null) => void
   onSelect: (iso3: string) => void
 }) {
+  const wrapRef = useRef<HTMLDivElement>(null)
   const h = 128
   const padL = 50
   const padR = 12
@@ -123,7 +125,7 @@ function ClusterZoomSvg({
   const renderOrder = [...pts].sort((a, b) => b.r - a.r)
 
   return (
-    <div className="trends-scatter-cluster__wrap" onMouseLeave={() => onHover(null)}>
+    <div ref={wrapRef} className="trends-scatter-cluster__wrap" onMouseLeave={() => onHover(null)}>
       <svg viewBox={`0 0 ${width} ${h}`} width={width} height={h} className="trends-svg" role="img" aria-label="نمای بزرگ‌نمایی‌شده شرکای هم‌پوشان">
         {yTicks.map((g, i) => {
           const y = zy(g)
@@ -224,48 +226,50 @@ function ClusterZoomSvg({
       </svg>
 
       {activePt && activeUsd && (() => {
+        const rect = wrapRef.current?.getBoundingClientRect()
+        if (!rect) return null
         const isGrowing = activePt.p.marketGrowthPct >= 0
         const showBelow = activePt.cy < h * 0.45
-        const tipHalf = Math.min(96, Math.max(0, width / 2))
-        const tipLeft = Math.max(tipHalf, Math.min(width - tipHalf, activePt.cx))
+        const vpX = rect.left + activePt.cx
+        const vpY = rect.top + activePt.cy
         return (
-          <div
-            className={`trends-chart-tip chart-tip trends-scatter-zoom-tip ${showBelow ? 'is-below' : 'is-above'}`}
-            dir="rtl"
-            role="tooltip"
-            style={{
-              left: `${tipLeft}px`,
-              top: showBelow ? `${activePt.cy + activePt.r + 8}px` : `${activePt.cy - activePt.r - 8}px`,
-            }}
+          <CursorTooltipPortal
+            x={vpX}
+            y={vpY}
+            offsetX={12}
+            offsetY={showBelow ? Math.round(activePt.r + 10) : -118}
+            className="trends-page"
           >
-            <p className="chart-tip__label">{activePt.p.nameFa}</p>
-            <ul className="chart-tip__list">
-              <li>
-                <span className="chart-tip__name">سهم شریک</span>
-                <span className="chart-tip__value">{formatShare(activePt.p.sharePct)}</span>
-              </li>
-              <li>
-                <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
-                <span className="chart-tip__value">
-                  {activeUsd.value} {activeUsd.unit}
-                </span>
-              </li>
-              <li>
-                <span className="chart-tip__name">رشد بازار شریک</span>
-                <span
-                  className="chart-tip__value"
-                  dir="ltr"
-                  style={{ color: isGrowing ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
-                >
-                  {activePt.p.marketGrowthPct > 0 ? '+' : ''}
-                  {activePt.p.marketGrowthPct.toLocaleString('fa-IR')}٪
-                </span>
-              </li>
-            </ul>
-            <p className="chart-tip__foot">
-              <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
-            </p>
-          </div>
+            <div className="trends-chart-tip chart-tip" role="tooltip">
+              <p className="chart-tip__label">{activePt.p.nameFa}</p>
+              <ul className="chart-tip__list">
+                <li>
+                  <span className="chart-tip__name">سهم شریک</span>
+                  <span className="chart-tip__value">{formatShare(activePt.p.sharePct)}</span>
+                </li>
+                <li>
+                  <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
+                  <span className="chart-tip__value">
+                    {activeUsd.value} {activeUsd.unit}
+                  </span>
+                </li>
+                <li>
+                  <span className="chart-tip__name">رشد بازار شریک</span>
+                  <span
+                    className="chart-tip__value"
+                    dir="ltr"
+                    style={{ color: isGrowing ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
+                  >
+                    {activePt.p.marketGrowthPct > 0 ? '+' : ''}
+                    {activePt.p.marketGrowthPct.toLocaleString('fa-IR')}٪
+                  </span>
+                </li>
+              </ul>
+              <p className="chart-tip__foot">
+                <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+              </p>
+            </div>
+          </CursorTooltipPortal>
         )
       })()}
     </div>
@@ -315,7 +319,8 @@ function PartnerScatterCard({
       }
     }
     const onDown = (e: PointerEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) {
+      const target = e.target as Element | null
+      if (!wrapRef.current?.contains(e.target as Node) && !target?.closest?.('.trends-scatter-cluster')) {
         setCluster(null)
         setClusterHoverIso(null)
         onHoverPartner(null)
@@ -613,123 +618,125 @@ function PartnerScatterCard({
         </svg>
 
         {!cluster && hoveredClusterNode && (() => {
-          const tipHalf = Math.min(110, Math.max(0, w / 2 - 4))
-          const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, hoveredClusterNode.cx))
+          const rect = wrapRef.current?.getBoundingClientRect()
+          if (!rect) return null
+          const vpX = rect.left + hoveredClusterNode.cx
+          const vpY = rect.top + hoveredClusterNode.cy
           return (
-            <div
-              className="trends-chart-tip chart-tip trends-scatter-tip-above"
-              dir="rtl"
-              style={{ left: `${tipLeft}px` }}
-              role="tooltip"
-            >
-              <p className="chart-tip__label">{fa(hoveredClusterNode.items.length)} شریک هم‌پوشان</p>
-              <ul className="chart-tip__list">
-                {hoveredClusterNode.items.map((item) => {
-                  const up = item.marketGrowthPct >= 0
-                  return (
-                    <li key={item.iso3}>
-                      <span
-                        className="chart-tip__ind chart-tip__ind--dot"
-                        style={{ background: up ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)' }}
-                        aria-hidden="true"
-                      />
-                      <span className="chart-tip__name">{item.nameFa}</span>
-                      <span className="chart-tip__value">{formatShare(item.sharePct)}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-              <p className="chart-tip__foot">
-                <MousePointerClick size={13} aria-hidden="true" /> کلیک برای تفکیک و مشاهده تکی
-              </p>
-            </div>
+            <CursorTooltipPortal x={vpX} y={vpY} offsetX={12} offsetY={-120} className="trends-page">
+              <div className="trends-chart-tip chart-tip" role="tooltip">
+                <p className="chart-tip__label">{fa(hoveredClusterNode.items.length)} شریک هم‌پوشان</p>
+                <ul className="chart-tip__list">
+                  {hoveredClusterNode.items.map((item) => {
+                    const up = item.marketGrowthPct >= 0
+                    return (
+                      <li key={item.iso3}>
+                        <span
+                          className="chart-tip__ind chart-tip__ind--dot"
+                          style={{ background: up ? 'var(--raw-emerald-600)' : 'var(--raw-red-600)' }}
+                          aria-hidden="true"
+                        />
+                        <span className="chart-tip__name">{item.nameFa}</span>
+                        <span className="chart-tip__value">{formatShare(item.sharePct)}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <p className="chart-tip__foot">
+                  <MousePointerClick size={13} aria-hidden="true" /> کلیک برای تفکیک و مشاهده تکی
+                </p>
+              </div>
+            </CursorTooltipPortal>
           )
         })()}
 
         {!cluster && !hoveredClusterNode && hoveredSinglePartner && (() => {
+          const rect = wrapRef.current?.getBoundingClientRect()
+          if (!rect) return null
           const bilateralUsd = formatUsd((country.totalValueUsd * hoveredSinglePartner.sharePct) / 100)
           const cx = sx(hoveredSinglePartner.sharePct)
+          const cy = sy(hoveredSinglePartner.marketGrowthPct)
           const isGrowing = hoveredSinglePartner.marketGrowthPct >= 0
-          const tipHalf = Math.min(115, Math.max(0, w / 2 - 4))
-          const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, cx))
           return (
-            <div
-              className="trends-chart-tip chart-tip trends-scatter-tip-above"
-              dir="rtl"
-              style={{
-                left: `${tipLeft}px`,
-              }}
-              role="tooltip"
-            >
-              <p className="chart-tip__label">{hoveredSinglePartner.nameFa}</p>
-              <ul className="chart-tip__list">
-                <li>
-                  <span className="chart-tip__name">سهم شریک</span>
-                  <span className="chart-tip__value">{formatShare(hoveredSinglePartner.sharePct)}</span>
-                </li>
-                <li>
-                  <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
-                  <span className="chart-tip__value">
-                    {bilateralUsd.value} {bilateralUsd.unit}
-                  </span>
-                </li>
-                <li>
-                  <span className="chart-tip__name">رشد بازار شریک</span>
-                  <span
-                    className="chart-tip__value"
-                    dir="ltr"
-                    style={{ color: isGrowing ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
-                  >
-                    {hoveredSinglePartner.marketGrowthPct > 0 ? '+' : ''}
-                    {hoveredSinglePartner.marketGrowthPct.toLocaleString('fa-IR')}٪
-                  </span>
-                </li>
-              </ul>
-              <p className="chart-tip__foot">
-                <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
-              </p>
-            </div>
+            <CursorTooltipPortal x={rect.left + cx} y={rect.top + cy} offsetX={12} offsetY={-120} className="trends-page">
+              <div className="trends-chart-tip chart-tip" role="tooltip">
+                <p className="chart-tip__label">{hoveredSinglePartner.nameFa}</p>
+                <ul className="chart-tip__list">
+                  <li>
+                    <span className="chart-tip__name">سهم شریک</span>
+                    <span className="chart-tip__value">{formatShare(hoveredSinglePartner.sharePct)}</span>
+                  </li>
+                  <li>
+                    <span className="chart-tip__name">ارزش تجارت دوجانبه</span>
+                    <span className="chart-tip__value">
+                      {bilateralUsd.value} {bilateralUsd.unit}
+                    </span>
+                  </li>
+                  <li>
+                    <span className="chart-tip__name">رشد بازار شریک</span>
+                    <span
+                      className="chart-tip__value"
+                      dir="ltr"
+                      style={{ color: isGrowing ? 'var(--ext-status-success-fg)' : 'var(--ext-status-danger-fg)' }}
+                    >
+                      {hoveredSinglePartner.marketGrowthPct > 0 ? '+' : ''}
+                      {hoveredSinglePartner.marketGrowthPct.toLocaleString('fa-IR')}٪
+                    </span>
+                  </li>
+                </ul>
+                <p className="chart-tip__foot">
+                  <MousePointerClick size={13} aria-hidden="true" /> کلیک برای انتخاب کشور
+                </p>
+              </div>
+            </CursorTooltipPortal>
           )
         })()}
 
         {cluster && (() => {
+          const rect = wrapRef.current?.getBoundingClientRect()
+          if (!rect) return null
           const popW = Math.min(254, Math.max(210, Math.round(w * 0.72)))
-          const popLeft = Math.max(4, Math.min(w - popW - 4, cluster.anchorX - popW / 2))
           const openBelow = cluster.anchorY < h * 0.44
-          const posStyle: CSSProperties = openBelow
-            ? { left: `${popLeft}px`, top: `${Math.round(cluster.anchorY + cluster.anchorR + 6)}px`, width: `${popW}px` }
-            : { left: `${popLeft}px`, bottom: `${Math.round(h - (cluster.anchorY - cluster.anchorR - 6))}px`, width: `${popW}px` }
           const svgW = popW - 20
           return (
-            <div
-              className="trends-scatter-cluster"
-              dir="rtl"
-              role="dialog"
-              aria-label={`شرکای هم‌پوشان (${fa(cluster.items.length)})`}
-              style={posStyle}
+            <CursorTooltipPortal
+              x={rect.left + cluster.anchorX}
+              y={rect.top + cluster.anchorY}
+              offsetX={-Math.round(popW / 2)}
+              offsetY={openBelow ? Math.round(cluster.anchorR + 8) : -196}
+              interactive
+              className="trends-page"
             >
-              <div className="trends-scatter-cluster__head">
-                <b>شرکای هم‌پوشان ({fa(cluster.items.length)})</b>
-                <button type="button" className="trends-scatter-cluster__close" aria-label="بستن" onClick={closeCluster}>
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </div>
+              <div
+                className="trends-scatter-cluster"
+                dir="rtl"
+                role="dialog"
+                aria-label={`شرکای هم‌پوشان (${fa(cluster.items.length)})`}
+                style={{ width: `${popW}px` }}
+              >
+                <div className="trends-scatter-cluster__head">
+                  <b>شرکای هم‌پوشان ({fa(cluster.items.length)})</b>
+                  <button type="button" className="trends-scatter-cluster__close" aria-label="بستن" onClick={closeCluster}>
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
 
-              <ClusterZoomSvg
-                countryTotalUsd={country.totalValueUsd}
-                items={cluster.items}
-                width={svgW}
-                hoverIso={clusterHoverIso}
-                onHover={(iso) => {
-                  setClusterHoverIso(iso)
-                  onHoverPartner(iso)
-                }}
-                onSelect={(iso) => {
-                  closeCluster()
-                  onSelectCountry(iso)
-                }}
-              />
-            </div>
+                <ClusterZoomSvg
+                  countryTotalUsd={country.totalValueUsd}
+                  items={cluster.items}
+                  width={svgW}
+                  hoverIso={clusterHoverIso}
+                  onHover={(iso) => {
+                    setClusterHoverIso(iso)
+                    onHoverPartner(iso)
+                  }}
+                  onSelect={(iso) => {
+                    closeCluster()
+                    onSelectCountry(iso)
+                  }}
+                />
+              </div>
+            </CursorTooltipPortal>
           )
         })()}
       </div>

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowDown, ArrowUp, Info, MoreHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, MoreHorizontal } from 'lucide-react'
 import type { AlertDetail } from '../../data/overview'
 import type { Scenario } from '../../lib/alertStore'
 import { metricLabel, money, moneyMetric, netCost } from '../../lib/engine'
 import type { Metric, ModelRun, Params, ScenarioModel } from '../../lib/engine'
 import { fa } from '../../components/overview/AlertParts'
+import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import { Popover } from './Popover'
 import { COLORS, MAX_SCENARIOS, RISK_LABEL, SHORTAGE_KEYS, canApply, changedFromInitial, resolveOption, netWords, riskOf, versusBase } from './helpers'
 import type { UnitRejection } from './helpers'
@@ -126,12 +127,7 @@ export function ScenarioTable(p: {
             <th scope="col">هزینهٔ اقدام (تومان)</th>
             <th scope="col">
               ریسک
-              <span className="ov-guide scn-th-guide" tabIndex={0} aria-label="راهنما" aria-describedby="scn-risk-guide">
-                <Info size={14} aria-hidden="true" />
-                <span id="scn-risk-guide" role="tooltip" className="ov-guide__pop">
-                  {riskHelp}
-                </span>
-              </span>
+              <InfoGuideTip text={riskHelp} iconSize={14} />
             </th>
             <th scope="col">
               <span className="visually-hidden">بیشتر</span>

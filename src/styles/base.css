@@ -95,3 +95,49 @@ button {
     animation: none !important;
   }
 }
+
+/* Portaled tooltips, dropdowns, popovers & dialogs: always above every card, sticky bar, map overlay & scroll area */
+.floating-portal-wrap {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+}
+.floating-portal-wrap.is-interactive {
+  pointer-events: auto;
+}
+.floating-portal-wrap > .ov-guide__pop,
+.floating-portal-wrap > .rtip,
+.floating-portal-wrap > .trends-maptip,
+.floating-portal-wrap > .trends-chart-tip,
+.floating-portal-wrap > .routes-other-pop,
+.floating-portal-wrap > .routes-specs-pop,
+.floating-portal-wrap > .rfield__pop,
+.floating-portal-wrap > .ds-select__pop,
+.floating-portal-wrap > .ind-menu,
+.floating-portal-wrap > .ind-picker,
+.floating-portal-wrap > .ind-symfacts__pop,
+.floating-portal-wrap > .amore__pop,
+.floating-portal-wrap > .trends-scatter-cluster {
+  position: static;
+  inset: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  margin: 0;
+  transform: none;
+}
+.floating-portal-wrap > .ov-guide__pop,
+.floating-portal-wrap > .routes-specs-pop,
+.floating-portal-wrap > .ind-symfacts__pop,
+.floating-portal-wrap > .trends-scatter-cluster {
+  display: block;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.floating-portal-wrap > .routes-specs-pop,
+.floating-portal-wrap > .trends-scatter-cluster {
+  display: grid;
+}
+

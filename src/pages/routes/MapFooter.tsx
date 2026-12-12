@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronsRight } from 'lucide-react'
+import { Check, ChevronsRight } from 'lucide-react'
 import type { Layer } from '../../lib/routes/url'
 import { MODE_LABEL } from '../../data/routes'
 import type { Mode } from '../../data/routes'
@@ -25,16 +25,23 @@ export function MapFooter({ layers, onLayers }: { layers: Layer[]; onLayers: (l:
           <div className="routes-legend-panel" aria-label="لایه‌ها و راهنمای نقشه">
             <div className="routes-legend-group" role="group" aria-label="لایه‌ها">
               <span className="trends-legend__title">لایه‌ها</span>
-              {LAYERS.map((l) => (
-                <label key={l.key} className="rcheck">
-                  <input
-                    type="checkbox"
-                    checked={layers.includes(l.key)}
-                    onChange={(e) => onLayers(e.target.checked ? [...layers, l.key] : layers.filter((x) => x !== l.key))}
-                  />
-                  {l.label}
-                </label>
-              ))}
+              {LAYERS.map((l) => {
+                const checked = layers.includes(l.key)
+                return (
+                  <label key={l.key} className="rcheck">
+                    <input
+                      type="checkbox"
+                      className="rcheck__input"
+                      checked={checked}
+                      onChange={(e) => onLayers(e.target.checked ? [...layers, l.key] : layers.filter((x) => x !== l.key))}
+                    />
+                    <span className="rcheck__box" aria-hidden="true">
+                      {checked && <Check size={11} strokeWidth={2.75} />}
+                    </span>
+                    <span className="rcheck__lbl">{l.label}</span>
+                  </label>
+                )
+              })}
             </div>
 
             <span className="routes-legend-sep" aria-hidden="true" />

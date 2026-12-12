@@ -1,22 +1,15 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Info } from 'lucide-react'
 import { MONTHS } from '../../data/routes'
 import type { Month } from '../../data/routes'
 import { isIncompleteMonth } from '../../lib/routes/metrics'
+import { AnchoredPopoverPortal, CursorTooltipPortal } from '../../components/ui/FloatingPortal'
+import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import { usePlotWidth } from '../trends/TrendsCharts'
 import { fa, fa1, gregorianMonth, persianMonth } from './format'
 
 export function RoutesInfoTip({ text }: { text: string }) {
-  const id = useId()
-  return (
-    <span className="ov-guide" tabIndex={0} aria-label="راهنما" aria-describedby={id}>
-      <Info size={14} aria-hidden="true" />
-      <span id={id} role="tooltip" className="ov-guide__pop">
-        {text}
-      </span>
-    </span>
-  )
+  return <InfoGuideTip text={text} iconSize={14} portalClassName="routes-page routes-page--glass" />
 }
 
 function shortMonthLabel(m: Month): string {
@@ -225,34 +218,26 @@ export function TransitMonthlyCard({
         {hoverIdx !== null && (() => {
           const m = MONTHS[hoverIdx]
           const val = safeVals[hoverIdx]
-          const ptX = xAt(hoverIdx)
-          const ptY = yAt(val)
-          const tipHalf = Math.min(118, Math.max(0, w / 2 - 4))
-          const tipLeft = Math.max(tipHalf, Math.min(w - tipHalf, ptX))
-          const tipTop = ptY < 74 ? Math.min(h - 68, ptY + 12) : Math.max(4, ptY - 72)
+          const rect = wrapRef.current?.getBoundingClientRect()
+          if (!rect) return null
+          const vpX = rect.left + xAt(hoverIdx)
+          const vpY = rect.top + yAt(val)
           return (
-            <div
-              className="trends-chart-tip chart-tip"
-              dir="rtl"
-              style={{
-                left: `${tipLeft}px`,
-                top: `${tipTop}px`,
-                transform: 'translateX(-50%)',
-              }}
-              role="tooltip"
-            >
-              <p className="chart-tip__label">
-                {persianMonth(m)}
-                {isIncompleteMonth(m) ? ' · ناقص' : ''}
-              </p>
-              <ul className="chart-tip__list">
-                <li>
-                  <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: strokeColor }} aria-hidden="true" />
-                  <span className="chart-tip__name">ارزش عبوری</span>
-                  <span className="chart-tip__value">{fa1(Math.round(val * 10) / 10)} میلیارد دلار</span>
-                </li>
-              </ul>
-            </div>
+            <CursorTooltipPortal x={vpX} y={vpY} offsetX={12} offsetY={-76} className="routes-page routes-page--glass">
+              <div className="trends-chart-tip chart-tip" role="tooltip">
+                <p className="chart-tip__label">
+                  {persianMonth(m)}
+                  {isIncompleteMonth(m) ? ' · ناقص' : ''}
+                </p>
+                <ul className="chart-tip__list">
+                  <li>
+                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: strokeColor }} aria-hidden="true" />
+                    <span className="chart-tip__name">ارزش عبوری</span>
+                    <span className="chart-tip__value">{fa1(Math.round(val * 10) / 10)} میلیارد دلار</span>
+                  </li>
+                </ul>
+              </div>
+            </CursorTooltipPortal>
           )
         })()}
       </div>
@@ -291,6 +276,8 @@ export function ChokepointsPieSection({
   onHoverCp: (id: string | null) => void
 }) {
   const [hoverKey, setHoverKey] = useState<string | null>(null)
+  const otherRowRef = useRef<HTMLLIElement>(null)
+  const donutRowRef = useRef<HTMLDivElement>(null)
   const donutMaskId = useId()
 
   const visibleRows = items.slice(0, 8)
@@ -348,7 +335,7 @@ export function ChokepointsPieSection({
       </div>
 
       {totalVal > 0 && summarySlice ? (
-        <div className="routes-perf-donut-row">
+        <div ref={donutRowRef} className="routes-perf-donut-row">
           <svg
             key={`cp-donut-${items.length}`}
             viewBox="0 0 116 116"
@@ -404,11 +391,11 @@ export function ChokepointsPieSection({
                 )
               })}
             </g>
-            <text x="58" y="55" textAnchor="middle" className="routes-donut-center-val">
-              {fa1(summarySlice.share)}٪
+            <text x="58" y="54" textAnchor="middle" className="routes-donut-center-val">
+              {fa1(summarySlice.value)}
             </text>
-            <text x="58" y="69" textAnchor="middle" className="routes-donut-center-name">
-              {summarySlice.label}
+            <text x="58" y="68" textAnchor="middle" className="routes-donut-center-unit">
+              میلیارد دلار
             </text>
           </svg>
 
@@ -418,6 +405,7 @@ export function ChokepointsPieSection({
               return (
                 <li
                   key={sl.key}
+                  ref={sl.key === '__other__' ? otherRowRef : undefined}
                   className={`routes-rank-row ${isHov ? 'is-hover' : ''} ${sl.key === '__other__' ? 'routes-rank-row--other' : ''}`}
                   onMouseEnter={() => {
                     setHoverKey(sl.key)
@@ -427,13 +415,20 @@ export function ChokepointsPieSection({
                   <span className="routes-rank-row__dot" style={{ background: sl.color }} aria-hidden="true" />
                   <span className="routes-rank-row__name">{sl.label}</span>
                   <span className="routes-rank-row__share">{fa1(sl.share)}٪</span>
-                  <span className="routes-rank-row__val">{fa1(sl.value)} م‌د</span>
                 </li>
               )
             })}
           </ul>
 
-          {activeSlice?.key === '__other__' && hiddenItems.length > 0 && (
+          <AnchoredPopoverPortal
+            anchorEl={otherRowRef.current ?? donutRowRef.current}
+            open={activeSlice?.key === '__other__' && hiddenItems.length > 0}
+            prefer="top"
+            align="end"
+            offset={8}
+            className="routes-page routes-page--glass"
+            interactive={false}
+          >
             <div className="routes-other-pop chart-tip" role="tooltip" aria-label="جزئیات سایر گلوگاه‌ها">
               <p className="chart-tip__label">سایر گلوگاه‌ها ({fa(hiddenItems.length)})</p>
               <ul className="chart-tip__list">
@@ -447,7 +442,7 @@ export function ChokepointsPieSection({
                 ))}
               </ul>
             </div>
-          )}
+          </AnchoredPopoverPortal>
         </div>
       ) : (
         <p className="routes-card-note">داده‌ای با فیلترهای فعلی برای نمایش وجود ندارد.</p>
@@ -455,4 +450,3 @@ export function ChokepointsPieSection({
     </div>
   )
 }
-

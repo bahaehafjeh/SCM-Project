@@ -11,6 +11,7 @@ import { systemPickOf, unitBlockedFor } from '../lib/recommend'
 import { accessFor, currentUser } from '../lib/access'
 import type { ScenarioModel } from '../lib/engine'
 import { PageHeader } from '../components/PageHeader'
+import { InfoGuideTip } from '../components/ui/InfoGuideTip'
 import { SeverityChip, fa } from '../components/overview/AlertParts'
 import { formatPersianDate } from '../lib/format'
 import { AlertToast } from '../components/overview/AlertRow'
@@ -413,12 +414,7 @@ function ScenarioWorkspace({ alert, detail, m, draft: raw, from, navigate, title
             <div className="scn-chart__head">
               <h3>
                 {m.chart.title} · {fa(horizon)} روز
-                <span className="ov-guide" tabIndex={0} aria-label="راهنما" aria-describedby="scn-chart-guide">
-                  <Info size={16} aria-hidden="true" />
-                  <span id="scn-chart-guide" role="tooltip" className="ov-guide__pop">
-                    خط پررنگ سناریوی انتخاب‌شده و نوار کمرنگ دامنه برآوردی آن را نشان می‌دهد.
-                  </span>
-                </span>
+                <InfoGuideTip text="خط پررنگ سناریوی انتخاب‌شده و نوار کمرنگ دامنه برآوردی آن را نشان می‌دهد." iconSize={16} />
               </h3>
             </div>
             {loading ? <div className="ov-skel scn-chart__skel" /> : <ScenarioChart m={m} list={draft.list} params={params} runs={runs} selected={draft.selected} horizon={horizon} names={names} />}

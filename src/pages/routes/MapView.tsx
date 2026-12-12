@@ -2,26 +2,26 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import Map, { Layer, Marker, Source } from 'react-map-gl/maplibre'
 import type { MapLayerMouseEvent, MapRef } from 'react-map-gl/maplibre'
-import type { FeatureCollection, LineString, MultiLineString, Point, Polygon, Position } from 'geojson'
+import type { Feature, FeatureCollection, LineString, MultiLineString, Point, Polygon, Position } from 'geojson'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 // MapLibre finds its worker next to its own module; Vite's pre-bundled copy has none there, so the
 // worker is bundled by Vite (with what it imports) and its address given explicitly, in dev and build
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { Anchor, MousePointerClick } from 'lucide-react'
-import { CHOKEPOINTS, ROUTES, routeById } from '../../data/routes'
+import { CHOKEPOINTS, COUNTRY_FA, ROUTES, routeById } from '../../data/routes'
 import type { TradeRoute } from '../../data/routes'
-import { buildCorridors } from '../../lib/routes/corridors'
-import type { CorridorProps } from '../../lib/routes/corridors'
 import { LEVEL_LABEL, cpValue, dependencyOf, routeValue, shareOf } from '../../lib/routes/metrics'
 import type { Filters } from '../../lib/routes/metrics'
 import type { Layer as LayerKey, View } from '../../lib/routes/url'
+import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import { CAMERA_PADDING, GLOBE_CENTER, MAP_COLORS, MAP_FILES, SKY, WORLD_BOUNDS, baseStyle, chokepointSize, corridorWidth, dataColors } from './mapStyle'
 import { fa1, money } from './format'
 
 maplibregl.setWorkerUrl(workerUrl)
 
 const DEG = Math.PI / 180
+const RAD = 180 / Math.PI
 function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number, zoom = 1): boolean {
   const phi1 = lat * DEG
   const phi2 = centerLat * DEG
@@ -133,8 +133,6 @@ function catmullPoint(
 
 /**
  * Smooth route polylines with Centripetal Catmull-Rom (alpha = 0.5).
- * Unlike corner-cutting Chaikin, this passes exactly through every shared waypoint so
- * split corridor stretches meet seamlessly at junctions without gaps or detached stubs.
  */
 function smoothCoords(coords: Position[], stepsPerSeg = 6): Position[] {
   if (coords.length < 2) return coords
@@ -177,23 +175,142 @@ function smoothCoords(coords: Position[], stepsPerSeg = 6): Position[] {
   return out
 }
 
-/** A white arrow for the selected route's direction (no glyphs needed) */
-function arrowImage(): ImageData {
-  const s = 24
-  const c = document.createElement('canvas')
-  c.width = s
-  c.height = s
-  const g = c.getContext('2d')!
-  g.strokeStyle = '#ffffff'
-  g.lineWidth = 3
-  g.lineCap = 'round'
-  g.lineJoin = 'round'
-  g.beginPath()
-  g.moveTo(8, 6)
-  g.lineTo(16, 12)
-  g.lineTo(8, 18)
-  g.stroke()
-  return g.getImageData(0, 0, s, s)
+const ptKey = (pt: Position) => `${pt[0].toFixed(2)},${pt[1].toFixed(2)}`
+const segKey = (a: Position, b: Position) => {
+  const ka = ptKey(a)
+  const kb = ptKey(b)
+  return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
+}
+
+/**
+ * Assign each active route a small screen-space lateral offset (px) when it shares sea/road
+ * waypoints with other active routes, so overlapping routes fan cleanly side-by-side and every
+ * single route can be seen, hovered, and clicked directly without a confusing corridor menu.
+ */
+function computeRouteOffsets(routes: TradeRoute[], valueOf: (r: TradeRoute) => number): globalThis.Map<string, number> {
+  const segOwners = new globalThis.Map<string, string[]>()
+  for (const r of routes) {
+    const c = r.geometry.coordinates
+    for (let i = 0; i < c.length - 1; i++) {
+      const k = segKey(c[i], c[i + 1])
+      const list = segOwners.get(k)
+      if (list) {
+        if (!list.includes(r.id)) list.push(r.id)
+      } else {
+        segOwners.set(k, [r.id])
+      }
+    }
+  }
+
+  const neighbors = new globalThis.Map<string, Set<string>>()
+  for (const r of routes) neighbors.set(r.id, new Set())
+  for (const owners of segOwners.values()) {
+    if (owners.length < 2) continue
+    for (let i = 0; i < owners.length; i++) {
+      for (let j = i + 1; j < owners.length; j++) {
+        neighbors.get(owners[i])!.add(owners[j])
+        neighbors.get(owners[j])!.add(owners[i])
+      }
+    }
+  }
+
+  // Balanced centered slot order: 0, +1, -1, +2, -2, ...
+  const slotAt = (k: number) => (k === 0 ? 0 : k % 2 === 1 ? Math.ceil(k / 2) : -k / 2)
+  const ordered = [...routes].sort((a, b) => valueOf(b) - valueOf(a))
+  const slots = new globalThis.Map<string, number>()
+
+  for (const r of ordered) {
+    const used = new Set<number>()
+    for (const nb of neighbors.get(r.id) ?? []) {
+      const s = slots.get(nb)
+      if (s !== undefined) used.add(s)
+    }
+    let k = 0
+    while (used.has(slotAt(k))) k++
+    slots.set(r.id, slotAt(k))
+  }
+
+  const offsets = new globalThis.Map<string, number>()
+  for (const [id, slot] of slots.entries()) {
+    // Keep spread compact so parallel routes never wander off sea channels
+    offsets.set(id, Math.max(-7.5, Math.min(7.5, slot * 2.6)))
+  }
+  return offsets
+}
+
+function computeBearing(a: [number, number], b: [number, number]): number {
+  const phi1 = a[1] * DEG
+  const phi2 = b[1] * DEG
+  const dLambda = (b[0] - a[0]) * DEG
+  const y = Math.sin(dLambda) * Math.cos(phi2)
+  const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda)
+  return ((Math.atan2(y, x) * RAD) + 360) % 360
+}
+
+interface SampledTrack {
+  pts: [number, number][]
+  cum: number[]
+  total: number
+}
+
+function buildSampledTrack(coords: Position[]): SampledTrack {
+  const pts: [number, number][] = coords.map((c) => [c[0], c[1]])
+  const cum: number[] = [0]
+  let total = 0
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i][0] - pts[i - 1][0]
+    const dy = pts[i][1] - pts[i - 1][1]
+    total += Math.hypot(dx, dy)
+    cum.push(total)
+  }
+  return { pts, cum, total }
+}
+
+function sampleRouteTrack(track: SampledTrack, t: number): { coord: [number, number]; bearing: number } {
+  const { pts, cum, total } = track
+  if (pts.length < 2 || total <= 1e-6) {
+    const p0 = pts[0] ?? [0, 0]
+    return { coord: [wrapLng(p0[0]), p0[1]], bearing: 0 }
+  }
+  const target = Math.max(0, Math.min(1, t)) * total
+  let lo = 0
+  let hi = cum.length - 2
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (cum[mid] <= target) lo = mid
+    else hi = mid - 1
+  }
+  const segLen = cum[lo + 1] - cum[lo]
+  const frac = segLen > 1e-9 ? (target - cum[lo]) / segLen : 0
+  const a = pts[lo]
+  const b = pts[lo + 1]
+  const lng = wrapLng(a[0] + (b[0] - a[0]) * frac)
+  const lat = a[1] + (b[1] - a[1]) * frac
+  return { coord: [lng, lat], bearing: computeBearing([wrapLng(a[0]), a[1]], [wrapLng(b[0]), b[1]]) }
+}
+
+/** Minimal crisp directional chevron matching PerformanceMap's flow arrows */
+function createFlowChevronImage(): ImageData {
+  const size = 28
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, size, size)
+  ctx.beginPath()
+  ctx.moveTo(14, 4)
+  ctx.lineTo(23, 21)
+  ctx.lineTo(14, 16)
+  ctx.lineTo(5, 21)
+  ctx.closePath()
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)'
+  ctx.lineWidth = 3.8
+  ctx.stroke()
+  ctx.fillStyle = '#9a3412'
+  ctx.fill()
+  return ctx.getImageData(0, 0, size, size)
 }
 
 export interface MapViewProps {
@@ -215,23 +332,31 @@ export interface MapViewProps {
   children?: (api: { zoomIn: () => void; zoomOut: () => void; locate: () => void }) => ReactNode
 }
 
+interface RouteFeatureProps {
+  fid: number
+  routeId: string
+  value: number
+  w: number
+  color: string
+  auraColor: string
+  offset: number
+  mainGood: string
+}
+
 /**
- * The map (routes-map-prompt §5): local base map, corridors (never one line per route), alternatives,
- * the selected route, chokepoint and port markers. Layers keep their order by always being mounted;
- * selection dims other corridors through feature-state, without rebuilding the layer.
+ * The map: each active trade route is drawn as its own direct, individually hoverable & clickable line
+ * with lateral lane separation where routes share corridors — zero multi-route ambiguity.
  */
 export function MapView(p: MapViewProps) {
   const mapRef = useRef<MapRef>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const pickRef = useRef<HTMLDivElement>(null)
   const hoveredFidsRef = useRef<number[]>([])
   const [loaded, setLoaded] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [center, setCenter] = useState<[number, number]>([GLOBE_CENTER.longitude, GLOBE_CENTER.latitude])
   const [labels, setLabels] = useState<{ iso: string; name: string; lng: number; lat: number }[]>([])
-  const [hover, setHover] = useState<{ x: number; y: number; c: CorridorProps } | null>(null)
+  const [hover, setHover] = useState<{ x: number; y: number; routeId: string; amount: number } | null>(null)
   const [cpTip, setCpTip] = useState<{ cp: (typeof CHOKEPOINTS)[number]; x: number; y: number } | null>(null)
-  const [pick, setPick] = useState<{ x: number; y: number; routes: string[] } | null>(null)
   const colors = useMemo(dataColors, [])
   // The projection the map starts with is part of the style; later switches wait for the style (below)
   const style = useMemo(
@@ -257,44 +382,64 @@ export function MapView(p: MapViewProps) {
     return CAMERA_PADDING
   }
 
-  // ── Data ──
+  // ── Data: 1 individual GeoJSON feature per TradeRoute ──
   const metric = p.metric ?? 'value'
   const amountOf = (r: TradeRoute) => (metric === 'weight' ? (r.value > 0 ? (routeValue(r, p.f) / r.value) * r.tonnes : 0) : routeValue(r, p.f))
-  const corridors = useMemo(() => {
-    const fc = buildCorridors(p.routes, amountOf)
-    const max = Math.max(0, ...fc.features.map((x) => x.properties.value))
-    const byId = new globalThis.Map(ROUTES.map((r) => [r.id, r]))
-    return {
-      type: 'FeatureCollection',
-      features: fc.features.map((x, i) => {
-        const modes = new Set(x.properties.routes.map((id) => byId.get(id)!.mode))
-        const mode = modes.size === 1 ? [...modes][0] : 'sea'
-        const color = colors.mode[mode]
-        const auraColor =
-          mode === 'mixed' ? '#f59e0b' : mode === 'road' ? '#10b981' : mode === 'unknown' ? '#94a3b8' : '#38bdf8'
-        const coreColor =
-          mode === 'mixed' ? '#fef3c7' : mode === 'road' ? '#d1fae5' : mode === 'unknown' ? '#f1f5f9' : '#f0f9ff'
-        const curved = smoothCoords(x.geometry.coordinates)
-        const geometry = p.view === '2d' ? splitAntimeridian(curved) : { type: 'LineString', coordinates: curved }
-        return {
-          ...x,
-          id: i,
-          geometry,
-          properties: {
-            ...x.properties,
-            fid: i,
-            w: corridorWidth(x.properties.value, max),
-            color,
-            auraColor,
-            coreColor,
-            routesJson: JSON.stringify(x.properties.routes),
-          },
-        }
-      }),
-    } as FeatureCollection<LineString | MultiLineString>
+
+  const routeOffsets = useMemo(() => {
+    const active = p.routes.filter((r) => amountOf(r) > 0)
+    return computeRouteOffsets(active, amountOf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.routes, p.f, metric, p.view])
-  const zones: FeatureCollection<Polygon> = useMemo(() => ({ type: 'FeatureCollection', features: CHOKEPOINTS.map((c) => ({ type: 'Feature', properties: { id: c.id, color: colors.level[dependencyOf(c).level] }, geometry: c.zone })) }), [colors])
+  }, [p.routes, p.f, metric])
+
+  const corridors: FeatureCollection<LineString | MultiLineString, RouteFeatureProps> = useMemo(() => {
+    const active = p.routes
+      .map((r) => ({ r, val: amountOf(r) }))
+      .filter((x) => x.val > 0)
+    const max = Math.max(0, ...active.map((x) => x.val))
+    // Sort descending by value so larger routes render beneath smaller routes (smaller ones remain visible & clickable)
+    const ordered = [...active].sort((a, b) => b.val - a.val)
+
+    const features: Feature<LineString | MultiLineString, RouteFeatureProps>[] = ordered.map(({ r, val }, i) => {
+      const mode = r.mode
+      const color = colors.mode[mode]
+      const auraColor =
+        mode === 'mixed' ? '#f59e0b' : mode === 'road' ? '#10b981' : mode === 'unknown' ? '#94a3b8' : '#6387ff'
+      const curved = smoothCoords(r.geometry.coordinates)
+      const geometry = p.view === '2d' ? splitAntimeridian(curved) : { type: 'LineString' as const, coordinates: curved }
+      const mainGood = [...r.goods].sort((a, b) => b.value - a.value)[0]?.name ?? ''
+      return {
+        type: 'Feature',
+        id: i,
+        geometry,
+        properties: {
+          fid: i,
+          routeId: r.id,
+          value: val,
+          w: corridorWidth(val, max),
+          color,
+          auraColor,
+          offset: routeOffsets.get(r.id) ?? 0,
+          mainGood,
+        },
+      }
+    })
+    return { type: 'FeatureCollection', features }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.routes, p.f, metric, p.view, routeOffsets, colors])
+
+  const zones: FeatureCollection<Polygon> = useMemo(
+    () => ({
+      type: 'FeatureCollection',
+      features: CHOKEPOINTS.map((c) => ({
+        type: 'Feature',
+        properties: { id: c.id, color: colors.level[dependencyOf(c).level] },
+        geometry: c.zone,
+      })),
+    }),
+    [colors],
+  )
+
   const alternatives: FeatureCollection<LineString | MultiLineString> = useMemo(() => {
     const src = selected ? [selected] : p.routes
     return {
@@ -313,21 +458,93 @@ export function MapView(p: MapViewProps) {
         : [],
     }
   }, [selected, p.routes, p.layers, p.view])
+
+  const selectedCurved = useMemo(
+    () => (selected ? smoothCoords(selected.geometry.coordinates) : null),
+    [selected],
+  )
+
+  const selectedTrack = useMemo(
+    () => (selectedCurved ? buildSampledTrack(selectedCurved) : null),
+    [selectedCurved],
+  )
+
+  const selectedTrackRef = useRef<SampledTrack | null>(selectedTrack)
+  selectedTrackRef.current = selectedTrack
+
+  const emptyFlowArrows = useMemo<FeatureCollection<Point>>(
+    () => ({ type: 'FeatureCollection', features: [] }),
+    [],
+  )
+
   const selectedFc: FeatureCollection<LineString | MultiLineString> = useMemo(() => {
-    const curved = selected ? smoothCoords(selected.geometry.coordinates) : null
     return {
       type: 'FeatureCollection',
-      features: curved
+      features: selectedCurved
         ? [
             {
               type: 'Feature',
               properties: {},
-              geometry: p.view === '2d' ? splitAntimeridian(curved) : { type: 'LineString', coordinates: curved },
+              geometry: p.view === '2d' ? splitAntimeridian(selectedCurved) : { type: 'LineString', coordinates: selectedCurved },
             },
           ]
         : [],
     }
-  }, [selected, p.view])
+  }, [selectedCurved, p.view])
+
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!loaded || !m) return
+    if (!m.hasImage('route-flow-chevron')) {
+      m.addImage('route-flow-chevron', createFlowChevronImage(), { pixelRatio: 2 })
+    }
+    const arrowSrc = m.getSource('selected-flow-arrows') as maplibregl.GeoJSONSource | undefined
+    if (!selectedTrack) {
+      arrowSrc?.setData({ type: 'FeatureCollection', features: [] })
+      return
+    }
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      const staticPts = [0.24, 0.5, 0.76].map((t) => {
+        const { coord, bearing } = sampleRouteTrack(selectedTrack, t)
+        return {
+          type: 'Feature' as const,
+          properties: { bearing, alpha: 0.95 },
+          geometry: { type: 'Point' as const, coordinates: coord },
+        }
+      })
+      arrowSrc?.setData({ type: 'FeatureCollection', features: staticPts })
+      return
+    }
+
+    let raf = 0
+    const start = performance.now()
+    const SPEED = 0.000048
+    const COUNT = 3
+
+    const tick = (now: number) => {
+      const tr = selectedTrackRef.current
+      const src = m.getSource('selected-flow-arrows') as maplibregl.GeoJSONSource | undefined
+      if (!tr || !src) return
+      const phase = ((now - start) * SPEED) % 1
+      const features = Array.from({ length: COUNT }, (_, k) => {
+        const t = (phase + k / COUNT) % 1
+        const { coord, bearing } = sampleRouteTrack(tr, t)
+        const edgeFade = Math.sin(t * Math.PI)
+        return {
+          type: 'Feature' as const,
+          properties: { bearing, alpha: Math.min(1, edgeFade * 1.45) },
+          geometry: { type: 'Point' as const, coordinates: coord },
+        }
+      })
+      src.setData({ type: 'FeatureCollection', features })
+      raf = requestAnimationFrame(tick)
+    }
+
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [loaded, selectedTrack])
+
   const routeNodes: FeatureCollection<Point> = useMemo(() => {
     const activeRoutes = selected ? [selected] : p.cp ? p.routes.filter((r) => r.chokepoints.includes(p.cp!)) : p.routes
     const uniq = new globalThis.Map<string, Position>()
@@ -359,7 +576,7 @@ export function MapView(p: MapViewProps) {
       .catch(() => setLabels([]))
   }, [])
 
-  // ── 2D ↔ 3D: the same map, centre and zoom; only once the style is loaded (switching earlier throws) ──
+  // ── 2D ↔ 3D: the same map, centre and zoom ──
   useEffect(() => {
     const m = mapRef.current?.getMap()
     if (!loaded || !m) return
@@ -373,34 +590,48 @@ export function MapView(p: MapViewProps) {
     if (loaded && m?.getLayer('iran')) m.setLayoutProperty('iran', 'visibility', p.iran ? 'visible' : 'none')
   }, [p.iran, loaded])
 
-  // ── Dim corridors that have nothing to do with the selection ──
+  // ── Dim routes that have nothing to do with the selection ──
   useEffect(() => {
     hoveredFidsRef.current = []
     const m = mapRef.current?.getMap()
     if (!loaded || !m?.getSource('corridors')) return
     for (const x of corridors.features) {
-      const routes: string[] = JSON.parse(String(x.properties!.routesJson))
-      const related = selected ? routes.includes(selected.id) : p.cp ? routes.some((id) => routeById(id)?.chokepoints.includes(p.cp!)) : true
-      m.setFeatureState({ source: 'corridors', id: x.properties!.fid as number }, { dim: !related, hover: false })
+      const routeId = x.properties.routeId
+      const related = selected ? routeId === selected.id : p.cp ? routeById(routeId)?.chokepoints.includes(p.cp!) ?? false : true
+      m.setFeatureState({ source: 'corridors', id: x.properties.fid }, { dim: !related, hover: false })
     }
   }, [loaded, corridors, p.cp, selected])
 
-  // Close multi-route picker on outside click or Escape
+  const setCorridorHover = (fids: number[]) => {
+    const prev = hoveredFidsRef.current
+    if (prev.length === fids.length && prev.every((id, idx) => id === fids[idx])) return
+    const m = mapRef.current?.getMap()
+    if (loaded && m?.getSource('corridors')) {
+      for (const id of prev) {
+        if (!fids.includes(id)) m.setFeatureState({ source: 'corridors', id }, { hover: false })
+      }
+      for (const id of fids) {
+        if (!prev.includes(id)) m.setFeatureState({ source: 'corridors', id }, { hover: true })
+      }
+    }
+    hoveredFidsRef.current = fids
+  }
+
+  // Dismiss map hover tooltips whenever the pointer moves onto overlay cards, controls, topbar, or sidebar
   useEffect(() => {
-    if (!pick) return
-    const onDown = (e: PointerEvent) => {
-      if (!pickRef.current?.contains(e.target as Node)) setPick(null)
+    if (!hover && !cpTip) return
+    const onPointerMove = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (!target?.closest?.('.maplibregl-canvas, .rcp')) {
+        setCorridorHover([])
+        setHover(null)
+        setCpTip(null)
+      }
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPick(null)
-    }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [pick])
+    document.addEventListener('pointermove', onPointerMove, { passive: true })
+    return () => document.removeEventListener('pointermove', onPointerMove)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!hover, !!cpTip])
 
   const geoFilterKey = `${p.iran}|${p.f.origin.join(',')}|${p.f.dest.join(',')}|${p.f.lp.join(',')}|${p.f.up.join(',')}|${p.f.via.join(',')}|${p.f.goods.join(',')}|${p.f.mode.join(',')}|${p.f.form.join(',')}`
   const hasGeoFilter =
@@ -510,24 +741,23 @@ export function MapView(p: MapViewProps) {
     return () => ro.disconnect()
   }, [])
 
-  const setCorridorHover = (fids: number[]) => {
-    const prev = hoveredFidsRef.current
-    if (prev.length === fids.length && prev.every((id, idx) => id === fids[idx])) return
-    const m = mapRef.current?.getMap()
-    if (loaded && m?.getSource('corridors')) {
-      for (const id of prev) {
-        if (!fids.includes(id)) m.setFeatureState({ source: 'corridors', id }, { hover: false })
-      }
-      for (const id of fids) {
-        if (!prev.includes(id)) m.setFeatureState({ source: 'corridors', id }, { hover: true })
-      }
-    }
-    hoveredFidsRef.current = fids
+  const isRelatedFeature = (feat: NonNullable<MapLayerMouseEvent['features']>[number]) => {
+    const routeId = String((feat.properties as { routeId?: string }).routeId ?? '')
+    return selected ? routeId === selected.id : p.cp ? routeById(routeId)?.chokepoints.includes(p.cp!) ?? false : true
   }
 
-  const isRelatedFeature = (feat: NonNullable<MapLayerMouseEvent['features']>[number]) => {
-    const routes: string[] = JSON.parse(String((feat.properties as { routesJson: string }).routesJson))
-    return selected ? routes.includes(selected.id) : p.cp ? routes.some((id) => routeById(id)?.chokepoints.includes(p.cp!)) : true
+  const pickHoveredFeature = (features: NonNullable<MapLayerMouseEvent['features']>) =>
+    features.find((feat) => feat.layer.id === 'corridors' && isRelatedFeature(feat)) ??
+    features.find((feat) => feat.layer.id === 'corridors') ??
+    features.find((feat) => isRelatedFeature(feat)) ??
+    features[0]
+
+  const toViewportPt = (pt: { x: number; y: number }) => {
+    const rect = wrapRef.current?.getBoundingClientRect()
+    return {
+      x: (rect?.left ?? 0) + pt.x,
+      y: (rect?.top ?? 0) + pt.y,
+    }
   }
 
   const onMove = (e: MapLayerMouseEvent) => {
@@ -537,38 +767,22 @@ export function MapView(p: MapViewProps) {
       setHover(null)
       return
     }
-    const chosen =
-      features.find((feat) => feat.layer.id === 'corridors' && isRelatedFeature(feat)) ??
-      features.find((feat) => feat.layer.id === 'corridors') ??
-      features.find((feat) => isRelatedFeature(feat)) ??
-      features[0]
-    const props = chosen.properties as unknown as CorridorProps & { routesJson: string; fid: number }
+    const chosen = pickHoveredFeature(features)
+    const props = chosen.properties as unknown as RouteFeatureProps
     const fid = typeof props.fid === 'number' ? props.fid : Number(chosen.id ?? -1)
-    const routesList: string[] = JSON.parse(props.routesJson)
-    const nextFids =
-      routesList.length === 1
-        ? corridors.features
-            .filter((f) => (f.properties as { routes: string[] }).routes.includes(routesList[0]))
-            .map((f) => Number(f.id))
-            .filter((id) => Number.isFinite(id) && id >= 0)
-        : Number.isFinite(fid) && fid >= 0
-          ? [fid]
-          : []
-    setCorridorHover(nextFids)
-    setHover({ x: e.point.x, y: e.point.y, c: { ...props, routes: routesList } })
+    setCorridorHover(Number.isFinite(fid) && fid >= 0 ? [fid] : [])
+    const vp = toViewportPt(e.point)
+    setHover({ x: vp.x, y: vp.y, routeId: props.routeId, amount: Number(props.value) })
   }
+
   const onClick = (e: MapLayerMouseEvent) => {
     const features = e.features ?? []
-    if (!features.length) return setPick(null)
-    const exact = features.filter((feat) => feat.layer.id === 'corridors')
-    const pool = exact.length ? exact : features
-    const uniqRoutes = [...new Set(pool.flatMap((feat) => JSON.parse(String((feat.properties as { routesJson: string }).routesJson)) as string[]))]
-    const sorted = uniqRoutes.sort((a, b) => (routeById(b)?.value ?? 0) - (routeById(a)?.value ?? 0))
-    if (sorted.length === 1) {
-      setPick(null)
-      p.onSelectRoute(sorted[0])
-    } else {
-      setPick({ x: e.point.x, y: e.point.y, routes: sorted })
+    if (!features.length) return
+    const chosen = pickHoveredFeature(features)
+    const routeId = String((chosen.properties as { routeId?: string }).routeId ?? '')
+    if (routeId) {
+      setHover(null)
+      p.onSelectRoute(routeId)
     }
   }
 
@@ -580,6 +794,7 @@ export function MapView(p: MapViewProps) {
 
   const order = selected ? selected.chokepoints : []
   const ports = selected ? [selected.from, selected.to] : p.layers.includes('ports') ? [...new globalThis.Map(p.routes.flatMap((r) => [r.from, r.to]).map((x) => [x.id, x])).values()] : []
+  const hoveredRoute = hover ? routeById(hover.routeId) : undefined
 
   return (
     <div ref={wrapRef} className={`rmap ${p.view === '3d' ? 'is-globe' : ''}`} style={{ ['--map-label' as string]: MAP_COLORS.countryLabel }}>
@@ -598,7 +813,7 @@ export function MapView(p: MapViewProps) {
         attributionControl={false}
         onLoad={(e) => {
           const m = e.target
-          if (!m.hasImage('route-arrow')) m.addImage('route-arrow', arrowImage())
+          if (!m.hasImage('route-flow-chevron')) m.addImage('route-flow-chevron', createFlowChevronImage(), { pixelRatio: 2 })
           m.setTransformConstrain((lngLat, z) => {
             const isGlobe = m.getProjection()?.type === 'globe'
             return {
@@ -638,111 +853,124 @@ export function MapView(p: MapViewProps) {
             layout={{ 'line-cap': 'round', 'line-join': 'round', visibility: p.layers.includes('main') ? 'visible' : 'none' }}
             paint={{
               'line-color': '#000000',
-              'line-width': ['+', ['get', 'w'], 22],
+              'line-width': ['+', ['get', 'w'], 8],
+              'line-offset': ['get', 'offset'],
               'line-opacity': 0.01,
             }}
           />
           <Layer
-            id="corridors-aura"
+            id="corridors-casing"
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round', visibility: p.layers.includes('main') ? 'visible' : 'none' }}
             paint={{
-              'line-color': ['get', 'auraColor'],
+              'line-color': '#ffffff',
+              'line-offset': ['get', 'offset'],
               'line-width': [
-                '*',
-                ['+', ['*', ['get', 'w'], 0.9], 3.2],
-                [
-                  'case',
-                  ['boolean', ['feature-state', 'hover'], false],
-                  1.85,
-                  ['boolean', ['feature-state', 'dim'], false],
-                  0.6,
-                  1,
-                ],
+                'case',
+                ['boolean', ['feature-state', 'hover'], false],
+                5.0,
+                ['+', ['*', ['get', 'w'], 0.22], 2.2],
               ],
-              'line-blur': 5,
               'line-opacity': [
                 'case',
                 ['boolean', ['feature-state', 'hover'], false],
-                0.65,
+                0.88,
                 ['boolean', ['feature-state', 'dim'], false],
-                0,
-                p.cp || selected ? 0.32 : 0.12,
+                0.12,
+                0.55,
               ],
             }}
+            filter={selected ? ['!=', ['get', 'routeId'], selected.id] : ['literal', true]}
           />
           <Layer
             id="corridors"
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round', visibility: p.layers.includes('main') ? 'visible' : 'none' }}
+            filter={selected ? ['!=', ['get', 'routeId'], selected.id] : ['literal', true]}
             paint={{
               'line-color': ['get', 'color'],
+              'line-offset': ['get', 'offset'],
               'line-width': [
-                '*',
-                ['+', ['*', ['get', 'w'], 0.34], 1.15],
-                [
-                  'case',
-                  ['boolean', ['feature-state', 'hover'], false],
-                  1.45,
-                  ['boolean', ['feature-state', 'dim'], false],
-                  0.88,
-                  1,
-                ],
+                'case',
+                ['boolean', ['feature-state', 'hover'], false],
+                3.0,
+                ['boolean', ['feature-state', 'dim'], false],
+                1.1,
+                ['+', ['*', ['get', 'w'], 0.18], 1.0],
               ],
-              'line-blur': 0,
               'line-opacity': [
                 'case',
                 ['boolean', ['feature-state', 'hover'], false],
-                1,
+                0.94,
                 ['boolean', ['feature-state', 'dim'], false],
-                0.22,
-                0.88,
+                0.16,
+                0.62,
               ],
             }}
           />
         </Source>
         <Source id="alternatives" type="geojson" data={alternatives}>
           <Layer
-            id="alternatives-aura"
+            id="alternatives-casing"
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-            paint={{ 'line-color': colors.alternative, 'line-width': 6, 'line-blur': 4, 'line-opacity': 0.22 }}
+            paint={{ 'line-color': '#ffffff', 'line-width': 3.2, 'line-opacity': 0.52 }}
           />
           <Layer
             id="alternatives"
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-            paint={{ 'line-color': colors.alternative, 'line-width': 1.75, 'line-dasharray': [2, 2], 'line-opacity': 0.88 }}
+            paint={{ 'line-color': colors.alternative, 'line-width': 1.5, 'line-dasharray': [2.2, 2], 'line-opacity': 0.85 }}
           />
         </Source>
         <Source id="route-nodes" type="geojson" data={routeNodes}>
           <Layer
-            id="route-nodes-glow"
-            type="circle"
-            layout={{ visibility: p.layers.includes('main') || selected ? 'visible' : 'none' }}
-            paint={{ 'circle-radius': 6.5, 'circle-color': '#f59e0b', 'circle-blur': 0.9, 'circle-opacity': 0.45 }}
-          />
-          <Layer
-            id="route-nodes-mid"
-            type="circle"
-            layout={{ visibility: p.layers.includes('main') || selected ? 'visible' : 'none' }}
-            paint={{ 'circle-radius': 3.2, 'circle-color': '#fde68a', 'circle-blur': 0.3, 'circle-opacity': 0.88 }}
-          />
-          <Layer
             id="route-nodes-core"
             type="circle"
-            layout={{ visibility: p.layers.includes('main') || selected ? 'visible' : 'none' }}
-            paint={{ 'circle-radius': 1.6, 'circle-color': '#ffffff', 'circle-opacity': 1 }}
+            layout={{ visibility: p.layers.includes('main') && !p.layers.includes('ports') && !selected ? 'visible' : 'none' }}
+            paint={{
+              'circle-radius': 2.5,
+              'circle-color': '#375dd9',
+              'circle-stroke-color': '#ffffff',
+              'circle-stroke-width': 1.2,
+              'circle-opacity': 0.78,
+            }}
           />
         </Source>
         <Source id="selected" type="geojson" data={selectedFc}>
-          <Layer id="selected-aura" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#f59e0b', 'line-width': 18, 'line-blur': 10, 'line-opacity': 0.72 }} />
-          <Layer id="selected-halo" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#fbbf24', 'line-width': 7.5, 'line-blur': 3.5, 'line-opacity': 0.65 }} />
-          <Layer id="selected-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': colors.selected, 'line-width': 2.5, 'line-opacity': 1 }} />
-          <Layer id="selected-arrows" type="symbol" layout={{ 'symbol-placement': 'line', 'symbol-spacing': 80, 'icon-image': 'route-arrow', 'icon-size': 0.5, 'icon-allow-overlap': true, 'icon-rotation-alignment': 'map' }} />
+          <Layer
+            id="selected-casing"
+            type="line"
+            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            paint={{ 'line-color': '#ffffff', 'line-width': 5.2, 'line-opacity': 0.9 }}
+          />
+          <Layer
+            id="selected-line"
+            type="line"
+            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            paint={{ 'line-color': colors.selected, 'line-width': 2.8, 'line-opacity': 0.94 }}
+          />
+        </Source>
+        <Source id="selected-flow-arrows" type="geojson" data={emptyFlowArrows}>
+          <Layer
+            id="selected-flow-arrows-layer"
+            type="symbol"
+            layout={{
+              'icon-image': 'route-flow-chevron',
+              'icon-size': 0.85,
+              'icon-rotate': ['get', 'bearing'],
+              'icon-rotation-alignment': 'map',
+              'icon-pitch-alignment': 'map',
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+            }}
+            paint={{
+              'icon-opacity': ['get', 'alpha'],
+            }}
+          />
         </Source>
 
-        {/* Country names: HTML with the app's own font (no glyphs to build) */}
+        {/* Country names: HTML with the app's own font */}
         {zoom >= (p.view === '3d' ? 1.05 : 1.15) &&
           p.layers.includes('names') &&
           labels
@@ -759,7 +987,7 @@ export function MapView(p: MapViewProps) {
             <Marker key={port.id} longitude={port.lngLat[0]} latitude={port.lngLat[1]} anchor="center" opacityWhenCovered="0">
               <span className="rport" title={`${port.name} · ${port.code}`}>
                 <span className="rport__icon">
-                  <Anchor size={12} aria-hidden="true" />
+                  <Anchor size={9} strokeWidth={2.2} aria-hidden="true" />
                 </span>
                 <span className="rport__name">{port.name}</span>
               </span>
@@ -785,7 +1013,12 @@ export function MapView(p: MapViewProps) {
                 onMouseEnter={() => {
                   const pt = mapRef.current?.project(c.lngLat)
                   setHover(null)
-                  setCpTip(pt ? { cp: c, x: pt.x, y: pt.y } : null)
+                  if (pt) {
+                    const vp = toViewportPt(pt)
+                    setCpTip({ cp: c, x: vp.x, y: vp.y })
+                  } else {
+                    setCpTip(null)
+                  }
                   p.onHoverCp(c.id)
                 }}
                 onMouseLeave={() => {
@@ -795,7 +1028,12 @@ export function MapView(p: MapViewProps) {
                 onFocus={() => {
                   const pt = mapRef.current?.project(c.lngLat)
                   setHover(null)
-                  setCpTip(pt ? { cp: c, x: pt.x, y: pt.y } : null)
+                  if (pt) {
+                    const vp = toViewportPt(pt)
+                    setCpTip({ cp: c, x: vp.x, y: vp.y })
+                  } else {
+                    setCpTip(null)
+                  }
                   p.onHoverCp(c.id)
                 }}
                 onBlur={() => {
@@ -820,119 +1058,68 @@ export function MapView(p: MapViewProps) {
         })}
       </Map>
 
-      {/* Chokepoint marker tooltip matching standard map chart-tip */}
-      {cpTip && !pick && (
-        <div
-          className="rtip chart-tip"
-          dir="rtl"
-          style={{
-            left: Math.max(12, Math.min(cpTip.x + 14, (wrapRef.current?.clientWidth ?? 600) - 248)),
-            top: Math.max(12, Math.min(cpTip.y + 12, (wrapRef.current?.clientHeight ?? 400) - 140)),
-          }}
-          role="tooltip"
-        >
-          <p className="chart-tip__label">{cpTip.cp.name}</p>
-          <ul className="chart-tip__list">
-            <li>
-              <span
-                className="chart-tip__ind chart-tip__ind--dot"
-                style={{ background: colors.level[dependencyOf(cpTip.cp).level] }}
-                aria-hidden="true"
-              />
-              <span className="chart-tip__name">ارزش عبوری</span>
-              <span className="chart-tip__value">{money(cpValue(cpTip.cp, p.f))}</span>
-            </li>
-            <li>
-              <span className="chart-tip__name">سهم و مواجهه</span>
-              <span className="chart-tip__value">
-                {fa1(shareOf(cpTip.cp, p.f))}٪ · {LEVEL_LABEL[dependencyOf(cpTip.cp).level]}
-              </span>
-            </li>
-          </ul>
-          <p className="chart-tip__foot">
-            <MousePointerClick size={13} aria-hidden="true" /> کلیک برای جزئیات گلوگاه
-          </p>
-        </div>
+      {/* Chokepoint marker tooltip — portaled to body above all cards & panels */}
+      {cpTip && (
+        <CursorTooltipPortal x={cpTip.x} y={cpTip.y} className="routes-page routes-page--glass">
+          <div className="rtip chart-tip" role="tooltip">
+            <p className="chart-tip__label">{cpTip.cp.name}</p>
+            <ul className="chart-tip__list">
+              <li>
+                <span
+                  className="chart-tip__ind chart-tip__ind--dot"
+                  style={{ background: colors.level[dependencyOf(cpTip.cp).level] }}
+                  aria-hidden="true"
+                />
+                <span className="chart-tip__name">ارزش عبوری</span>
+                <span className="chart-tip__value">{money(cpValue(cpTip.cp, p.f))}</span>
+              </li>
+              <li>
+                <span className="chart-tip__name">سهم و مواجهه</span>
+                <span className="chart-tip__value">
+                  {fa1(shareOf(cpTip.cp, p.f))}٪ · {LEVEL_LABEL[dependencyOf(cpTip.cp).level]}
+                </span>
+              </li>
+            </ul>
+            <p className="chart-tip__foot">
+              <MousePointerClick size={13} aria-hidden="true" /> کلیک برای جزئیات گلوگاه
+            </p>
+          </div>
+        </CursorTooltipPortal>
       )}
 
-      {/* Corridor tooltip (§12), clamped cleanly inside stage */}
-      {hover && !cpTip && !pick && (
-        <div
-          className="rtip chart-tip"
-          dir="rtl"
-          style={{
-            left: Math.max(12, Math.min(hover.x + 12, (wrapRef.current?.clientWidth ?? 600) - 248)),
-            top: Math.max(12, Math.min(hover.y + 12, (wrapRef.current?.clientHeight ?? 400) - 140)),
-          }}
-          role="tooltip"
-        >
-          <p className="chart-tip__label">{corridorName(hover.c)}</p>
-          <ul className="chart-tip__list">
-            <li>
-              <span className="chart-tip__name">{metric === 'weight' ? 'حجم مسیر' : 'ارزش مسیر'}</span>
-              <span className="chart-tip__value">
-                {metric === 'weight' ? `${fa1(hover.c.value)} م‌تن` : money(hover.c.value)}
-              </span>
-            </li>
-            <li>
-              <span className="chart-tip__name">تعداد مسیر و کالا</span>
-              <span className="chart-tip__value">
-                {fa1(hover.c.routes.length)} مسیر · {hover.c.mainGood}
-              </span>
-            </li>
-          </ul>
-          <p className="chart-tip__foot">
-            <MousePointerClick size={13} aria-hidden="true" /> کلیک برای دیدن مسیرها
-          </p>
-        </div>
-      )}
-      {/* Several routes on one stretch: pick one */}
-      {pick && (
-        <div
-          ref={pickRef}
-          className="rpick"
-          style={{
-            left: Math.max(12, Math.min(pick.x + 8, (wrapRef.current?.clientWidth ?? 600) - 270)),
-            top: Math.max(12, Math.min(pick.y + 8, (wrapRef.current?.clientHeight ?? 400) - 220)),
-          }}
-          role="menu"
-          aria-label="مسیرهای این کریدور"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <p className="rpick__head">انتخاب مسیر ({fa1(pick.routes.length)})</p>
-          <div className="rpick__list">
-            {pick.routes.map((id) => {
-              const r = routeById(id)!
-              const isCurrent = p.route === id
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitem"
-                  className={isCurrent ? 'is-current' : ''}
-                  onClick={() => (setPick(null), p.onSelectRoute(id))}
-                >
-                  <span className="rpick__info">
-                    <span className="rpick__title">
-                      {r.from.name.replace('بندر ', '')} ← {r.to.name.replace('بندر ', '')}
-                    </span>
-                    <span className="rpick__good">{r.goods[0]?.name}</span>
-                  </span>
-                  <span className="rpick__v">{metric === 'weight' ? `${fa1(amountOf(r))} م‌تن` : money(routeValue(r, p.f))}</span>
-                </button>
-              )
-            })}
+      {/* Individual route tooltip — portaled to body above all cards & panels */}
+      {hover && hoveredRoute && !cpTip && (
+        <CursorTooltipPortal x={hover.x} y={hover.y} className="routes-page routes-page--glass">
+          <div className="rtip chart-tip" role="tooltip">
+            <p className="chart-tip__label">
+              {hoveredRoute.from.name.replace(/^بندر\s/, '')} ← {hoveredRoute.to.name.replace(/^بندر\s/, '')}
+            </p>
+            <p className="rtip__route-sub">
+              از {COUNTRY_FA[hoveredRoute.originCountry] ?? hoveredRoute.originCountry} به{' '}
+              {COUNTRY_FA[hoveredRoute.destCountry] ?? hoveredRoute.destCountry}
+            </p>
+            <ul className="chart-tip__list">
+              <li>
+                <span className="chart-tip__name">{metric === 'weight' ? 'حجم مسیر' : 'ارزش مسیر'}</span>
+                <span className="chart-tip__value">
+                  {metric === 'weight' ? `${fa1(hover.amount)} م‌تن` : money(hover.amount)}
+                </span>
+              </li>
+              <li>
+                <span className="chart-tip__name">کالای اصلی</span>
+                <span className="chart-tip__value">
+                  {[...hoveredRoute.goods].sort((a, b) => b.value - a.value)[0]?.name ?? '—'}
+                </span>
+              </li>
+            </ul>
+            <p className="chart-tip__foot">
+              <MousePointerClick size={13} aria-hidden="true" /> کلیک برای جزئیات این مسیر
+            </p>
           </div>
-        </div>
+        </CursorTooltipPortal>
       )}
+
       {p.children?.(api)}
     </div>
   )
-}
-
-/** A corridor's name: from its first route's ends when it is one route, else «n مسیر» */
-function corridorName(c: CorridorProps): string {
-  const r = routeById(c.routes[0])
-  if (c.routes.length === 1 && r) return `${r.from.name} ← ${r.to.name}`
-  return `کریدور ${fa1(c.routes.length)} مسیر`
 }

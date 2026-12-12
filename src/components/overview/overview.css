@@ -18,10 +18,14 @@
 .ov-row--kpi {
   grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
 }
-/* Health card on the primary-100 tint, no shadow, so it reads as one summary block beside the KPIs */
 .ov-row--kpi .gauge-panel {
-  background: var(--brand-shades-100);
-  box-shadow: none;
+  background: var(--ext-primary-subtle);
+  border-color: var(--ext-status-info-border);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+}
+.ov-row--kpi .gauge-panel:hover {
+  border-color: var(--ext-status-info-border);
+  box-shadow: var(--ext-shadow-hover);
 }
 .ov-row--half {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -593,9 +597,9 @@
   cursor: pointer;
   transition: background-color 160ms var(--ext-ease);
 }
-/* Hover: a light blue one step darker than the card's primary-100 tint */
+/* Hover: light highlight over the subtle blue surface */
 .gauge__why:hover {
-  background: var(--brand-shades-200);
+  background: color-mix(in srgb, var(--color-card) 70%, transparent);
 }
 .gauge__why:focus-visible {
   outline: 2px solid var(--color-primary);

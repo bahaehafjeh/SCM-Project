@@ -7,6 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from 'lucide-react'
+import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import type { CalcBasis, CountrySummary, TradeFlow } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
@@ -336,6 +337,8 @@ export function TrendsMap({
         )}
 
         {hover && hover.summary && (() => {
+          const rect = stageRef.current?.getBoundingClientRect()
+          if (!rect) return null
           const metricLabel =
             basis === 'value'
               ? flow === 'import'
@@ -349,32 +352,26 @@ export function TrendsMap({
               ? formatUsd(hover.summary.totalValueUsd)
               : formatWeight(hover.summary.totalWeightTonnes)
           return (
-            <div
-              className="trends-maptip chart-tip"
-              dir="rtl"
-              style={{
-                left: Math.max(12, Math.min(hover.x + 14, (stageRef.current?.clientWidth ?? 600) - 230)),
-                top: Math.max(12, Math.min(hover.y + 12, (stageRef.current?.clientHeight ?? 400) - 140)),
-              }}
-              role="tooltip"
-            >
-              <p className="chart-tip__label">{hover.name}</p>
-              <ul className="chart-tip__list">
-                <li>
-                  <span className="chart-tip__name">{metricLabel}</span>
-                  <span className="chart-tip__value">
-                    {formatted.value} {formatted.unit}
-                  </span>
-                </li>
-                <li>
-                  <span className="chart-tip__name">سهم از {flow === 'import' ? 'واردات' : 'صادرات'}</span>
-                  <span className="chart-tip__value">{formatShare(hover.summary.sharePct)}</span>
-                </li>
-              </ul>
-              <p className="chart-tip__foot">
-                <MousePointerClick size={13} aria-hidden="true" /> کلیک برای مشاهده جزئیات
-              </p>
-            </div>
+            <CursorTooltipPortal x={rect.left + hover.x} y={rect.top + hover.y} className="trends-page">
+              <div className="trends-maptip chart-tip" role="tooltip">
+                <p className="chart-tip__label">{hover.name}</p>
+                <ul className="chart-tip__list">
+                  <li>
+                    <span className="chart-tip__name">{metricLabel}</span>
+                    <span className="chart-tip__value">
+                      {formatted.value} {formatted.unit}
+                    </span>
+                  </li>
+                  <li>
+                    <span className="chart-tip__name">سهم از {flow === 'import' ? 'واردات' : 'صادرات'}</span>
+                    <span className="chart-tip__value">{formatShare(hover.summary.sharePct)}</span>
+                  </li>
+                </ul>
+                <p className="chart-tip__foot">
+                  <MousePointerClick size={13} aria-hidden="true" /> کلیک برای مشاهده جزئیات
+                </p>
+              </div>
+            </CursorTooltipPortal>
           )
         })()}
 
