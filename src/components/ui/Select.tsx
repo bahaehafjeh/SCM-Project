@@ -21,13 +21,15 @@ export function Select({
   value,
   options,
   onChange,
-  searchPlaceholder,
+  searchPlaceholder = 'جستجو...',
+  searchable = true,
 }: {
   label: string
   value: string
   options: SelectOption[]
   onChange: (value: string) => void
-  searchPlaceholder: string
+  searchPlaceholder?: string
+  searchable?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -35,16 +37,20 @@ export function Select({
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
   const current = options.find((o) => o.value === value)
-  const shown = options.filter((o) => norm(o.label).includes(norm(query.trim())))
+  const shown = searchable ? options.filter((o) => norm(o.label).includes(norm(query.trim()))) : options
 
   useEffect(() => {
     if (!open) return
     setQuery('')
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
-    const raf = requestAnimationFrame(() => searchRef.current?.focus())
+    const raf = requestAnimationFrame(() => {
+      if (searchable) searchRef.current?.focus()
+      else listRef.current?.focus()
+    })
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node
       if (!rootRef.current?.contains(t) && !popRef.current?.contains(t)) setOpen(false)
@@ -54,7 +60,7 @@ export function Select({
       cancelAnimationFrame(raf)
       document.removeEventListener('pointerdown', onDown)
     }
-  }, [open, options, value])
+  }, [open, options, searchable, value])
 
   const close = () => {
     setOpen(false)
@@ -71,7 +77,7 @@ export function Select({
       setOpen(true)
     }
   }
-  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onSearchKey = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActive((i) => Math.min(i + 1, shown.length - 1))
@@ -83,7 +89,7 @@ export function Select({
       if (shown[active]) pick(shown[active].value)
     } else if (e.key === 'Escape') {
       e.preventDefault()
-      if (query) {
+      if (searchable && query) {
         setQuery('')
       } else {
         close()
@@ -116,47 +122,57 @@ export function Select({
         prefer="bottom"
         offset={6}
         matchMinWidth
-        minWidth={240}
+        minWidth={searchable ? 240 : 180}
         popRef={popRef}
-        className="ds-select"
+        className="ds-select-portal"
       >
         <div className="ds-select__pop">
-          <div className="ds-select__searchwrap">
-            <Search size={14} className="ds-select__searchicon" aria-hidden="true" />
-            <input
-              ref={searchRef}
-              type="text"
-              className="ds-select__search"
-              placeholder={searchPlaceholder}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setActive(0)
-              }}
-              onKeyDown={onSearchKey}
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={`${id}-list`}
-              aria-activedescendant={shown[active] ? `${id}-${shown[active].value}` : undefined}
-              aria-label={searchPlaceholder}
-              autoComplete="off"
-            />
-            {query && (
-              <button
-                type="button"
-                className="ds-select__searchclear"
-                aria-label="پاک کردن جستجو"
-                onClick={() => {
-                  setQuery('')
+          {searchable && (
+            <div className="ds-select__searchwrap">
+              <Search size={14} className="ds-select__searchicon" aria-hidden="true" />
+              <input
+                ref={searchRef}
+                type="text"
+                className="ds-select__search"
+                placeholder={searchPlaceholder}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
                   setActive(0)
-                  searchRef.current?.focus()
                 }}
-              >
-                <X size={13} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-          <ul id={`${id}-list`} role="listbox" aria-label={label} className="ds-select__list">
+                onKeyDown={onSearchKey}
+                role="combobox"
+                aria-expanded="true"
+                aria-controls={`${id}-list`}
+                aria-activedescendant={shown[active] ? `${id}-${shown[active].value}` : undefined}
+                aria-label={searchPlaceholder}
+                autoComplete="off"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="ds-select__searchclear"
+                  aria-label="پاک کردن جستجو"
+                  onClick={() => {
+                    setQuery('')
+                    setActive(0)
+                    searchRef.current?.focus()
+                  }}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+          <ul
+            ref={listRef}
+            id={`${id}-list`}
+            role="listbox"
+            aria-label={label}
+            tabIndex={searchable ? undefined : -1}
+            onKeyDown={searchable ? undefined : onSearchKey}
+            className="ds-select__list"
+          >
             {shown.map((o, i) => (
               <li
                 key={o.value}

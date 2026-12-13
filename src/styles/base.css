@@ -98,7 +98,7 @@ button {
 
 /* Portaled tooltips, dropdowns, popovers & dialogs: always above every card, sticky bar, map overlay & scroll area */
 .floating-portal-wrap {
-  position: fixed;
+  position: fixed !important;
   z-index: 9999;
   pointer-events: none;
 }

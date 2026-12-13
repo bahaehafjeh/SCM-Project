@@ -39,13 +39,15 @@ export function CursorTooltipPortal({
     const vh = window.innerHeight
     const w = el.offsetWidth || 240
     const h = el.offsetHeight || 120
+    const curStyleLeft = parseFloat(el.style.left)
+    const fixedOriginX = Number.isFinite(curStyleLeft) ? el.getBoundingClientRect().left - curStyleLeft : 0
 
     let left = x + offsetX
     if (left + w > vw - MARGIN) {
       const flipped = x - w - offsetX
       left = flipped >= MARGIN ? flipped : vw - w - MARGIN
     }
-    left = Math.max(MARGIN, Math.min(left, vw - w - MARGIN))
+    left = Math.max(MARGIN, Math.min(left, vw - w - MARGIN)) - fixedOriginX
 
     let top = y + offsetY
     if (top + h > vh - MARGIN) {
@@ -125,9 +127,11 @@ export function AnchoredPopoverPortal({
       const rect = anchorEl.getBoundingClientRect()
       const vw = window.innerWidth
       const vh = window.innerHeight
-      const desiredMinW = matchMinWidth ? Math.max(minWidth ?? 0, Math.round(rect.width)) : minWidth
+      const desiredMinW = matchMinWidth ? Math.max(minWidth ?? 0, Math.ceil(rect.width)) : minWidth
       const w = Math.max(el.offsetWidth || 0, desiredMinW ?? 0) || 220
       const h = el.offsetHeight || 140
+      const curStyleLeft = parseFloat(el.style.left)
+      const fixedOriginX = Number.isFinite(curStyleLeft) ? el.getBoundingClientRect().left - curStyleLeft : 0
 
       let left: number
       if (align === 'end') {
@@ -138,7 +142,7 @@ export function AnchoredPopoverPortal({
         // RTL inline-start aligns the right edge of the popover with rect.right
         left = rect.right - w
       }
-      left = Math.max(MARGIN, Math.min(left, vw - w - MARGIN))
+      left = Math.max(MARGIN, Math.min(left, vw - w - MARGIN)) - fixedOriginX
 
       const fitsBelow = rect.bottom + offset + h <= vh - MARGIN
       const fitsAbove = rect.top - offset - h >= MARGIN

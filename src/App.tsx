@@ -22,6 +22,15 @@ const RoutesPage = lazy(() => import('./pages/routes/RoutesPage').then((m) => ({
 const TradeTrendsPage = lazy(() => import('./pages/trends/TradeTrendsPage').then((m) => ({ default: m.TradeTrendsPage })))
 const IndustryPage = lazy(() => import('./pages/industry/IndustryPage').then((m) => ({ default: m.IndustryPage })))
 const ProductComparePage = lazy(() => import('./pages/compare/ProductComparePage').then((m) => ({ default: m.ProductComparePage })))
+const SupplyCoveragePage = lazy(() =>
+  import('./pages/dataStatus/SupplyCoveragePage').then((m) => ({ default: m.SupplyCoveragePage })),
+)
+const DataModulePage = lazy(() =>
+  import('./pages/dataStatus/DataModulePage').then((m) => ({ default: m.DataModulePage })),
+)
+const KnowledgeGraphPage = lazy(() =>
+  import('./pages/dataStatus/KnowledgeGraphCard').then((m) => ({ default: m.KnowledgeGraphPage })),
+)
 
 // Pages built in later phases replace PendingPage here, keyed by route id.
 const built: Record<string, () => React.JSX.Element> = {
@@ -30,6 +39,31 @@ const built: Record<string, () => React.JSX.Element> = {
   'planning-scenarios': () => <ScenarioPage />,
   'settings-templates': () => <ScenarioTemplatesPage />,
   'planning-actions': () => <ActionsPage />,
+  'supply-coverage': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری پایش وضعیت داده‌ها" />}>
+      <SupplyCoveragePage />
+    </Suspense>
+  ),
+  'rm-overview': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری پوشش و کیفیت داده‌ها" />}>
+      <DataModulePage activeView="readiness" />
+    </Suspense>
+  ),
+  'rm-data': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری مجموعه‌داده‌ها و کیفیت" />}>
+      <DataModulePage activeView="datasets" />
+    </Suspense>
+  ),
+  'rm-analysis': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری تحلیل‌های آماری" />}>
+      <DataModulePage activeView="analysis" />
+    </Suspense>
+  ),
+  'data-graph': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری گراف دانش" />}>
+      <KnowledgeGraphPage />
+    </Suspense>
+  ),
   'trade-routes': () => (
     <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری نقشه مسیرها" />}>
       <RoutesPage />
@@ -75,16 +109,21 @@ const pageFor = (id: string, inSection = false) => {
 }
 
 const children: RouteObject[] = [
-  ...routes.filter((r) => !r.section).map((r) => ({ path: r.path, element: pageFor(r.id) })),
-  ...sections.map((s) => ({
-    path: s.basePath,
-    element: <DomainSectionLayout sectionId={s.id} />,
-    children: [
-      ...routesOfSection(s.id).map((r) => (r.path === s.basePath ? { index: true, element: pageFor(r.id, true) } : { path: r.path, element: pageFor(r.id, true) })),
-      // A section without its own landing page opens its first page (/settings → /settings/scenario-templates)
-      ...(routesOfSection(s.id).some((r) => r.path === s.basePath) ? [] : [{ index: true, element: <Navigate to={routesOfSection(s.id)[0].path} replace /> }]),
-    ],
-  })),
+  // Top-level routes + raw-materials unified 2-view module routes (no redundant 3-tab DomainSectionLayout)
+  ...routes
+    .filter((r) => !r.section || r.section === 'raw-materials')
+    .map((r) => ({ path: r.path, element: pageFor(r.id, r.section === 'raw-materials') })),
+  ...sections
+    .filter((s) => s.id !== 'raw-materials')
+    .map((s) => ({
+      path: s.basePath,
+      element: <DomainSectionLayout sectionId={s.id} />,
+      children: [
+        ...routesOfSection(s.id).map((r) => (r.path === s.basePath ? { index: true, element: pageFor(r.id, true) } : { path: r.path, element: pageFor(r.id, true) })),
+        // A section without its own landing page opens its first page (/settings → /settings/scenario-templates)
+        ...(routesOfSection(s.id).some((r) => r.path === s.basePath) ? [] : [{ index: true, element: <Navigate to={routesOfSection(s.id)[0].path} replace /> }]),
+      ],
+    })),
   // One alert open on the alerts page (deep links: /alerts/ALR-1042?step=decision)
   { path: '/alerts/:code', element: <AlertsPage /> },
   // One action open on «اقدام‌ها» (deep links: /planning/actions/ACT-881)

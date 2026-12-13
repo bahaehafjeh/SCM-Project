@@ -724,6 +724,11 @@
   min-width: 0;
 }
 
+.trends-perf-sidecard .trends-sidecard__identity {
+  flex: 1;
+  justify-content: space-between;
+}
+
 .trends-sidecard__title {
   margin: 0;
   font-size: 14.5px;
