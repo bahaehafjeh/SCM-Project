@@ -41,6 +41,10 @@
   --ext-chart-7: var(--raw-rose-500);
   --ext-chart-8: var(--raw-slate-500);
   --ext-chart-track: var(--color-muted);
+  /* Canonical metric colors across all charts & data bars */
+  --ext-metric-value: var(--brand-shades-600);
+  --ext-metric-weight: var(--raw-orange-500);
+  --ext-metric-count: var(--raw-emerald-600);
   /* Hatch for not-collected / unknown — never a colour that reads as a value */
   --ext-hatch: repeating-linear-gradient(-45deg, var(--color-border) 0 4px, transparent 4px 8px);
   /* Alert severity: red / orange / yellow, chosen to stay distinguishable (brand orange is too close to red) */
@@ -101,6 +105,9 @@
     --ext-status-info-bg: var(--brand-shades-950);
     --ext-status-info-border: var(--brand-shades-800);
     --ext-chart-1: var(--raw-blue-400);
+    --ext-metric-value: var(--brand-shades-500);
+    --ext-metric-weight: var(--raw-orange-500);
+    --ext-metric-count: var(--raw-emerald-500);
     --ext-logo-word: var(--color-foreground);
     --ext-logo-sub: var(--color-muted-foreground);
   }
@@ -125,6 +132,9 @@
   --ext-status-info-bg: var(--brand-shades-950);
   --ext-status-info-border: var(--brand-shades-800);
   --ext-chart-1: var(--raw-blue-400);
+  --ext-metric-value: var(--brand-shades-500);
+  --ext-metric-weight: var(--raw-orange-500);
+  --ext-metric-count: var(--raw-emerald-500);
   --ext-logo-word: var(--color-foreground);
   --ext-logo-sub: var(--color-muted-foreground);
 }

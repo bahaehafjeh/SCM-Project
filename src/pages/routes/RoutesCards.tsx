@@ -567,7 +567,7 @@ function ChokepointSideStack({
               values={monthlySeries}
               selectedMonth={selectedMonth}
               onSelectMonth={onSelectMonth}
-              tone="orange"
+              tone="blue"
               infoText="ارزش ماهانه تجارت‌های عبوری از این گلوگاه؛ کلیک روی هر ماه فیلتر زمانی نقشه را تنظیم می‌کند."
             />
           ) : (
@@ -1000,7 +1000,7 @@ function RouteSideStack({
               values={r.monthly}
               selectedMonth={p.s.month}
               onSelectMonth={(m) => p.set({ month: m })}
-              tone="orange"
+              tone="blue"
             />
           ) : (
             <RouteVoyageAndCountriesCard

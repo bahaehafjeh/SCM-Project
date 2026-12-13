@@ -433,18 +433,18 @@ export const COMPARE_COUNTRIES: CompareCountry[] = [
 ]
 
 export const COMPARE_PRODUCTS: CompareProduct[] = [
-  { id: 'rice', nameFa: 'برنج', group: 'crop', color: '#06b6d4' },
-  { id: 'soybean', nameFa: 'سویا', group: 'crop', color: '#a855f7' },
+  { id: 'rice', nameFa: 'برنج', group: 'crop', color: '#ea580c' },
+  { id: 'soybean', nameFa: 'سویا', group: 'crop', color: '#4f46e5' },
   { id: 'beef', nameFa: 'گوشت گاو یا گوساله', group: 'livestock', color: '#dc2626' },
   { id: 'poultry', nameFa: 'گوشت مرغ', group: 'livestock', color: '#ec4899' },
-  { id: 'wheat', nameFa: 'گندم', group: 'crop', color: '#2563eb' },
+  { id: 'wheat', nameFa: 'گندم', group: 'crop', color: '#e11d48' },
   { id: 'barley', nameFa: 'جو', group: 'crop', color: '#f59e0b' },
-  { id: 'maize', nameFa: 'ذرت خوراکی دامی', group: 'crop', color: '#6366f1' },
+  { id: 'maize', nameFa: 'ذرت خوراکی دامی', group: 'crop', color: '#7c3aed' },
   { id: 'soybean_oil', nameFa: 'روغن خام سویا', group: 'processed', color: '#10b981' },
   { id: 'sunflower_oil', nameFa: 'روغن خام آفتابگردان', group: 'processed', color: '#eab308' },
-  { id: 'canola_oil', nameFa: 'روغن خام کلزا یا کانولا', group: 'processed', color: '#14b8a6' },
-  { id: 'other_oils', nameFa: 'سایر روغن‌های خوراکی خام', group: 'processed', color: '#64748b' },
-  { id: 'raw_sugar', nameFa: 'شکر خام نیشکر', group: 'processed', color: '#f97316' },
+  { id: 'canola_oil', nameFa: 'روغن خام کلزا یا کانولا', group: 'processed', color: '#06b6d4' },
+  { id: 'other_oils', nameFa: 'سایر روغن‌های خوراکی خام', group: 'processed', color: '#8b5cf6' },
+  { id: 'raw_sugar', nameFa: 'شکر خام نیشکر', group: 'processed', color: '#0d9488' },
 ]
 
 interface BaseProfile {

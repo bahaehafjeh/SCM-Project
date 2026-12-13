@@ -2,13 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   Clock,
-  Database,
   Factory,
   Layers,
-  Network,
   Package,
   Store,
   Truck,
@@ -22,7 +18,6 @@ import { MODULE_HEALTH_CARDS } from '../../data/dataStatus'
 import type { ModuleHealthCard } from '../../data/dataStatus'
 import { PageHeader } from '../../components/PageHeader'
 import { formatNumber, formatPercent } from '../../lib/format'
-import { KnowledgeGraphCard } from './KnowledgeGraphCard'
 import './DataStatusPage.css'
 
 const moduleIcons: Record<DataDomainId, typeof Layers> = {
@@ -43,7 +38,6 @@ export function SupplyCoveragePage() {
   const route = routeById('supply-coverage')
   const navigate = useNavigate()
   const [selectedModuleId, setSelectedModuleId] = useState<DataDomainId | null>(null)
-  const [graphExpanded, setGraphExpanded] = useState(false)
 
   const selectedModule: ModuleHealthCard | null = selectedModuleId
     ? (MODULE_HEALTH_CARDS.find((m) => m.id === selectedModuleId) ?? null)
@@ -214,50 +208,6 @@ export function SupplyCoveragePage() {
                 </Link>
               </div>
             </div>
-          </div>
-        )}
-      </section>
-
-      {/* 3. Collapsible Knowledge Graph Banner & Interactive Canvas */}
-      <section className="ds-kg-banner-wrap" aria-label="گراف دانش زنجیره تأمین">
-        {!graphExpanded ? (
-          <div className="ds-panel ds-kg-banner">
-            <div className="ds-kg-banner__info">
-              <span className="ds-kg-banner__icon">
-                <Network size={20} aria-hidden="true" />
-              </span>
-              <div>
-                <h2>گراف دانش زنجیره تأمین</h2>
-                <p className="num">
-                  ۱۲ نوع گره و ۲۵ رابطه میان کشورها، کالاها، بنادر، مسیرها و گلوگاه‌ها · ساختار تعریف‌شده پایگاه دانش
-                </p>
-              </div>
-            </div>
-            <div className="ds-kg-banner__actions">
-              <button
-                type="button"
-                className="ds-btn ds-btn--primary"
-                onClick={() => setGraphExpanded(true)}
-              >
-                <Database size={15} aria-hidden="true" />
-                نمایش گراف تعاملی
-                <ChevronDown size={15} aria-hidden="true" />
-              </button>
-              <Link to="/data/graph" className="ds-btn ds-btn--outline">
-                باز کردن در صفحه مستقل
-                <ArrowLeft size={14} aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="ds-kg-expanded-wrap">
-            <div className="ds-kg-collapse-bar">
-              <button type="button" className="ds-btn ds-btn--ghost" onClick={() => setGraphExpanded(false)}>
-                <ChevronUp size={15} aria-hidden="true" />
-                جمع کردن گراف دانش
-              </button>
-            </div>
-            <KnowledgeGraphCard onClose={() => setGraphExpanded(false)} />
           </div>
         )}
       </section>

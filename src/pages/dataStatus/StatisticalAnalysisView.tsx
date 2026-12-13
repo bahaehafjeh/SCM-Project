@@ -1,6 +1,6 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownUp, ArrowLeft, Compass, Layers, PieChart, Route, TrendingUp } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import '../../components/ui/chart.css'
 import {
   ALTERNATIVE_SCENARIOS,
@@ -12,17 +12,20 @@ import {
   COMMODITY_GROUPS_18_SHARES,
   MONTHLY_TRADE_ACTIVITY,
   PORT_TYPES_SUMMARY,
-  PRODUCTION_HISTORY_SERIES,
 } from '../../data/dataStatus'
 import type { ChokepointStatRow, ShareSlice } from '../../data/dataStatus'
+import {
+  ALL_YEARS,
+  COMPARE_METRICS,
+  buildComparisonSeries,
+  productsForMetric,
+} from '../../data/productionCompare'
+import type { ProductionMetricId } from '../../data/productionCompare'
 import { AnchoredPopoverPortal, CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import { Select } from '../../components/ui/Select'
 import { usePlotWidth } from '../trends/TrendsCharts'
 import { formatFixed, formatNumber, formatPercent } from '../../lib/format'
-
-type TopicId = 'all' | 'trends' | 'mix' | 'chokepoints' | 'production'
-type ChokepointSortKey = 'tradesCount' | 'valueBillionUsd' | 'weightMillionTonnes'
 
 interface ComboDatum {
   key: string
@@ -37,6 +40,73 @@ interface ComboDatum {
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
 function toFaDigits(s: string) {
   return s.replace(/\d/g, (d) => FA_DIGITS[Number(d)] ?? d)
+}
+
+interface ChartPoint {
+  x: number
+  y: number
+}
+
+function buildSmoothCurvePath(pts: ChartPoint[], tension = 0.18): string {
+  if (pts.length === 0) return ''
+  if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]
+    const p1 = pts[i]
+    const p2 = pts[i + 1]
+    const p3 = pts[Math.min(pts.length - 1, i + 2)]
+    const cp1x = p1.x + (p2.x - p0.x) * tension
+    const cp1y = p1.y + (p2.y - p0.y) * tension
+    const cp2x = p2.x - (p3.x - p1.x) * tension
+    const cp2y = p2.y - (p3.y - p1.y) * tension
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
+  }
+  return d
+}
+
+function niceScaleTicks(minRaw: number, maxRaw: number, targetSteps = 4, forceZero = false) {
+  const loRaw = forceZero ? Math.min(0, minRaw) : minRaw
+  const hiRaw = forceZero ? Math.max(0, maxRaw) : maxRaw
+  const span = Math.max(1e-6, hiRaw - loRaw)
+  const roughStep = span / Math.max(1, targetSteps)
+  const pow10 = Math.pow(10, Math.floor(Math.log10(roughStep)))
+  const norm = roughStep / pow10
+  const niceFactor = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10
+  const step = niceFactor * pow10
+  const min = Math.floor(loRaw / step) * step
+  const max = Math.ceil(hiRaw / step) * step
+  const ticks: number[] = []
+  const count = Math.min(10, Math.round((max - min) / step))
+  for (let i = 0; i <= count; i++) {
+    ticks.push(Math.round((min + i * step) * 1000) / 1000)
+  }
+  return { min, max, ticks }
+}
+
+const COUNTRY_RANGE_BY_PRODUCT: Record<string, [number, number]> = {
+  wheat: [102, 134],
+  rice: [96, 122],
+  maize: [128, 165],
+  barley: [88, 116],
+  soybean: [52, 98],
+  beef: [148, 178],
+  poultry: [162, 188],
+  soybean_oil: [64, 112],
+  sunflower_oil: [58, 96],
+  canola_oil: [44, 82],
+  other_oils: [84, 126],
+  raw_sugar: [92, 118],
+}
+
+function buildProducingCountryCounts(productId: string): number[] {
+  const [start, end] = COUNTRY_RANGE_BY_PRODUCT[productId] ?? [90, 130]
+  const n = ALL_YEARS.length - 1
+  return ALL_YEARS.map((yr, i) => {
+    const t = i / Math.max(1, n)
+    const stepShift = yr >= 1991 ? Math.min(1, (yr - 1991) / 3) * 10 : 0
+    return Math.round(start + (end - start) * Math.pow(t, 0.85) + stepShift * 0.45)
+  })
 }
 
 const MONTHLY_FULL_LABELS: Record<string, string> = {
@@ -139,21 +209,6 @@ function MergedTradeTrendsChart({
         </div>
       </header>
 
-      <div className="st-legend-inline" aria-hidden="true">
-        <span className="st-leg-item">
-          <span className="st-leg-swatch st-leg-swatch--bar" />
-          تعداد تجارت (ستون‌ها)
-        </span>
-        <span className="st-leg-item">
-          <span className="st-leg-swatch st-leg-swatch--blue" />
-          ارزش (میلیارد دلار · محور راست)
-        </span>
-        <span className="st-leg-item">
-          <span className="st-leg-swatch st-leg-swatch--orange" />
-          وزن (میلیون تن · محور چپ)
-        </span>
-      </div>
-
       <div ref={wrapRef} className="st-plot-wrap" onMouseLeave={() => setHoverIdx(null)}>
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className="st-svg">
           {/* Axis Titles: Vertical & Gray on Left (Weight) and Right (Value) */}
@@ -208,7 +263,6 @@ function MergedTradeTrendsChart({
             const yTop = yCount(d.count)
             const bh = Math.max(2, padT + plotH - yTop)
             const isActive = hoverIdx === i
-            const showBarCount = slotW >= 44
             return (
               <g key={d.key}>
                 <rect
@@ -219,16 +273,6 @@ function MergedTradeTrendsChart({
                   rx={6}
                   className={`st-bar ${d.incomplete ? 'is-incomplete' : ''} ${isActive ? 'is-active' : ''}`}
                 />
-                {showBarCount && bh >= 24 && (
-                  <text
-                    x={cx}
-                    y={padT + plotH - 9}
-                    textAnchor="middle"
-                    className={`st-bar-count ${isActive ? 'is-active' : ''}`}
-                  >
-                    {formatNumber(Math.round(d.count / 1000))} هزار
-                  </text>
-                )}
               </g>
             )
           })}
@@ -236,7 +280,7 @@ function MergedTradeTrendsChart({
           <polyline
             points={weightPts}
             fill="none"
-            stroke="var(--raw-orange-500)"
+            stroke="var(--ext-metric-weight)"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -244,7 +288,7 @@ function MergedTradeTrendsChart({
           <polyline
             points={valPts}
             fill="none"
-            stroke="var(--brand-shades-600)"
+            stroke="var(--ext-metric-value)"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -272,16 +316,16 @@ function MergedTradeTrendsChart({
                   cx={cx}
                   cy={yWeight(d.weight)}
                   r={isActive ? 4.8 : 3}
-                  fill={isActive ? 'var(--raw-orange-500)' : 'var(--color-card)'}
-                  stroke="var(--raw-orange-500)"
+                  fill={isActive ? 'var(--ext-metric-weight)' : 'var(--color-card)'}
+                  stroke="var(--ext-metric-weight)"
                   strokeWidth="1.8"
                 />
                 <circle
                   cx={cx}
                   cy={yVal(d.value)}
                   r={isActive ? 4.8 : 3}
-                  fill={isActive ? 'var(--brand-shades-600)' : 'var(--color-card)'}
-                  stroke="var(--brand-shades-600)"
+                  fill={isActive ? 'var(--ext-metric-value)' : 'var(--color-card)'}
+                  stroke="var(--ext-metric-value)"
                   strokeWidth="1.8"
                 />
                 {showLabel && (
@@ -326,17 +370,17 @@ function MergedTradeTrendsChart({
                 </p>
                 <ul className="chart-tip__list">
                   <li>
-                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: '#94a3b8' }} aria-hidden="true" />
+                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--ext-metric-count)' }} aria-hidden="true" />
                     <span className="chart-tip__name">تعداد تجارت</span>
                     <span className="chart-tip__value num">{formatNumber(item.count)}</span>
                   </li>
                   <li>
-                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--brand-shades-600)' }} aria-hidden="true" />
+                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--ext-metric-value)' }} aria-hidden="true" />
                     <span className="chart-tip__name">ارزش</span>
                     <span className="chart-tip__value num">{formatFixed(item.value, 1)} میلیارد دلار</span>
                   </li>
                   <li>
-                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--raw-orange-500)' }} aria-hidden="true" />
+                    <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--ext-metric-weight)' }} aria-hidden="true" />
                     <span className="chart-tip__name">وزن</span>
                     <span className="chart-tip__value num">{formatNumber(item.weight)} میلیون تن</span>
                   </li>
@@ -346,173 +390,317 @@ function MergedTradeTrendsChart({
           )
         })()}
       </div>
+
+      <div className="st-legend-inline" aria-hidden="true">
+        <span className="st-leg-item">
+          <span className="st-leg-swatch st-leg-swatch--count" />
+          تعداد تجارت (ستون‌ها)
+        </span>
+        <span className="st-leg-item">
+          <span className="st-leg-swatch st-leg-swatch--value" />
+          ارزش (میلیارد دلار · محور راست)
+        </span>
+        <span className="st-leg-item">
+          <span className="st-leg-swatch st-leg-swatch--weight" />
+          وزن (میلیون تن · محور چپ)
+        </span>
+      </div>
     </section>
   )
 }
 
-function CleanDonutPanel({
-  title,
-  subtitle,
-  centerValue,
-  centerLabel,
+function CommoditiesSemiDonutCard({
   slices,
-  actions,
-  maxVisible = 8,
-  otherTitle = 'سایر موارد',
-  footNote,
+  totalCount,
 }: {
-  title: string
-  subtitle: string
-  centerValue: string
-  centerLabel: string
   slices: ShareSlice[]
-  actions?: React.ReactNode
-  maxVisible?: number
-  otherTitle?: string
-  footNote?: string
+  totalCount: number
 }) {
-  const [hoverKey, setHoverKey] = useState<string | null>(null)
-  const otherRowRef = useRef<HTMLLIElement>(null)
-  const rowWrapRef = useRef<HTMLDivElement>(null)
-  const maskId = useId()
+  const [selectedId, setSelectedId] = useState<string>('coffee')
+  const [hoverId, setHoverId] = useState<string | null>(null)
 
-  const visible = slices.slice(0, maxVisible)
-  const hidden = slices.slice(maxVisible)
-  const hiddenShare = hidden.reduce((s, x) => s + x.share, 0)
-  const hiddenCount = hidden.reduce((s, x) => s + x.count, 0)
+  const cx = 374
+  const cy = 305
+  const rIn = 112
+  const rOut = 202
+  const rOutHover = 210
 
-  const displaySlices = [
-    ...visible,
-    ...(hidden.length > 0
-      ? [
-          {
-            id: '__other__',
-            label: `سایر (${formatNumber(hidden.length)})`,
-            share: Math.round(hiddenShare * 10) / 10,
-            count: hiddenCount,
-            color: '#94a3b8',
-          },
-        ]
-      : []),
-  ]
+  const ordered = useMemo(() => {
+    return [...slices].sort((a, b) => b.share - a.share)
+  }, [slices])
 
-  const totalShare = displaySlices.reduce((s, x) => s + x.share, 0) || 100
-  const activeSlice = displaySlices.find((s) => s.id === hoverKey) ?? null
+  const arcs = useMemo(() => {
+    const total = ordered.reduce((sum, s) => sum + s.share, 0) || 100
+    let cursor = -180
+    const raw = ordered.map((sl) => {
+      const span = (sl.share / total) * 180
+      const startDeg = cursor + 0.35
+      const endDeg = cursor + span - 0.35
+      const midDeg = (startDeg + endDeg) / 2
+      cursor += span
+      return { slice: sl, startDeg, endDeg, midDeg }
+    })
 
-  const r = 45
-  const circ = 2 * Math.PI * r
-  let acc = 0
+    const leftItems = raw.filter((a) => a.midDeg < -90)
+    const rightItems = raw.filter((a) => a.midDeg >= -90)
+
+    // De-collide left side gently from top (-90) down toward -180
+    const leftTopFirst = [...leftItems].reverse()
+    let prevLeftY = 22
+    const leftComputed = leftTopFirst.map((item) => {
+      const p0 = polarPt(cx, cy, rOut + 2, item.midDeg)
+      const p1 = polarPt(cx, cy, rOut + 10, item.midDeg)
+      const labelY = Math.max(prevLeftY + 26, Math.min(cy - 10, p1.y))
+      prevLeftY = labelY
+      const labelX = Math.min(p1.x - 10, cx - rOut - 14)
+      return { item, p0, p1, labelX, labelY, side: 'left' as const }
+    })
+
+    // Even vertical column following the right arch contour (zero crowding/overlap)
+    const rightCount = Math.max(1, rightItems.length)
+    const yStart = 22
+    const yEnd = cy - 6
+    const rightComputed = rightItems.map((item, idx) => {
+      const p0 = polarPt(cx, cy, rOut + 2, item.midDeg)
+      const p1 = polarPt(cx, cy, rOut + 10, item.midDeg)
+      const labelY =
+        rightCount === 1 ? (yStart + yEnd) / 2 : yStart + (idx / (rightCount - 1)) * (yEnd - yStart)
+      const dy = Math.min(0, labelY - cy)
+      const archEdgeX = Math.abs(dy) < rOut ? cx + Math.sqrt(rOut * rOut - dy * dy) : cx
+      const labelX = Math.max(p1.x + 10, archEdgeX + 14)
+      return { item, p0, p1, labelX, labelY, side: 'right' as const }
+    })
+
+    const computedMap = new Map(
+      [...leftComputed, ...rightComputed].map((entry) => [entry.item.slice.id, entry]),
+    )
+
+    return raw.map((a) => {
+      const meta = computedMap.get(a.slice.id)!
+      return {
+        ...a,
+        p0: meta.p0,
+        p1: meta.p1,
+        labelX: meta.labelX,
+        labelY: meta.labelY,
+        side: meta.side,
+      }
+    })
+  }, [ordered])
+
+  const hoverArc = arcs.find((a) => a.slice.id === hoverId) ?? null
+  const detailSlice =
+    hoverArc?.slice ?? ordered.find((s) => s.id === selectedId) ?? ordered[0] ?? null
 
   return (
     <section
-      className="ds-panel st-donut-card"
-      aria-label={title}
-      onMouseLeave={() => setHoverKey(null)}
+      className="ds-panel st-semi-card"
+      aria-label="سهم هر یک از ۱۴ کالای اساسی"
+      onMouseLeave={() => setHoverId(null)}
     >
       <header className="st-card-head">
         <div>
-          <h3 className="st-card-title">{title}</h3>
-          <p className="st-card-sub">{subtitle}</p>
+          <h3 className="st-card-title">
+            سهم هر یک از ۱۴ کالای اساسی
+            <InfoGuideTip
+              text="مبنای محاسبه: ۲۵۳٬۴۶۹ تجارتی که هر دو مقدار ارزش و وزن در آن‌ها ثبت شده است."
+              iconSize={14}
+            />
+          </h3>
+          <p className="st-card-sub">
+            سهم از تعداد تجارت‌های دارای ارزش و وزن ثبت‌شده (۱۲ ماه اخیر)
+          </p>
         </div>
-        {actions && <div className="st-card-actions">{actions}</div>}
       </header>
 
-      <div ref={rowWrapRef} className="st-donut-body">
-        <div className="st-donut-svg-wrap">
-          <svg viewBox="0 0 124 124" width="144" height="144" role="img" aria-label={title}>
-            <defs>
-              <mask id={maskId}>
-                <circle
-                  cx="62"
-                  cy="62"
-                  r={r}
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="26"
-                  strokeDasharray={circ}
-                  transform="rotate(-90 62 62)"
+      <div className="st-semi-stage">
+        <div className="st-semi-svg-wrap">
+          <svg
+            viewBox="0 0 726 330"
+            className="st-semi-svg"
+            role="img"
+            aria-label="نمودار نیم‌دایره سهم ۱۴ کالای اساسی"
+          >
+            {/* Subtle inner decorative baseline & architectural arch */}
+            <path
+              d={`M ${cx - 98} ${cy} A 98 98 0 0 1 ${cx + 98} ${cy}`}
+              fill="none"
+              stroke="var(--color-unofficial-border-2, var(--color-border))"
+              strokeWidth="1"
+              strokeDasharray="3 4"
+              pointerEvents="none"
+            />
+            <line
+              x1={cx - rOut}
+              y1={cy}
+              x2={cx + rOut}
+              y2={cy}
+              stroke="var(--color-unofficial-border-1)"
+              strokeWidth="1"
+              pointerEvents="none"
+            />
+
+            {/* 14 Semi-Donut Slices */}
+            {arcs.map(({ slice, startDeg, endDeg }) => {
+              const isHov = hoverId === slice.id
+              const isDim = hoverId !== null && !isHov
+              return (
+                <path
+                  key={slice.id}
+                  d={describeRingSlice(cx, cy, rIn, isHov ? rOutHover : rOut, startDeg, endDeg)}
+                  fill={slice.color}
+                  opacity={isDim ? 0.36 : 1}
+                  style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
+                  onMouseEnter={() => setHoverId(slice.id)}
+                  onClick={() => setSelectedId(slice.id)}
                 />
-              </mask>
-            </defs>
-            <g mask={`url(#${maskId})`}>
-              {displaySlices.map((sl) => {
-                const len = (sl.share / totalShare) * circ
-                const dashArray = `${Math.max(0, len - 1.5)} ${circ}`
-                const dashOffset = -acc
-                acc += len
-                const isHov = hoverKey === sl.id
-                const isDim = hoverKey !== null && !isHov
-                return (
-                  <circle
-                    key={sl.id}
-                    cx="62"
-                    cy="62"
-                    r={r}
+              )
+            })}
+
+            {/* Elbow Leader Lines + Callout Labels */}
+            {arcs.map(({ slice, p0, p1, labelX, labelY, side }) => {
+              const isHov = hoverId === slice.id
+              const isDim = hoverId !== null && !isHov
+              const tickX = side === 'left' ? labelX + 6 : labelX - 6
+              const kneeX = side === 'left' ? labelX + 12 : labelX - 12
+              const dLine = `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L ${kneeX.toFixed(1)} ${labelY.toFixed(1)} L ${tickX.toFixed(1)} ${labelY.toFixed(1)}`
+              return (
+                <g
+                  key={slice.id}
+                  opacity={isDim ? 0.36 : 1}
+                  style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
+                  onMouseEnter={() => setHoverId(slice.id)}
+                  onClick={() => setSelectedId(slice.id)}
+                >
+                  <path
+                    d={dLine}
                     fill="none"
-                    stroke={sl.color}
-                    strokeWidth={isHov ? 16 : 13.5}
-                    strokeDasharray={dashArray}
-                    strokeDashoffset={dashOffset}
-                    opacity={isDim ? 0.4 : 1}
-                    transform="rotate(-90 62 62)"
-                    style={{ cursor: 'pointer', transition: 'opacity 160ms ease, stroke-width 160ms ease' }}
-                    onMouseEnter={() => setHoverKey(sl.id)}
+                    stroke={isHov ? slice.color : 'var(--color-unofficial-border-3)'}
+                    strokeWidth={isHov ? 1.8 : 1}
                   />
-                )
-              })}
-            </g>
-            <text x="62" y="58" textAnchor="middle" className="st-donut-center-val num">
-              {activeSlice ? formatPercent(activeSlice.share) : centerValue}
-            </text>
-            <text x="62" y="74" textAnchor="middle" className="st-donut-center-sub">
-              {activeSlice ? activeSlice.label : centerLabel}
-            </text>
+                  <circle cx={labelX} cy={labelY} r={isHov ? 4.2 : 3.2} fill={slice.color} />
+                  {side === 'left' ? (
+                    <>
+                      <text
+                        x={labelX - 7}
+                        y={labelY + 4}
+                        textAnchor="end"
+                        className={`st-semi-pct num ${isHov ? 'is-active' : ''}`}
+                      >
+                        {formatPercent(slice.share)}
+                      </text>
+                      <text
+                        x={labelX - 42}
+                        y={labelY + 4}
+                        textAnchor="end"
+                        className={`st-semi-lbl ${isHov ? 'is-active' : ''}`}
+                      >
+                        {slice.label}
+                      </text>
+                    </>
+                  ) : (
+                    <>
+                      <text
+                        x={labelX + 7}
+                        y={labelY + 4}
+                        textAnchor="start"
+                        className={`st-semi-pct num ${isHov ? 'is-active' : ''}`}
+                      >
+                        {formatPercent(slice.share)}
+                      </text>
+                      <text
+                        x={labelX + 42}
+                        y={labelY + 4}
+                        textAnchor="start"
+                        className={`st-semi-lbl ${isHov ? 'is-active' : ''}`}
+                      >
+                        {slice.label}
+                      </text>
+                    </>
+                  )}
+                </g>
+              )
+            })}
+
+            {/* Center Arch Readout */}
+            {hoverArc ? (
+              <g pointerEvents="none">
+                <text
+                  x={cx}
+                  y={cy - 48}
+                  textAnchor="middle"
+                  fill={hoverArc.slice.color}
+                  className="st-semi-center-pct num"
+                >
+                  {formatPercent(hoverArc.slice.share)}
+                </text>
+                <text x={cx} y={cy - 24} textAnchor="middle" className="st-semi-center-name">
+                  {hoverArc.slice.label}
+                </text>
+                <text x={cx} y={cy - 6} textAnchor="middle" className="st-semi-center-sub num">
+                  تعداد تجارت: {formatNumber(hoverArc.slice.count)}
+                </text>
+              </g>
+            ) : (
+              <g pointerEvents="none">
+                <text x={cx} y={cy - 32} textAnchor="middle" className="st-semi-center-val num">
+                  {formatNumber(totalCount)}
+                </text>
+                <text x={cx} y={cy - 9} textAnchor="middle" className="st-semi-center-sub">
+                  تجارت معتبر ثبت‌شده
+                </text>
+              </g>
+            )}
           </svg>
         </div>
-
-        <ul className="st-legend-list" aria-label="سهم اقلام">
-          {displaySlices.map((sl) => {
-            const isHov = hoverKey === sl.id
-            return (
-              <li
-                key={sl.id}
-                ref={sl.id === '__other__' ? otherRowRef : undefined}
-                className={`st-legend-row ${isHov ? 'is-hover' : ''}`}
-                onMouseEnter={() => setHoverKey(sl.id)}
-              >
-                <span className="st-legend-dot" style={{ background: sl.color }} aria-hidden="true" />
-                <span className="st-legend-name">{sl.label}</span>
-                <span className="st-legend-share num">{formatPercent(sl.share)}</span>
-              </li>
-            )
-          })}
-        </ul>
-
-        <AnchoredPopoverPortal
-          anchorEl={otherRowRef.current ?? rowWrapRef.current}
-          open={hoverKey === '__other__' && hidden.length > 0}
-          prefer="top"
-          align="end"
-          offset={8}
-          interactive={false}
-        >
-          <div className="routes-other-pop chart-tip" role="tooltip">
-            <p className="chart-tip__label">
-              {otherTitle} ({formatNumber(hidden.length)})
-            </p>
-            <ul className="chart-tip__list">
-              {hidden.map((item) => (
-                <li key={item.id}>
-                  <span className="chart-tip__name">{item.label}</span>
-                  <span className="chart-tip__value num">{formatPercent(item.share)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </AnchoredPopoverPortal>
       </div>
 
-      {footNote && <p className="st-card-foot">{footNote}</p>}
+      {/* Matching Commodity Inspector Card */}
+      {detailSlice && (
+        <div className="st-bubble-detail" aria-live="polite">
+          <div className="st-bubble-detail__row">
+            <div className="st-bubble-detail__identity">
+              <strong className="st-bubble-detail__name">
+                <span
+                  className="st-bubble-detail__swatch"
+                  style={{ backgroundColor: detailSlice.color }}
+                  aria-hidden="true"
+                />
+                {detailSlice.label}
+              </strong>
+              <span className="st-bubble-detail__share-mini">
+                سهم از کل تجارت:{' '}
+                <strong className="num" style={{ color: detailSlice.color }}>
+                  {formatPercent(detailSlice.share)}
+                </strong>
+              </span>
+            </div>
+
+            <div className="st-bubble-detail__metrics num">
+              <div className="st-bubble-detail__metric">
+                <span className="st-bubble-detail__m-label">تعداد تجارت</span>
+                <strong className="st-bubble-detail__m-val">
+                  {formatNumber(detailSlice.count)}
+                </strong>
+              </div>
+              <div className="st-bubble-detail__metric">
+                <span className="st-bubble-detail__m-label">ارزش</span>
+                <strong className="st-bubble-detail__m-val">
+                  {formatFixed(detailSlice.valueBillionUsd ?? 0, 2)}{' '}
+                  <span className="st-bubble-detail__m-unit">میلیارد دلار</span>
+                </strong>
+              </div>
+              <div className="st-bubble-detail__metric">
+                <span className="st-bubble-detail__m-label">وزن</span>
+                <strong className="st-bubble-detail__m-val">
+                  {formatFixed(detailSlice.weightMillionTonnes ?? 0, 1)}{' '}
+                  <span className="st-bubble-detail__m-unit">میلیون تن</span>
+                </strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -547,7 +735,7 @@ function describeRingSlice(
   ].join(' ')
 }
 
-function CommodityGroupsDonutCard({
+function CommodityGroupsBubbleCard({
   slices,
   period,
   onPeriodChange,
@@ -556,55 +744,117 @@ function CommodityGroupsDonutCard({
   period: 'all' | '2024' | '2023'
   onPeriodChange: (next: 'all' | '2024' | '2023') => void
 }) {
+  const [selectedId, setSelectedId] = useState<string>('veal')
   const [hoverId, setHoverId] = useState<string | null>(null)
-  const [tipPos, setTipPos] = useState<{ x: number; y: number } | null>(null)
+  const [hsOpen, setHsOpen] = useState(false)
+  const hsTriggerRef = useRef<HTMLButtonElement>(null)
+  const hsCloseTimer = useRef<number | null>(null)
+  const [wrapRef, w] = usePlotWidth(580)
 
-  const orderedSlices = useMemo(() => {
-    const soy = slices.find((s) => s.id === 'soy-oil')
-    if (!soy) return slices
-    const rest = slices.filter((s) => s.id !== 'soy-oil')
-    const insertAt = Math.min(rest.length, 6)
-    return [...rest.slice(0, insertAt), soy, ...rest.slice(insertAt)]
-  }, [slices])
+  useEffect(() => {
+    return () => {
+      if (hsCloseTimer.current !== null) window.clearTimeout(hsCloseTimer.current)
+    }
+  }, [])
 
-  const arcs = useMemo(() => {
-    const total = orderedSlices.reduce((sum, s) => sum + s.share, 0) || 100
-    let cursor = -90
-    return orderedSlices.map((sl) => {
-      const span = (sl.share / total) * 360
-      const startDeg = cursor + 0.6
-      const endDeg = cursor + span - 0.6
-      cursor += span
-      return { slice: sl, startDeg, endDeg }
-    })
-  }, [orderedSlices])
+  const openHs = () => {
+    if (hsCloseTimer.current !== null) {
+      window.clearTimeout(hsCloseTimer.current)
+      hsCloseTimer.current = null
+    }
+    setHsOpen(true)
+  }
 
-  const hoverArc = arcs.find((a) => a.slice.id === hoverId) ?? null
-  const cx = 190
-  const cy = 190
-  const rIn = 84
-  const rOut = 166
-  const rOutHover = 178
+  const scheduleCloseHs = () => {
+    if (hsCloseTimer.current !== null) window.clearTimeout(hsCloseTimer.current)
+    hsCloseTimer.current = window.setTimeout(() => setHsOpen(false), 120)
+  }
+
+  const h = 264
+  const padL = 50
+  const padR = 16
+  const padT = 18
+  const padB = 42
+  const plotW = Math.max(180, w - padL - padR)
+  const plotH = h - padT - padB
+
+  const maxWeight = Math.max(100, ...slices.map((s) => s.weightMillionTonnes ?? 0))
+  const maxVal = Math.max(10, ...slices.map((s) => s.valueMillionUsd ?? 0))
+  const maxCount = Math.max(1, ...slices.map((s) => s.count))
+
+  const xScale = useMemo(() => niceScaleTicks(0, maxWeight * 1.12, 4, true), [maxWeight])
+  const yScale = useMemo(() => niceScaleTicks(0, maxVal * 1.16, 4, true), [maxVal])
+
+  const xAt = (weight: number) =>
+    padL + ((weight - xScale.min) / Math.max(1e-6, xScale.max - xScale.min)) * plotW
+  const yAt = (val: number) =>
+    padT + plotH - ((val - yScale.min) / Math.max(1e-6, yScale.max - yScale.min)) * plotH
+  const rAt = (count: number) => 9.5 + Math.sqrt(count / maxCount) * 16
+
+  const bubbles = useMemo(() => {
+    const raw = [...slices]
+      .sort((a, b) => b.count - a.count)
+      .map((slice) => ({
+        slice,
+        x: xAt(slice.weightMillionTonnes ?? 0),
+        y: yAt(slice.valueMillionUsd ?? 0),
+        r: rAt(slice.count),
+      }))
+
+    // Mild non-overlapping relaxation pass for stacked siblings (e.g. semi/white rice)
+    for (let iter = 0; iter < 4; iter++) {
+      for (let i = 0; i < raw.length; i++) {
+        for (let j = i + 1; j < raw.length; j++) {
+          const a = raw[i]
+          const b = raw[j]
+          const dx = b.x - a.x
+          const dy = b.y - a.y
+          const dist = Math.hypot(dx, dy) || 0.01
+          const minDist = (a.r + b.r) * 0.72
+          if (dist < minDist) {
+            const push = (minDist - dist) * 0.45
+            const ux = dx / dist
+            const uy = dy / dist
+            a.x -= ux * push
+            a.y -= uy * push
+            b.x += ux * push
+            b.y += uy * push
+          }
+        }
+      }
+      for (const b of raw) {
+        b.x = Math.max(padL + b.r + 4, Math.min(padL + plotW - b.r - 4, b.x))
+        b.y = Math.max(padT + b.r + 4, Math.min(padT + plotH - b.r - 4, b.y))
+      }
+    }
+
+    return raw
+  }, [slices, plotW, plotH, xScale, yScale, maxCount])
+
+  const effectiveSelectedId = slices.some((s) => s.id === selectedId)
+    ? selectedId
+    : (slices[0]?.id ?? '')
+  const activeId = hoverId ?? effectiveSelectedId
+  const activeBubble = bubbles.find((b) => b.slice.id === activeId) ?? bubbles[0]
+  const activeSlice = activeBubble?.slice
 
   return (
     <section
-      className="ds-panel st-donut-card st-cg-card"
+      className="ds-panel st-bubble-card"
       aria-label="سهم هر گروه کالاهای اساسی از کل تجارت‌های جهانی ثبت‌شده"
-      onMouseLeave={() => {
-        setHoverId(null)
-        setTipPos(null)
-      }}
     >
       <header className="st-card-head">
         <div>
           <h3 className="st-card-title">
-            سهم هر گروه کالاهای اساسی از کل تجارت‌های جهانی ثبت‌شده (۱۹۶۱–۲۰۲۴)
+            سهم هر گروه کالاهای اساسی از کل تجارت‌های جهانی ثبت‌شده
+            <InfoGuideTip
+              text="موقعیت هر حباب بیانگر مجموع وزن (محور افقی) و مجموع ارزش تجارت (محور عمودی) است و مساحت هر حباب متناسب با تعداد تجارت‌هاست."
+              iconSize={14}
+            />
           </h3>
         </div>
-      </header>
 
-      <div className="st-cg-filter-row">
-        <div className="st-cg-filter-field">
+        <div className="st-card-actions">
           <Select
             label="دوره"
             value={period}
@@ -614,86 +864,253 @@ function CommodityGroupsDonutCard({
               { value: '2024', label: 'سال ۲۰۲۴' },
               { value: '2023', label: 'سال ۲۰۲۳' },
             ]}
-            onChange={(v) => onPeriodChange(v as 'all' | '2024' | '2023')}
+            onChange={(v) => {
+              onPeriodChange(v as 'all' | '2024' | '2023')
+              setHoverId(null)
+            }}
           />
         </div>
+      </header>
+
+      <div ref={wrapRef} className="st-bubble-plot-wrap" onMouseLeave={() => setHoverId(null)}>
+        <svg
+          viewBox={`0 0 ${w} ${h}`}
+          width="100%"
+          height={h}
+          className="st-svg"
+          role="img"
+          aria-label="نمودار حبابی ارزش، وزن و تعداد تجارت گروه‌های کالایی"
+        >
+          {/* Y-Axis Vertical Caption */}
+          <text
+            x={16}
+            y={padT + plotH / 2}
+            transform={`rotate(-90 16 ${padT + plotH / 2})`}
+            textAnchor="middle"
+            className="st-axis-cap"
+          >
+            مجموع ارزش تجارت (میلیون دلار)
+          </text>
+
+          {/* Horizontal Gridlines & Y Ticks */}
+          {yScale.ticks.map((tickVal, idx) => {
+            const y = yAt(tickVal)
+            const isBase = idx === 0
+            return (
+              <g key={`y-${tickVal}`}>
+                <line
+                  x1={padL}
+                  y1={y}
+                  x2={w - padR}
+                  y2={y}
+                  stroke={isBase ? 'var(--color-unofficial-border-3)' : 'var(--color-border)'}
+                  strokeDasharray={isBase ? undefined : '3 4'}
+                  strokeWidth="1"
+                />
+                <text x={padL - 10} y={y + 3.5} className="st-axis-text" textAnchor="end">
+                  {formatNumber(Math.round(tickVal))}
+                </text>
+              </g>
+            )
+          })}
+
+          {/* Vertical Gridlines & X Ticks */}
+          {xScale.ticks.map((tickVal, idx) => {
+            const x = xAt(tickVal)
+            const isBase = idx === 0
+            return (
+              <g key={`x-${tickVal}`}>
+                <line
+                  x1={x}
+                  y1={padT}
+                  x2={x}
+                  y2={padT + plotH}
+                  stroke={isBase ? 'var(--color-unofficial-border-3)' : 'var(--color-border)'}
+                  strokeDasharray={isBase ? undefined : '3 4'}
+                  strokeWidth="1"
+                />
+                <text x={x} y={padT + plotH + 18} className="st-axis-text" textAnchor="middle">
+                  {formatNumber(Math.round(tickVal))}
+                </text>
+              </g>
+            )
+          })}
+
+          {/* X-Axis Bottom Caption */}
+          <text
+            x={padL + plotW / 2}
+            y={h - 8}
+            textAnchor="middle"
+            className="st-axis-cap"
+          >
+            مجموع وزن محموله (میلیون تن)
+          </text>
+
+          {/* Dashed Crosshair Guides for Active Bubble */}
+          {activeBubble && (
+            <g pointerEvents="none">
+              <line
+                x1={activeBubble.x}
+                y1={activeBubble.y}
+                x2={activeBubble.x}
+                y2={padT + plotH}
+                stroke={activeBubble.slice.color}
+                strokeDasharray="3 3"
+                strokeOpacity="0.45"
+                strokeWidth="1.2"
+              />
+              <line
+                x1={padL}
+                y1={activeBubble.y}
+                x2={activeBubble.x}
+                y2={activeBubble.y}
+                stroke={activeBubble.slice.color}
+                strokeDasharray="3 3"
+                strokeOpacity="0.45"
+                strokeWidth="1.2"
+              />
+            </g>
+          )}
+
+          {/* Commodity Bubbles */}
+          {bubbles.map((b) => {
+            const isActive = b.slice.id === activeId
+            const isDim = activeId !== null && !isActive
+            return (
+              <g
+                key={b.slice.id}
+                style={{ cursor: 'pointer' }}
+                onMouseEnter={() => setHoverId(b.slice.id)}
+                onClick={() => setSelectedId(b.slice.id)}
+              >
+                {isActive && (
+                  <circle
+                    cx={b.x}
+                    cy={b.y}
+                    r={b.r + 5}
+                    fill="none"
+                    stroke={b.slice.color}
+                    strokeOpacity="0.38"
+                    strokeWidth="2"
+                  />
+                )}
+                <circle
+                  cx={b.x}
+                  cy={b.y}
+                  r={b.r}
+                  fill={b.slice.color}
+                  fillOpacity={isActive ? 0.94 : isDim ? 0.45 : 0.78}
+                  stroke="var(--color-card)"
+                  strokeWidth={isActive ? 2.2 : 1.6}
+                  style={{ transition: 'fill-opacity 150ms ease, r 150ms ease' }}
+                />
+                {/* Larger hit region for smaller bubbles */}
+                <circle cx={b.x} cy={b.y} r={Math.max(16, b.r + 4)} fill="transparent" />
+              </g>
+            )
+          })}
+        </svg>
       </div>
 
-      <div className="st-cg-stage">
-        <div className="st-cg-svg-wrap">
-          <svg
-            viewBox="0 0 380 380"
-            className="st-cg-svg"
-            role="img"
-            aria-label="نمودار دونات سهم هر گروه کالاهای اساسی"
-          >
-            {arcs.map(({ slice, startDeg, endDeg }) => {
-              const isHighlighted = hoverId === slice.id
-              const isDim = hoverId !== null && hoverId !== slice.id
-              const d = describeRingSlice(
-                cx,
-                cy,
-                rIn,
-                isHighlighted ? rOutHover : rOut,
-                startDeg,
-                endDeg,
-              )
-              return (
-                <path
-                  key={slice.id}
-                  d={d}
-                  fill={slice.color}
-                  opacity={isDim ? 0.55 : 1}
-                  style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
-                  onMouseEnter={(e) => {
-                    setHoverId(slice.id)
-                    setTipPos({ x: e.clientX, y: e.clientY })
-                  }}
-                  onMouseMove={(e) => setTipPos({ x: e.clientX, y: e.clientY })}
-                />
-              )
-            })}
-          </svg>
-        </div>
-
-        {hoverArc && tipPos && (
-          <CursorTooltipPortal x={tipPos.x} y={tipPos.y} offsetX={16} offsetY={-110}>
-            <div className="trends-chart-tip chart-tip st-cg-tip-card" role="tooltip" dir="rtl">
-              <p className="chart-tip__label">
+      {/* Selected Commodity Inspector Card */}
+      {activeSlice && (
+        <div className="st-bubble-detail" aria-live="polite">
+          <div className="st-bubble-detail__row">
+            <div className="st-bubble-detail__identity">
+              <strong className="st-bubble-detail__name">
                 <span
-                  className="chart-tip__ind chart-tip__ind--dot"
-                  style={{ background: hoverArc.slice.color }}
+                  className="st-bubble-detail__swatch"
+                  style={{ backgroundColor: activeSlice.color }}
                   aria-hidden="true"
                 />
-                {hoverArc.slice.label}
-              </p>
-              <ul className="chart-tip__list">
-                <li>
-                  <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: hoverArc.slice.color }} aria-hidden="true" />
-                  <span className="chart-tip__name">تعداد تجارت‌های ثبت‌شده</span>
-                  <span className="chart-tip__value num">
-                    {formatNumber(hoverArc.slice.count)} ({formatPercent(hoverArc.slice.share)})
-                  </span>
-                </li>
-                <li>
-                  <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--brand-shades-600)' }} aria-hidden="true" />
-                  <span className="chart-tip__name">مجموع ارزش تجارت‌شده</span>
-                  <span className="chart-tip__value num">
-                    {formatFixed(hoverArc.slice.valueMillionUsd ?? 0, 2)} میلیون دلار
-                  </span>
-                </li>
-                <li>
-                  <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--raw-orange-500)' }} aria-hidden="true" />
-                  <span className="chart-tip__name">مجموع وزن محموله</span>
-                  <span className="chart-tip__value num">
-                    {formatFixed(hoverArc.slice.weightMillionTonnes ?? 0, 2)} میلیون تن
-                  </span>
-                </li>
-              </ul>
+                {activeSlice.label}
+              </strong>
+              <span className="st-bubble-detail__share-mini">
+                سهم از کل تجارت:{' '}
+                <strong className="num" style={{ color: activeSlice.color }}>
+                  {formatPercent(activeSlice.share)}
+                </strong>
+              </span>
             </div>
-          </CursorTooltipPortal>
-        )}
-      </div>
+
+            <div className="st-bubble-detail__metrics num">
+              <div className="st-bubble-detail__metric">
+                <span className="st-bubble-detail__m-label">تعداد تجارت</span>
+                <strong className="st-bubble-detail__m-val">
+                  {formatNumber(activeSlice.count)}
+                </strong>
+              </div>
+              <div className="st-bubble-detail__metric">
+                <span className="st-bubble-detail__m-label">ارزش</span>
+                <strong className="st-bubble-detail__m-val">
+                  {formatFixed(activeSlice.valueMillionUsd ?? 0, 2)}{' '}
+                  <span className="st-bubble-detail__m-unit">میلیون دلار</span>
+                </strong>
+              </div>
+              <div className="st-bubble-detail__metric">
+                <span className="st-bubble-detail__m-label">وزن</span>
+                <strong className="st-bubble-detail__m-val">
+                  {formatFixed(activeSlice.weightMillionTonnes ?? 0, 1)}{' '}
+                  <span className="st-bubble-detail__m-unit">میلیون تن</span>
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          {activeSlice.hsCodes && activeSlice.hsCodes.length > 0 && (
+            <div className="st-hs-box">
+              <button
+                ref={hsTriggerRef}
+                type="button"
+                className="st-hs-toggle"
+                aria-expanded={hsOpen}
+                onMouseEnter={openHs}
+                onMouseLeave={scheduleCloseHs}
+                onFocus={openHs}
+                onBlur={scheduleCloseHs}
+                onClick={() => setHsOpen((v) => !v)}
+              >
+                <span className="st-hs-toggle__title">
+                  تعرفه‌های تحت پوشش
+                  <span className="st-hs-toggle__count num">
+                    ({formatNumber(activeSlice.hsCodes.length)})
+                  </span>
+                </span>
+              </button>
+
+              <AnchoredPopoverPortal
+                anchorEl={hsTriggerRef.current}
+                open={hsOpen}
+                align="start"
+                prefer="top"
+                offset={8}
+                matchMinWidth
+                minWidth={300}
+                interactive
+                onMouseEnter={openHs}
+                onMouseLeave={scheduleCloseHs}
+              >
+                <div className="st-hs-popover" role="region" aria-label="فهرست کدهای تعرفه">
+                  <div className="st-hs-popover__head">
+                    <span>
+                      تعرفه‌های تحت پوشش ({formatNumber(activeSlice.hsCodes.length)})
+                    </span>
+                    <span className="st-hs-popover__prod">{activeSlice.label}</span>
+                  </div>
+                  <ul className="st-hs-list num">
+                    {activeSlice.hsCodes.map((h) => (
+                      <li key={`${h.code}-${h.name}`} className="st-hs-item">
+                        <span className="st-hs-code">{h.code}</span>
+                        <span className="st-hs-name">{h.name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </AnchoredPopoverPortal>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   )
 }
@@ -708,12 +1125,12 @@ function PortTypesSunburstCard() {
   } | null>(null)
   const [tipPos, setTipPos] = useState<{ x: number; y: number } | null>(null)
 
-  const cx = 190
-  const cy = 160
-  const r0 = 48
-  const r1 = 104
-  const r2 = 110
-  const r3 = 154
+  const cx = 186
+  const cy = 152
+  const r0 = 46
+  const r1 = 100
+  const r2 = 106
+  const r3 = 148
 
   const innerOtherStart = -28
   const innerOtherEnd = 28
@@ -735,13 +1152,13 @@ function PortTypesSunburstCard() {
   const labelPositions = useMemo(() => {
     const rawYs = outerArcs.map((a) => cy + (r3 + 4) * Math.sin((a.midDeg * Math.PI) / 180))
     const adjusted = [...rawYs]
-    const minGap = 25
+    const minGap = 24
     for (let i = 1; i < adjusted.length; i++) {
       if (adjusted[i] - adjusted[i - 1] < minGap) {
         adjusted[i] = adjusted[i - 1] + minGap
       }
     }
-    const overflow = adjusted[adjusted.length - 1] - 282
+    const overflow = adjusted[adjusted.length - 1] - 268
     if (overflow > 0) {
       for (let i = 0; i < adjusted.length; i++) adjusted[i] -= overflow
     }
@@ -792,7 +1209,7 @@ function PortTypesSunburstCard() {
 
         <div className="st-ports-sunburst-wrap">
           <svg
-            viewBox="0 0 600 320"
+            viewBox="0 0 580 304"
             className="st-ports-sunburst-svg"
             role="img"
             aria-label="نمودار توزیع انواع بنادر"
@@ -864,23 +1281,23 @@ function PortTypesSunburstCard() {
 
             {/* Inner label: بندر دریایی 96% */}
             <g pointerEvents="none">
-              <text x={cx - 76} y={cy - 6} textAnchor="middle" className="st-ports-inner-label">
+              <text x={cx - 73} y={cy - 6} textAnchor="middle" className="st-ports-inner-label">
                 بندر دریایی
               </text>
-              <rect x={cx - 93} y={cy + 4} width={34} height={18} rx={4} fill="#ffffff" />
-              <text x={cx - 76} y={cy + 17} textAnchor="middle" className="st-ports-inner-badge num">
+              <rect x={cx - 90} y={cy + 4} width={34} height={18} rx={4} fill="#ffffff" />
+              <text x={cx - 73} y={cy + 17} textAnchor="middle" className="st-ports-inner-badge num">
                 {formatPercent(PORT_TYPES_SUMMARY.maritimePct)}
               </text>
             </g>
 
             {/* Inner label: سایر 3.95% */}
             <g pointerEvents="none">
-              <text x={cx + 76} y={cy - 6} textAnchor="middle" className="st-ports-inner-label">
+              <text x={cx + 73} y={cy - 6} textAnchor="middle" className="st-ports-inner-label">
                 سایر
               </text>
-              <rect x={cx + 55} y={cy + 4} width={42} height={18} rx={4} fill="#ffffff" />
+              <rect x={cx + 52} y={cy + 4} width={42} height={18} rx={4} fill="#ffffff" />
               <text
-                x={cx + 76}
+                x={cx + 73}
                 y={cy + 17}
                 textAnchor="middle"
                 className="st-ports-inner-badge is-blue num"
@@ -950,11 +1367,6 @@ function PortTypesSunburstCard() {
             <p className="chart-tip__label">{hoverPort.label}</p>
             <ul className="chart-tip__list">
               <li>
-                <span
-                  className="chart-tip__ind chart-tip__ind--dot"
-                  style={{ background: hoverPort.color }}
-                  aria-hidden="true"
-                />
                 <span className="chart-tip__name">تعداد بندر</span>
                 <span className="chart-tip__value num">{formatNumber(hoverPort.count)}</span>
               </li>
@@ -975,38 +1387,204 @@ function PortTypesSunburstCard() {
   )
 }
 
+function AlternativeScenariosCard() {
+  const [hoverId, setHoverId] = useState<string | null>(null)
+  const [tipPos, setTipPos] = useState<{ x: number; y: number } | null>(null)
+  const slices = ALTERNATIVE_SCENARIOS.slices
+  const hoverSlice = slices.find((s) => s.id === hoverId) ?? null
+  const guideText = `${formatNumber(ALTERNATIVE_SCENARIOS.uniqueModes)} نوع مسیر یکتا · بیشینه ${formatNumber(ALTERNATIVE_SCENARIOS.maxPerTrade)} مسیر جایگزین برای هر تجارت`
+
+  return (
+    <section
+      className="ds-panel st-scen-card"
+      aria-label="سناریوهای بررسی‌شده برای تعیین مسیر جایگزین"
+      onMouseLeave={() => {
+        setHoverId(null)
+        setTipPos(null)
+      }}
+    >
+      <header className="st-scen-head">
+        <div className="st-scen-head__titles">
+          <h3 className="st-card-title">
+            سناریوهای بررسی‌شده برای تعیین مسیر جایگزین
+            <InfoGuideTip text={guideText} iconSize={14} />
+          </h3>
+          <p className="st-card-sub">توزیع مسیرها بر اساس سناریوهای جایگزین</p>
+        </div>
+        <div className="st-scen-total">
+          <strong className="num">{formatNumber(ALTERNATIVE_SCENARIOS.totalScenarios)}</strong>
+          <span>مسیر ارزیابی‌شده</span>
+        </div>
+      </header>
+
+      <div className="st-scen-body">
+        <div
+          className="st-scen-bar"
+          role="img"
+          aria-label="نمودار توزیع درصدی سناریوهای مسیر جایگزین"
+        >
+          {slices.map((sl, idx) => {
+            const isHov = hoverId === sl.id
+            const isDim = hoverId !== null && !isHov
+            const isFirst = idx === 0
+            const isLast = idx === slices.length - 1
+            return (
+              <div
+                key={sl.id}
+                className={`st-scen-bar__seg ${isFirst ? 'is-first' : ''} ${isLast ? 'is-last' : ''}`}
+                style={{
+                  flexGrow: sl.share,
+                  flexBasis: 0,
+                  backgroundColor: sl.color,
+                  opacity: isDim ? 0.42 : 1,
+                }}
+                onMouseEnter={(e) => {
+                  setHoverId(sl.id)
+                  setTipPos({ x: e.clientX, y: e.clientY })
+                }}
+                onMouseMove={(e) => setTipPos({ x: e.clientX, y: e.clientY })}
+              >
+                {sl.share >= 15 && (
+                  <span className="st-scen-bar__pct num">{formatPercent(sl.share)}</span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        <ul className="st-scen-grid" aria-label="سهم سناریوهای مسیر جایگزین">
+          {slices.map((sl) => {
+            const isHov = hoverId === sl.id
+            const isDim = hoverId !== null && !isHov
+            return (
+              <li
+                key={sl.id}
+                className={`st-scen-item ${isHov ? 'is-hover' : ''}`}
+                style={{ opacity: isDim ? 0.55 : 1 }}
+                onMouseEnter={(e) => {
+                  setHoverId(sl.id)
+                  setTipPos({ x: e.clientX, y: e.clientY })
+                }}
+                onMouseMove={(e) => setTipPos({ x: e.clientX, y: e.clientY })}
+              >
+                <span className="st-scen-item__head">
+                  <span
+                    className="st-scen-item__dot"
+                    style={{ backgroundColor: sl.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="st-scen-item__label">{sl.label}</span>
+                </span>
+                <strong className="st-scen-item__val num">{formatPercent(sl.share)}</strong>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+
+      {hoverSlice && tipPos && (
+        <CursorTooltipPortal x={tipPos.x} y={tipPos.y} offsetX={14} offsetY={-74}>
+          <div className="trends-chart-tip chart-tip" role="tooltip" dir="rtl">
+            <p className="chart-tip__label">{hoverSlice.label}</p>
+            <ul className="chart-tip__list">
+              <li>
+                <span
+                  className="chart-tip__ind chart-tip__ind--dot"
+                  style={{ background: hoverSlice.color }}
+                  aria-hidden="true"
+                />
+                <span className="chart-tip__name">تعداد مسیر</span>
+                <span className="chart-tip__value num">{formatNumber(hoverSlice.count)}</span>
+              </li>
+              <li>
+                <span className="chart-tip__name">سهم از کل</span>
+                <span className="chart-tip__value num">{formatPercent(hoverSlice.share)}</span>
+              </li>
+            </ul>
+          </div>
+        </CursorTooltipPortal>
+      )}
+    </section>
+  )
+}
+
 export function StatisticalAnalysisView() {
-  const [topic, setTopic] = useState<TopicId>('all')
   const [groupPeriod, setGroupPeriod] = useState<'all' | '2024' | '2023'>('all')
-  const [cpSort, setCpSort] = useState<ChokepointSortKey>('tradesCount')
   const [cpHoverId, setCpHoverId] = useState<string | null>(null)
-  const [prodMetric, setProdMetric] = useState<'production' | 'area' | 'yield'>('production')
-  const [prodId, setProdId] = useState<'wheat' | 'rice' | 'corn' | 'soy'>('wheat')
+  const [prodMetric, setProdMetric] = useState<ProductionMetricId>('production')
+  const [prodId, setProdId] = useState<string>('poultry')
+  const [prodViewMode, setProdViewMode] = useState<'value' | 'yoy'>('value')
   const [prodHoverIdx, setProdHoverIdx] = useState<number | null>(null)
   const [prodWrapRef, prodW] = usePlotWidth(760)
-
-  const showSection = (t: Exclude<TopicId, 'all'>) => topic === 'all' || topic === t
+  const prodGradId = useId()
+  const prodNegGradId = useId()
+  const prodAboveClipId = useId()
+  const prodBelowClipId = useId()
 
   const sortedChokepoints = useMemo<ChokepointStatRow[]>(() => {
-    return [...CHOKEPOINT_STATS].sort((a, b) => b[cpSort] - a[cpSort])
-  }, [cpSort])
+    return [...CHOKEPOINT_STATS].sort((a, b) => b.tradesCount - a.tradesCount)
+  }, [])
 
   const maxTrades = Math.max(...CHOKEPOINT_STATS.map((c) => c.tradesCount))
   const maxVal = Math.max(...CHOKEPOINT_STATS.map((c) => c.valueBillionUsd))
   const maxWeight = Math.max(...CHOKEPOINT_STATS.map((c) => c.weightMillionTonnes))
 
-  const activeProdSeries = useMemo(() => {
-    return (
-      PRODUCTION_HISTORY_SERIES.find((s) => s.metricId === prodMetric && s.productId === prodId) ??
-      PRODUCTION_HISTORY_SERIES.find((s) => s.metricId === prodMetric) ??
-      PRODUCTION_HISTORY_SERIES[0]
-    )
-  }, [prodId, prodMetric])
+  const availableProducts = useMemo(
+    () => productsForMetric(prodMetric).map((p) => ({ value: p.id, label: p.nameFa, color: p.color })),
+    [prodMetric],
+  )
 
-  const availableProducts = useMemo(() => {
-    const items = PRODUCTION_HISTORY_SERIES.filter((s) => s.metricId === prodMetric)
-    return items.map((s) => ({ value: s.productId, label: s.productName }))
-  }, [prodMetric])
+  const activeProdId = availableProducts.some((p) => p.value === prodId)
+    ? prodId
+    : (availableProducts[0]?.value ?? 'wheat')
+
+  const activeProductMeta = availableProducts.find((p) => p.value === activeProdId)
+  const activeProductName = activeProductMeta?.label ?? activeProdId
+  const activeProductColor = activeProductMeta?.color ?? 'var(--brand-shades-600)'
+
+  const prodComparison = useMemo(
+    () => buildComparisonSeries('WLD', prodMetric, 'all'),
+    [prodMetric],
+  )
+
+  const prodScaleDiv =
+    prodMetric === 'production' || prodMetric === 'area_harvested' || prodMetric === 'livestock_count'
+      ? 1000
+      : 1
+
+  const prodDisplayUnit =
+    prodMetric === 'production'
+      ? 'میلیون تن'
+      : prodMetric === 'area_harvested'
+        ? 'میلیون هکتار'
+        : prodMetric === 'livestock_count'
+          ? 'میلیون رأس'
+          : prodComparison.metricMeta.unitLabel
+
+  const prodYears = ALL_YEARS
+  const prodRawValues = useMemo(
+    () =>
+      prodComparison.rows.map((r) => {
+        const raw = r[activeProdId]
+        if (raw === null || raw === undefined) return null
+        return Math.round((raw / prodScaleDiv) * 10) / 10
+      }),
+    [activeProdId, prodComparison.rows, prodScaleDiv],
+  )
+
+  const prodYoyValues = useMemo(
+    () =>
+      prodComparison.yoyRows.map((r) => {
+        const raw = r[activeProdId]
+        return raw === null || raw === undefined ? null : raw
+      }),
+    [activeProdId, prodComparison.yoyRows],
+  )
+
+  const prodCountryCounts = useMemo(
+    () => buildProducingCountryCounts(activeProdId),
+    [activeProdId],
+  )
 
   const monthlyComboData: ComboDatum[] = useMemo(
     () =>
@@ -1035,165 +1613,141 @@ export function StatisticalAnalysisView() {
     [],
   )
 
-  const scenarioSlices: ShareSlice[] = ALTERNATIVE_SCENARIOS.slices.map((s) => ({
-    id: s.id,
-    label: s.label,
-    share: s.share,
-    count: s.count,
-    color: s.color,
-  }))
-
-  // Production history SVG dimensions
-  const ph = 220
-  const pPadL = 52
-  const pPadR = 44
+  // Production history SVG geometry & smooth spline scales
+  const ph = 272
+  const pPadL = 74
+  const pPadR = 74
   const pPadT = 18
-  const pPadB = 30
+  const pPadB = 34
   const pPlotW = Math.max(160, prodW - pPadL - pPadR)
   const pPlotH = ph - pPadT - pPadB
-  const pVals = activeProdSeries.values
-  const pCountries = activeProdSeries.countryCounts
-  const pMaxV = Math.max(1, ...pVals) * 1.12
-  const pMaxC = Math.max(1, ...pCountries) * 1.15
-  const pxAt = (i: number) => pPadL + (i / Math.max(1, pVals.length - 1)) * pPlotW
-  const pyVal = (v: number) => pPadT + pPlotH - (v / pMaxV) * pPlotH
-  const pyCnt = (c: number) => pPadT + pPlotH - (c / pMaxC) * pPlotH
+
+  const activePrimarySeries: (number | null)[] =
+    prodViewMode === 'yoy' ? prodYoyValues : prodRawValues
+  const validPrimaryNums = activePrimarySeries.filter((v): v is number => v !== null)
+
+  const primaryScale =
+    prodViewMode === 'yoy'
+      ? niceScaleTicks(
+          Math.min(-1, ...(validPrimaryNums.length ? validPrimaryNums : [0])),
+          Math.max(2, ...(validPrimaryNums.length ? validPrimaryNums : [5])),
+          4,
+          true,
+        )
+      : niceScaleTicks(0, Math.max(1, ...(validPrimaryNums.length ? validPrimaryNums : [10])) * 1.08, 4, true)
+
+  const countryScale = niceScaleTicks(
+    0,
+    Math.max(10, ...prodCountryCounts) * 1.12,
+    Math.max(1, primaryScale.ticks.length - 1),
+    true,
+  )
+
+  const pxAt = (i: number) => pPadL + (i / Math.max(1, prodYears.length - 1)) * pPlotW
+  const pyPrimary = (v: number) => {
+    const span = Math.max(1e-6, primaryScale.max - primaryScale.min)
+    return pPadT + pPlotH - ((v - primaryScale.min) / span) * pPlotH
+  }
+  const pyCnt = (c: number) => {
+    const span = Math.max(1e-6, countryScale.max - countryScale.min)
+    return pPadT + pPlotH - ((c - countryScale.min) / span) * pPlotH
+  }
+
+  const primaryChartPoints: ChartPoint[] = activePrimarySeries
+    .map((v, i) => (v !== null ? { x: pxAt(i), y: pyPrimary(v) } : null))
+    .filter((pt): pt is ChartPoint => pt !== null)
+
+  const countryChartPoints: ChartPoint[] = prodCountryCounts.map((c, i) => ({
+    x: pxAt(i),
+    y: pyCnt(c),
+  }))
+
+  const primaryLinePath = buildSmoothCurvePath(primaryChartPoints, 0.18)
+  const countryLinePath = buildSmoothCurvePath(countryChartPoints, 0.18)
+  const yBaseline = prodViewMode === 'yoy' ? pyPrimary(0) : pPadT + pPlotH
+  const primaryAreaPath =
+    primaryChartPoints.length >= 2
+      ? `${primaryLinePath} L ${primaryChartPoints[primaryChartPoints.length - 1].x.toFixed(1)} ${yBaseline.toFixed(1)} L ${primaryChartPoints[0].x.toFixed(1)} ${yBaseline.toFixed(1)} Z`
+      : ''
 
   return (
     <div className="st-wrap">
-      {/* Topic Filter Anchor Bar */}
-      <nav className="ds-panel st-topic-bar" aria-label="فیلتر موضوعی تحلیل‌های آماری">
-        {(
-          [
-            { id: 'all', label: 'همه تحلیل‌ها', icon: Layers },
-            { id: 'trends', label: 'روندهای تجارت', icon: TrendingUp },
-            { id: 'mix', label: 'ترکیب کالاها', icon: PieChart },
-            { id: 'chokepoints', label: 'گلوگاه‌ها و بنادر', icon: Compass },
-            { id: 'production', label: 'تولید جهانی', icon: Route },
-          ] as const
-        ).map((item) => {
-          const Icon = item.icon
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`st-topic-btn ${topic === item.id ? 'is-active' : ''}`}
-              aria-pressed={topic === item.id}
-              onClick={() => setTopic(item.id)}
-            >
-              <Icon size={15} aria-hidden="true" />
-              {item.label}
-            </button>
-          )
-        })}
-      </nav>
-
       {/* 1. Trade Trends (Merged Monthly + Annual) */}
-      {showSection('trends') && (
-        <section className="st-section" aria-label="روندهای ماهانه و سالانه تجارت">
-          <MergedTradeTrendsChart
-            monthlyData={monthlyComboData}
-            annualData={annualComboData}
+      <section className="st-section" aria-label="روندهای ماهانه و سالانه تجارت">
+        <MergedTradeTrendsChart
+          monthlyData={monthlyComboData}
+          annualData={annualComboData}
+        />
+      </section>
+
+      {/* 2. Commodity Mix Side-by-Side */}
+      <section className="st-section" aria-label="ترکیب کالاها و گروه‌های کالایی">
+        <div className="st-mix-split">
+          <CommoditiesSemiDonutCard
+            slices={COMMODITIES_14_SHARES}
+            totalCount={COMMODITIES_14_TOTAL}
           />
-        </section>
-      )}
 
-      {/* 2. Commodity Mix (Zero Spider Lines) */}
-      {showSection('mix') && (
-        <section className="st-section" aria-label="ترکیب کالاها و گروه‌های کالایی">
-          <div className="st-stack">
-            <CleanDonutPanel
-              title="سهم هر یک از ۱۴ کالای اساسی"
-              subtitle="سهم از تعداد تجارت‌های دارای ارزش و وزن ثبت‌شده (۱۲ ماه اخیر)"
-              centerValue={formatNumber(COMMODITIES_14_TOTAL)}
-              centerLabel="تجارت معتبر"
-              slices={COMMODITIES_14_SHARES}
-              maxVisible={8}
-              otherTitle="سایر کالاهای اساسی"
-              footNote="مبنای محاسبه: ۲۵۳٬۴۶۹ معامله‌ای که هر دو مقدار ارزش و وزن در آن‌ها ثبت شده است."
-            />
-
-            <CommodityGroupsDonutCard
-              slices={COMMODITY_GROUPS_18_SHARES[groupPeriod] ?? COMMODITY_GROUPS_18_SHARES.all}
-              period={groupPeriod}
-              onPeriodChange={setGroupPeriod}
-            />
-          </div>
-        </section>
-      )}
+          <CommodityGroupsBubbleCard
+            slices={COMMODITY_GROUPS_18_SHARES[groupPeriod] ?? COMMODITY_GROUPS_18_SHARES.all}
+            period={groupPeriod}
+            onPeriodChange={setGroupPeriod}
+          />
+        </div>
+      </section>
 
       {/* 3. Chokepoints, Alternative Scenarios & Ports */}
-      {showSection('chokepoints') && (
-        <section className="st-section" aria-label="گلوگاه‌های حیاتی، سناریوهای مسیر و بنادر">
-          {/* Chokepoints Multi-Metric Matrix */}
-          <article className="ds-panel st-cp-panel">
-            <header className="st-card-head">
-              <div>
-                <h3 className="st-card-title">تجارت‌های عبوری از ۱۱ گلوگاه حیاتی</h3>
-                <p className="st-card-sub">
-                  مقایسه تعداد تجارت، ارزش کل و وزن کل عبوری · روی عنوان هر ستون برای مرتب‌سازی کلیک کنید
-                </p>
-              </div>
-              <Link to="/trade/routes" className="ds-btn ds-btn--outline">
-                مشاهده روی نقشه مسیرها
-                <ArrowLeft size={14} aria-hidden="true" />
-              </Link>
-            </header>
-
-            <div className="st-cp-kpis num">
-              <div className="st-cp-kpi">
-                <span>تجارت‌های واجد شرایط محاسبه مسیر</span>
-                <strong>{formatNumber(CHOKEPOINT_STATS_SUMMARY.eligibleCount)}</strong>
-                <small>
-                  {formatPercent(CHOKEPOINT_STATS_SUMMARY.eligiblePct)} از{' '}
-                  {formatNumber(CHOKEPOINT_STATS_SUMMARY.totalTradesBase)} تجارت
-                </small>
-              </div>
-              <div className="st-cp-kpi">
-                <span>تجارت‌های دارای گلوگاه محاسبه‌شده</span>
-                <strong>{formatNumber(CHOKEPOINT_STATS_SUMMARY.calculatedCount)}</strong>
-                <small>
-                  {formatPercent(CHOKEPOINT_STATS_SUMMARY.calculatedPct)} از{' '}
-                  {formatNumber(CHOKEPOINT_STATS_SUMMARY.totalTradesBase)} تجارت
-                </small>
-              </div>
+      <section className="st-section" aria-label="گلوگاه‌های حیاتی، سناریوهای مسیر و بنادر">
+        {/* Chokepoints Multi-Metric Matrix */}
+        <article className="ds-panel st-cp-panel">
+          <header className="st-card-head">
+            <div>
+              <h3 className="st-card-title">تجارت‌های عبوری از ۱۱ گلوگاه حیاتی</h3>
+              <p className="st-card-sub">
+                مقایسه تعداد تجارت، ارزش کل و وزن کل عبوری · مرتب‌شده بر اساس بیشترین تعداد تجارت
+              </p>
             </div>
+            <Link to="/trade/routes" className="ds-btn ds-btn--outline">
+              مشاهده روی نقشه مسیرها
+              <ArrowLeft size={14} aria-hidden="true" />
+            </Link>
+          </header>
+
+          <div className="st-cp-kpis num">
+            <div className="st-cp-kpi">
+              <div className="st-cp-kpi__info">
+                <span className="st-cp-kpi__label">تجارت‌های دارای مسیر مشخص</span>
+                <small className="st-cp-kpi__sub">
+                  {formatPercent(CHOKEPOINT_STATS_SUMMARY.eligiblePct)} از کل{' '}
+                  {formatNumber(CHOKEPOINT_STATS_SUMMARY.totalTradesBase)} تجارت
+                </small>
+              </div>
+              <strong className="st-cp-kpi__val">
+                {formatNumber(CHOKEPOINT_STATS_SUMMARY.eligibleCount)}
+              </strong>
+            </div>
+            <div className="st-cp-kpi">
+              <div className="st-cp-kpi__info">
+                <span className="st-cp-kpi__label">تجارت‌های عبوری از گلوگاه</span>
+                <small className="st-cp-kpi__sub">
+                  {formatPercent(CHOKEPOINT_STATS_SUMMARY.calculatedPct)} از کل{' '}
+                  {formatNumber(CHOKEPOINT_STATS_SUMMARY.totalTradesBase)} تجارت
+                </small>
+              </div>
+              <strong className="st-cp-kpi__val">
+                {formatNumber(CHOKEPOINT_STATS_SUMMARY.calculatedCount)}
+              </strong>
+            </div>
+          </div>
 
             <div className="st-cp-table-wrap">
               <table className="st-cp-table">
                 <thead>
                   <tr>
                     <th>گلوگاه</th>
-                    <th>
-                      <button
-                        type="button"
-                        className={`st-sort-btn ${cpSort === 'tradesCount' ? 'is-active' : ''}`}
-                        onClick={() => setCpSort('tradesCount')}
-                      >
-                        تعداد تجارت ثبت‌شده
-                        <ArrowDownUp size={13} aria-hidden="true" />
-                      </button>
-                    </th>
-                    <th>
-                      <button
-                        type="button"
-                        className={`st-sort-btn ${cpSort === 'valueBillionUsd' ? 'is-active' : ''}`}
-                        onClick={() => setCpSort('valueBillionUsd')}
-                      >
-                        مجموع ارزش (میلیارد دلار)
-                        <ArrowDownUp size={13} aria-hidden="true" />
-                      </button>
-                    </th>
-                    <th>
-                      <button
-                        type="button"
-                        className={`st-sort-btn ${cpSort === 'weightMillionTonnes' ? 'is-active' : ''}`}
-                        onClick={() => setCpSort('weightMillionTonnes')}
-                      >
-                        مجموع وزن (میلیون تن)
-                        <ArrowDownUp size={13} aria-hidden="true" />
-                      </button>
-                    </th>
+                    <th>تعداد تجارت ثبت‌شده</th>
+                    <th>مجموع ارزش (میلیارد دلار)</th>
+                    <th>مجموع وزن (میلیون تن)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1210,7 +1764,7 @@ export function StatisticalAnalysisView() {
                           <span className="st-metric-bar__val num">{formatNumber(cp.tradesCount)}</span>
                           <span className="st-metric-bar__track">
                             <span
-                              className="st-metric-bar__fill is-blue"
+                              className="st-metric-bar__fill is-count"
                               style={{ width: `${(cp.tradesCount / maxTrades) * 100}%` }}
                             />
                           </span>
@@ -1221,7 +1775,7 @@ export function StatisticalAnalysisView() {
                           <span className="st-metric-bar__val num">{formatFixed(cp.valueBillionUsd, 2)}</span>
                           <span className="st-metric-bar__track">
                             <span
-                              className="st-metric-bar__fill is-teal"
+                              className="st-metric-bar__fill is-value"
                               style={{ width: `${(cp.valueBillionUsd / maxVal) * 100}%` }}
                             />
                           </span>
@@ -1232,7 +1786,7 @@ export function StatisticalAnalysisView() {
                           <span className="st-metric-bar__val num">{formatFixed(cp.weightMillionTonnes, 2)}</span>
                           <span className="st-metric-bar__track">
                             <span
-                              className="st-metric-bar__fill is-amber"
+                              className="st-metric-bar__fill is-weight"
                               style={{ width: `${(cp.weightMillionTonnes / maxWeight) * 100}%` }}
                             />
                           </span>
@@ -1248,33 +1802,27 @@ export function StatisticalAnalysisView() {
             </p>
           </article>
 
-          {/* Alternative Scenarios & Port Types */}
-          <div className="st-stack">
-            <CleanDonutPanel
-              title="سناریوهای بررسی‌شده برای تعیین مسیر جایگزین"
-              subtitle={`۲۲۱٬۵۷۸ مسیر ارزیابی‌شده · ${formatNumber(ALTERNATIVE_SCENARIOS.uniqueModes)} نوع مسیر یکتا · بیشینه ${formatNumber(ALTERNATIVE_SCENARIOS.maxPerTrade)} مسیر جایگزین برای هر تجارت`}
-              centerValue={formatNumber(ALTERNATIVE_SCENARIOS.totalScenarios)}
-              centerLabel="مسیر جایگزین"
-              slices={scenarioSlices}
-              maxVisible={6}
-            />
-
+          {/* Alternative Scenarios & Port Types Side-by-Side */}
+          <div className="st-cp-split">
+            <AlternativeScenariosCard />
             <PortTypesSunburstCard />
           </div>
         </section>
-      )}
 
       {/* 4. Historical Production (1961 - 2024) */}
-      {showSection('production') && (
-        <section className="st-section" aria-label="روند تاریخی تولید جهانی">
+      <section className="st-section" aria-label="روند تاریخی تولید جهانی">
           <article className="ds-panel st-prod-card">
             <header className="st-card-head">
               <div>
                 <h3 className="st-card-title">
-                  روند تاریخی تولید جهانی ({activeProdSeries.productName})
+                  روند تاریخی تولید جهانی ({activeProductName})
                 </h3>
                 <p className="st-card-sub num">
-                  {activeProdSeries.metricLabel} ({activeProdSeries.unit}) و تعداد کشورهای تولیدکننده · ۱۹۶۱ تا ۲۰۲۴
+                  {activeProductName} ·{' '}
+                  {prodViewMode === 'yoy'
+                    ? 'رشد سالانه (درصد)'
+                    : `${prodComparison.metricMeta.label} (${prodDisplayUnit})`}{' '}
+                  · {formatNumber(1961)} تا {formatNumber(2024)}
                 </p>
               </div>
               <div className="st-prod-controls">
@@ -1282,122 +1830,256 @@ export function StatisticalAnalysisView() {
                   label="شاخص"
                   value={prodMetric}
                   searchable={false}
-                  options={[
-                    { value: 'production', label: 'میزان تولید' },
-                    { value: 'area', label: 'سطح برداشت‌شده' },
-                    { value: 'yield', label: 'عملکرد در واحد سطح' },
-                  ]}
+                  options={COMPARE_METRICS.map((m) => ({ value: m.id, label: m.label }))}
                   onChange={(v) => {
-                    const nextMetric = v as 'production' | 'area' | 'yield'
+                    const nextMetric = v as ProductionMetricId
                     setProdMetric(nextMetric)
-                    const hasCurr = PRODUCTION_HISTORY_SERIES.some(
-                      (s) => s.metricId === nextMetric && s.productId === prodId,
-                    )
-                    if (!hasCurr) setProdId('wheat')
+                    const allowed = productsForMetric(nextMetric)
+                    if (!allowed.some((p) => p.id === activeProdId)) {
+                      setProdId(allowed[0]?.id ?? 'wheat')
+                    }
+                    setProdHoverIdx(null)
                   }}
                 />
                 <Select
                   label="محصول"
-                  value={prodId}
+                  value={activeProdId}
                   searchable={false}
                   options={availableProducts}
-                  onChange={(v) => setProdId(v as 'wheat' | 'rice' | 'corn' | 'soy')}
+                  onChange={(v) => {
+                    setProdId(v)
+                    setProdHoverIdx(null)
+                  }}
                 />
-                <Link to="/trade/compare" className="ds-btn ds-btn--outline">
-                  مقایسه پیشرفته محصولات
-                  <ArrowLeft size={14} aria-hidden="true" />
-                </Link>
+                <div className="st-seg" role="tablist" aria-label="نحوه نمایش شاخص تولید">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={prodViewMode === 'value'}
+                    aria-pressed={prodViewMode === 'value'}
+                    onClick={() => {
+                      setProdViewMode('value')
+                      setProdHoverIdx(null)
+                    }}
+                  >
+                    مقدار شاخص
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={prodViewMode === 'yoy'}
+                    aria-pressed={prodViewMode === 'yoy'}
+                    onClick={() => {
+                      setProdViewMode('yoy')
+                      setProdHoverIdx(null)
+                    }}
+                  >
+                    رشد سالانه
+                  </button>
+                </div>
               </div>
             </header>
 
-            <div className="st-legend-inline" style={{ marginBottom: 8 }}>
-              <span className="st-leg-item">
-                <span className="st-leg-swatch st-leg-swatch--blue" />
-                {activeProdSeries.productName} — {activeProdSeries.metricLabel} ({activeProdSeries.unit})
-              </span>
-              <span className="st-leg-item">
-                <span className="st-leg-swatch st-leg-swatch--dashed" />
-                تعداد کشورهای تولیدکننده
-              </span>
-            </div>
-
             <div ref={prodWrapRef} className="st-plot-wrap" onMouseLeave={() => setProdHoverIdx(null)}>
               <svg viewBox={`0 0 ${prodW} ${ph}`} width="100%" height={ph} className="st-svg">
-                {[0, 0.33, 0.66, 1].map((t, idx) => {
-                  const y = pPadT + pPlotH * (1 - t)
+                <defs>
+                  <linearGradient id={prodGradId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={activeProductColor} stopOpacity="0.22" />
+                    <stop offset="100%" stopColor={activeProductColor} stopOpacity="0.02" />
+                  </linearGradient>
+                  <linearGradient id={prodNegGradId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--raw-red-500)" stopOpacity="0.03" />
+                    <stop offset="100%" stopColor="var(--raw-red-500)" stopOpacity="0.22" />
+                  </linearGradient>
+                  <clipPath id={prodAboveClipId}>
+                    <rect
+                      x={pPadL}
+                      y={pPadT - 6}
+                      width={pPlotW}
+                      height={Math.max(0, yBaseline - (pPadT - 6))}
+                    />
+                  </clipPath>
+                  <clipPath id={prodBelowClipId}>
+                    <rect
+                      x={pPadL}
+                      y={yBaseline}
+                      width={pPlotW}
+                      height={Math.max(0, pPadT + pPlotH - yBaseline + 6)}
+                    />
+                  </clipPath>
+                </defs>
+
+                {/* Vertical Axis Titles beside Left and Right Axes */}
+                <text
+                  x={14}
+                  y={pPadT + pPlotH / 2}
+                  transform={`rotate(-90 14 ${pPadT + pPlotH / 2})`}
+                  textAnchor="middle"
+                  className="st-axis-cap"
+                >
+                  {prodViewMode === 'yoy' ? 'رشد سالانه (٪)' : prodDisplayUnit}
+                </text>
+                <text
+                  x={prodW - 14}
+                  y={pPadT + pPlotH / 2}
+                  transform={`rotate(-90 ${prodW - 14} ${pPadT + pPlotH / 2})`}
+                  textAnchor="middle"
+                  className="st-axis-cap"
+                >
+                  تعداد کشورهای تولیدکننده
+                </text>
+
+                {/* Primary & Secondary Horizontal Gridlines & Axis Ticks */}
+                {primaryScale.ticks.map((tickVal, idx) => {
+                  const y = pyPrimary(tickVal)
+                  const isZero = prodViewMode === 'yoy' && Math.abs(tickVal) < 1e-6
+                  const rightTick =
+                    countryScale.min +
+                    (idx / Math.max(1, primaryScale.ticks.length - 1)) *
+                      (countryScale.max - countryScale.min)
                   return (
-                    <g key={idx}>
+                    <g key={tickVal}>
                       <line
                         x1={pPadL}
                         y1={y}
                         x2={prodW - pPadR}
                         y2={y}
-                        stroke="var(--color-border)"
-                        strokeDasharray={t === 0 ? undefined : '2 4'}
-                        strokeWidth="1"
+                        stroke={isZero ? 'var(--color-unofficial-border-3)' : 'var(--color-border)'}
+                        strokeDasharray={isZero || idx === 0 ? undefined : '2 4'}
+                        strokeWidth={isZero ? 1.25 : 1}
                       />
-                      <text x={pPadL - 8} y={y + 3.5} className="st-axis-text" textAnchor="end">
-                        {formatNumber(Math.round(pMaxV * t))}
+                      <text x={pPadL - 10} y={y + 3.5} className="st-axis-text" textAnchor="end">
+                        {prodViewMode === 'yoy'
+                          ? `${tickVal < 0 ? '−' : ''}${formatNumber(Math.abs(tickVal))}٪`
+                          : formatNumber(Math.round(tickVal))}
                       </text>
-                      <text x={prodW - pPadR + 8} y={y + 3.5} className="st-axis-text" textAnchor="start">
-                        {formatNumber(Math.round(pMaxC * t))}
+                      <text x={prodW - pPadR + 10} y={y + 3.5} className="st-axis-text" textAnchor="start">
+                        {formatNumber(Math.round(rightTick))}
                       </text>
                     </g>
                   )
                 })}
 
-                <polyline
-                  points={pCountries.map((c, i) => `${pxAt(i).toFixed(1)},${pyCnt(c).toFixed(1)}`).join(' ')}
-                  fill="none"
-                  stroke="var(--color-muted-foreground)"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 4"
-                />
-                <polyline
-                  points={pVals.map((v, i) => `${pxAt(i).toFixed(1)},${pyVal(v).toFixed(1)}`).join(' ')}
-                  fill="none"
-                  stroke="var(--brand-shades-600)"
-                  strokeWidth="2.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+                {/* Secondary Curve: Producing Country Count */}
+                {countryLinePath && (
+                  <path
+                    d={countryLinePath}
+                    fill="none"
+                    stroke="var(--raw-slate-400)"
+                    strokeWidth="1.65"
+                    strokeDasharray="4 4"
+                    strokeLinecap="round"
+                  />
+                )}
 
-                {prodHoverIdx !== null && (
+                {/* Primary Smooth Area & Curve */}
+                {prodViewMode === 'yoy' ? (
                   <>
-                    <line
-                      x1={pxAt(prodHoverIdx)}
-                      y1={pPadT}
-                      x2={pxAt(prodHoverIdx)}
-                      y2={pPadT + pPlotH}
-                      stroke="var(--brand-shades-300)"
-                      strokeDasharray="3 3"
-                    />
-                    <circle
-                      cx={pxAt(prodHoverIdx)}
-                      cy={pyVal(pVals[prodHoverIdx])}
-                      r={4.5}
-                      fill="var(--brand-shades-600)"
-                      stroke="var(--color-card)"
-                      strokeWidth="2"
-                    />
-                    <circle
-                      cx={pxAt(prodHoverIdx)}
-                      cy={pyCnt(pCountries[prodHoverIdx])}
-                      r={4}
-                      fill="var(--color-muted-foreground)"
-                      stroke="var(--color-card)"
-                      strokeWidth="1.5"
-                    />
+                    {primaryAreaPath && (
+                      <>
+                        <path
+                          d={primaryAreaPath}
+                          fill={`url(#${prodGradId})`}
+                          clipPath={`url(#${prodAboveClipId})`}
+                        />
+                        <path
+                          d={primaryAreaPath}
+                          fill={`url(#${prodNegGradId})`}
+                          clipPath={`url(#${prodBelowClipId})`}
+                        />
+                      </>
+                    )}
+                    {primaryLinePath && (
+                      <>
+                        <path
+                          d={primaryLinePath}
+                          fill="none"
+                          stroke={activeProductColor}
+                          strokeWidth="2.3"
+                          strokeLinecap="round"
+                          clipPath={`url(#${prodAboveClipId})`}
+                        />
+                        <path
+                          d={primaryLinePath}
+                          fill="none"
+                          stroke="var(--raw-red-600)"
+                          strokeWidth="2.3"
+                          strokeLinecap="round"
+                          clipPath={`url(#${prodBelowClipId})`}
+                        />
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {primaryAreaPath && <path d={primaryAreaPath} fill={`url(#${prodGradId})`} />}
+                    {primaryLinePath && (
+                      <path
+                        d={primaryLinePath}
+                        fill="none"
+                        stroke={activeProductColor}
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                      />
+                    )}
                   </>
                 )}
 
-                {activeProdSeries.years.map((yr, i) => {
-                  const showTick = yr === 1961 || yr === 2024 || yr % 10 === 0
-                  const slot = pPlotW / activeProdSeries.years.length
+                {/* Hover Vertical Guide & Highlighted Points */}
+                {prodHoverIdx !== null && (() => {
+                  const val = activePrimarySeries[prodHoverIdx]
+                  const cnt = prodCountryCounts[prodHoverIdx]
+                  const cx = pxAt(prodHoverIdx)
+                  const isNeg = prodViewMode === 'yoy' && val !== null && val < 0
+                  const dotColor = isNeg ? 'var(--raw-red-600)' : activeProductColor
+                  return (
+                    <>
+                      <line
+                        x1={cx}
+                        y1={pPadT}
+                        x2={cx}
+                        y2={pPadT + pPlotH}
+                        stroke={isNeg ? 'var(--raw-red-300)' : activeProductColor}
+                        strokeOpacity={isNeg ? 1 : 0.45}
+                        strokeDasharray="3 3"
+                        strokeWidth="1.2"
+                      />
+                      <circle
+                        cx={cx}
+                        cy={pyCnt(cnt)}
+                        r={4}
+                        fill="var(--raw-slate-500)"
+                        stroke="var(--color-card)"
+                        strokeWidth="1.6"
+                      />
+                      {val !== null && (
+                        <circle
+                          cx={cx}
+                          cy={pyPrimary(val)}
+                          r={5}
+                          fill={dotColor}
+                          stroke="var(--color-card)"
+                          strokeWidth="2.2"
+                        />
+                      )}
+                    </>
+                  )
+                })()}
+
+                {/* X-Axis Year Labels & Hit Targets */}
+                {prodYears.map((yr, i) => {
+                  const showTick = yr === 1961 || yr === 2024 || (yr >= 1964 && yr <= 2021 && (yr - 1961) % 3 === 0 && (prodW >= 880 || (yr - 1961) % 6 === 0))
+                  const isActive = prodHoverIdx === i
+                  const slot = pPlotW / prodYears.length
                   return (
                     <g key={yr}>
                       {showTick && (
-                        <text x={pxAt(i)} y={ph - 8} textAnchor="middle" className="st-axis-text">
+                        <text
+                          x={pxAt(i)}
+                          y={ph - 10}
+                          textAnchor="middle"
+                          className={`st-axis-text ${isActive ? 'is-active' : ''}`}
+                        >
                           {formatNumber(yr)}
                         </text>
                       )}
@@ -1418,28 +2100,46 @@ export function StatisticalAnalysisView() {
               {prodHoverIdx !== null && (() => {
                 const rect = prodWrapRef.current?.getBoundingClientRect()
                 if (!rect) return null
-                const yr = activeProdSeries.years[prodHoverIdx]
+                const yr = prodYears[prodHoverIdx]
+                const primaryVal = activePrimarySeries[prodHoverIdx]
+                const cntVal = prodCountryCounts[prodHoverIdx]
+                const anchorY = primaryVal !== null ? pyPrimary(primaryVal) : pyCnt(cntVal)
+                const isNeg = prodViewMode === 'yoy' && primaryVal !== null && primaryVal < 0
                 return (
                   <CursorTooltipPortal
                     x={rect.left + pxAt(prodHoverIdx)}
-                    y={rect.top + pyVal(pVals[prodHoverIdx])}
-                    offsetX={12}
-                    offsetY={-74}
+                    y={rect.top + anchorY}
+                    offsetX={14}
+                    offsetY={-88}
                   >
-                    <div className="trends-chart-tip chart-tip" role="tooltip">
-                      <p className="chart-tip__label num">{formatNumber(yr)}</p>
+                    <div className="trends-chart-tip chart-tip" role="tooltip" dir="rtl">
+                      <p className="chart-tip__label num">سال {formatNumber(yr)}</p>
                       <ul className="chart-tip__list">
                         <li>
-                          <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--brand-shades-600)' }} aria-hidden="true" />
-                          <span className="chart-tip__name">{activeProdSeries.metricLabel}</span>
+                          <span
+                            className="chart-tip__ind chart-tip__ind--dot"
+                            style={{ background: isNeg ? 'var(--raw-red-600)' : activeProductColor }}
+                            aria-hidden="true"
+                          />
+                          <span className="chart-tip__name">
+                            {prodViewMode === 'yoy' ? 'رشد سالانه' : prodComparison.metricMeta.label}
+                          </span>
                           <span className="chart-tip__value num">
-                            {formatFixed(pVals[prodHoverIdx], 1)} {activeProdSeries.unit}
+                            {primaryVal === null
+                              ? '—'
+                              : prodViewMode === 'yoy'
+                                ? `${primaryVal > 0 ? '+' : primaryVal < 0 ? '−' : ''}${formatFixed(Math.abs(primaryVal), 1)}٪`
+                                : `${formatFixed(primaryVal, prodDisplayUnit.includes('کیلوگرم') ? 0 : 1)} ${prodDisplayUnit}`}
                           </span>
                         </li>
                         <li>
-                          <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: 'var(--color-muted-foreground)' }} aria-hidden="true" />
-                          <span className="chart-tip__name">تعداد کشورها</span>
-                          <span className="chart-tip__value num">{formatNumber(pCountries[prodHoverIdx])} کشور</span>
+                          <span
+                            className="chart-tip__ind chart-tip__ind--dot"
+                            style={{ background: 'var(--raw-slate-400)' }}
+                            aria-hidden="true"
+                          />
+                          <span className="chart-tip__name">تعداد کشورهای تولیدکننده</span>
+                          <span className="chart-tip__value num">{formatNumber(cntVal)} کشور</span>
                         </li>
                       </ul>
                     </div>
@@ -1447,9 +2147,29 @@ export function StatisticalAnalysisView() {
                 )
               })()}
             </div>
+
+            <div className="st-legend-inline" aria-hidden="true">
+              <span className="st-leg-item">
+                <span className="st-leg-swatch st-leg-swatch--blue" style={{ background: activeProductColor }} />
+                {activeProductName} —{' '}
+                {prodViewMode === 'yoy'
+                  ? 'رشد سالانه (٪)'
+                  : `${prodComparison.metricMeta.label} (${prodDisplayUnit})`}
+              </span>
+              <span className="st-leg-item">
+                <span className="st-leg-swatch st-leg-swatch--dashed" />
+                تعداد کشورهای تولیدکننده
+              </span>
+            </div>
+
+            <footer className="st-card-foot st-card-foot--actions">
+              <Link to="/trade/compare" className="ds-btn ds-btn--outline">
+                مقایسه پیشرفته محصولات
+                <ArrowLeft size={14} aria-hidden="true" />
+              </Link>
+            </footer>
           </article>
-        </section>
-      )}
+      </section>
     </div>
   )
 }

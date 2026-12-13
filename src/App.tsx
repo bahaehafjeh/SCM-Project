@@ -28,8 +28,8 @@ const SupplyCoveragePage = lazy(() =>
 const DataModulePage = lazy(() =>
   import('./pages/dataStatus/DataModulePage').then((m) => ({ default: m.DataModulePage })),
 )
-const KnowledgeGraphPage = lazy(() =>
-  import('./pages/dataStatus/KnowledgeGraphCard').then((m) => ({ default: m.KnowledgeGraphPage })),
+const KnowledgeBasePage = lazy(() =>
+  import('./pages/dataStatus/KnowledgeGraphCard').then((m) => ({ default: m.KnowledgeBasePage })),
 )
 
 // Pages built in later phases replace PendingPage here, keyed by route id.
@@ -59,11 +59,12 @@ const built: Record<string, () => React.JSX.Element> = {
       <DataModulePage activeView="analysis" />
     </Suspense>
   ),
-  'data-graph': () => (
-    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری گراف دانش" />}>
-      <KnowledgeGraphPage />
+  'knowledge-base': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری پایگاه دانش" />}>
+      <KnowledgeBasePage />
     </Suspense>
   ),
+  'data-graph': () => <Navigate to="/knowledge-base" replace />,
   'trade-routes': () => (
     <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری نقشه مسیرها" />}>
       <RoutesPage />

@@ -118,7 +118,7 @@ export function MonthlyTrendCard({
 
   const flowLabel = flow === 'import' ? 'واردات' : 'صادرات'
   const basisLabel = basis === 'value' ? 'ارزش' : 'وزن'
-  const lineColor = basis === 'weight' ? 'var(--raw-orange-600)' : 'var(--brand-shades-600)'
+  const lineColor = basis === 'weight' ? 'var(--ext-metric-weight)' : 'var(--ext-metric-value)'
   const guideColor = basis === 'weight' ? 'var(--raw-orange-300)' : 'var(--brand-shades-300)'
   const axisIndices = computeAxisIndices(series.length)
   const rangeText =

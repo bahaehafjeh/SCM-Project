@@ -26,7 +26,6 @@ export function DataModulePage({ activeView }: { activeView: ModuleViewKind }) {
         title="مواد اولیه و انبار آنها"
         description="صادرات و واردات محصولات پایه و مواد اولیه، کیفیت مجموعه‌داده‌ها، شکاف‌های انبار و تحلیل‌های آماری"
         crumbs={[{ label: 'پایش وضعیت داده‌ها', to: '/supply-chain' }]}
-        currentCrumb={isAnalysis ? 'تحلیل‌های آماری' : 'پوشش و کیفیت داده‌ها'}
         meta={
           <Link to="/supply-chain" className="ds-btn ds-btn--ghost">
             همه حوزه‌های زنجیره تأمین
