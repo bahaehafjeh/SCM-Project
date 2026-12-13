@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -9,7 +10,6 @@ import {
   Store,
   Truck,
   User,
-  Warehouse,
   X,
 } from 'lucide-react'
 import { routeById } from '../../config/routes'
@@ -21,13 +21,16 @@ import { formatNumber, formatPercent } from '../../lib/format'
 import './DataStatusPage.css'
 
 const moduleIcons: Record<DataDomainId, typeof Layers> = {
-  'raw-materials-warehousing': Warehouse,
+  'raw-materials-warehousing': Layers,
   industries: Factory,
   packaging: Package,
   distribution: Truck,
   retail: Store,
   consumer: User,
 }
+
+const RING_R = 30
+const RING_C = 2 * Math.PI * RING_R
 
 const RELATED_MODULE_LINKS: Partial<Record<DataDomainId, { label: string; to: string }>> = {
   industries: { label: 'مشاهده داده‌های منتخب صنایع در داشبورد صنعت', to: '/trade/industry' },
@@ -79,14 +82,15 @@ export function SupplyCoveragePage() {
           {MODULE_HEALTH_CARDS.map((mod) => {
             const Icon = moduleIcons[mod.id]
             const isPrimary = Boolean(mod.to)
+            const isMissing = mod.coverage === null
             const isSelected = selectedModuleId === mod.id
-            const totalReqs = mod.counts.full + mod.counts.partial + mod.counts.missing
+            const ringLen = isMissing ? 0 : ((mod.coverage ?? 0) / 100) * RING_C
 
             return (
               <article
                 key={mod.id}
                 className={`ds-module-card ${isPrimary ? 'ds-module-card--primary' : ''} ${
-                  mod.state === 'soon' ? 'ds-module-card--soon' : ''
+                  isMissing ? 'ds-module-card--soon' : ''
                 } ${isSelected ? 'is-selected' : ''}`}
               >
                 <button
@@ -95,53 +99,46 @@ export function SupplyCoveragePage() {
                   onClick={() => handleModuleAction(mod)}
                   aria-expanded={!isPrimary ? isSelected : undefined}
                 >
-                  <div className="ds-module-card__head">
-                    <span className="ds-module-card__icon">
-                      <Icon size={19} aria-hidden="true" />
+                  <div className="ds-module-card__visual">
+                    <span
+                      className={`ds-cov-disc ${isPrimary ? 'is-featured' : ''} ${isMissing ? 'is-missing' : ''}`}
+                      aria-hidden="true"
+                    >
+                      <svg viewBox="0 0 72 72" className="ds-cov-ring">
+                        <circle cx="36" cy="36" r={RING_R} className="ds-cov-ring__track" />
+                        {!isMissing && (
+                          <circle
+                            cx="36"
+                            cy="36"
+                            r={RING_R}
+                            className="ds-cov-ring__value"
+                            style={{ '--len': `${ringLen}`, '--c': `${RING_C}` } as CSSProperties}
+                          />
+                        )}
+                      </svg>
+                      <span className="ds-cov-disc__icon">
+                        <Icon size={22} strokeWidth={1.75} />
+                      </span>
                     </span>
-                    <div className="ds-module-card__titles">
-                      <h3>{mod.title}</h3>
-                    </div>
-                    <span className="ds-module-card__go" aria-hidden="true">
-                      <ArrowLeft size={16} />
+
+                    <h3 className="ds-module-card__title">
+                      <span>{mod.title}</span>
+                      {isPrimary && <ArrowLeft size={14} className="ds-module-card__go" aria-hidden="true" />}
+                    </h3>
+
+                    <span
+                      className={`ds-cov-pill num ${isPrimary ? 'is-featured' : ''} ${isMissing ? 'is-missing' : ''}`}
+                    >
+                      {isMissing ? 'بدون داده' : `${formatPercent(mod.coverage!)} پوشش`}
                     </span>
                   </div>
 
                   <p className="ds-module-card__desc">{mod.description}</p>
 
-                  <div className="ds-module-card__progress">
-                    <div className="ds-module-card__progress-row">
-                      <span>پوشش نیازمندی‌ها</span>
-                      <strong className="num">
-                        {mod.coverage !== null ? formatPercent(mod.coverage) : 'به‌زودی'}
-                      </strong>
-                    </div>
-                    <div className="ds-progress-track" aria-hidden="true">
-                      <span
-                        className={`ds-progress-fill ${mod.state === 'active' ? 'is-primary' : ''}`}
-                        style={{ width: `${mod.coverage ?? 0}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="ds-module-card__meta num">
-                    {mod.state === 'active' ? (
-                      <>
-                        <span>{formatNumber(mod.counts.full)} کامل</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{formatNumber(mod.counts.partial)} جزئی</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{formatNumber(mod.counts.missing)} مفقود</span>
-                      </>
-                    ) : (
-                      <span>{formatNumber(totalReqs)} نیازمندی پایش</span>
-                    )}
-                  </div>
-
                   <div className="ds-module-card__foot num">
                     <span className="ds-module-card__updated">
                       <Clock size={13} aria-hidden="true" />
-                      به‌روزرسانی: {mod.lastUpdated}
+                      {mod.lastUpdated === '—' ? 'به‌روزرسانی: گردآوری نشده' : `به‌روزرسانی: ${mod.lastUpdated}`}
                     </span>
                   </div>
                 </button>

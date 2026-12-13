@@ -1,8 +1,11 @@
 import { GOODS, MONTHS } from './routes'
-import type { Month } from './routes'
 
 export type TradeFlow = 'import' | 'export'
 export type CalcBasis = 'value' | 'weight'
+export type TradeTimeHorizon = '12m' | '7y'
+
+export const RECENT_YEARS = ['2020', '2021', '2022', '2023', '2024', '2025', '2026'] as const
+export type RecentYear = (typeof RECENT_YEARS)[number]
 
 export interface CountryTradeRecord {
   iso3: string
@@ -541,6 +544,40 @@ function buildSeries(
   return { monthlyValueUsd, monthlyWeightTonnes }
 }
 
+/** Deterministic 7-year Gregorian series over RECENT_YEARS (2020–2026) */
+function buildAnnualSeries(
+  seedKey: string,
+  baseAnnualUsd: number,
+  pricePerTonne: number,
+  sparse = false,
+): { monthlyValueUsd: (number | null)[]; monthlyWeightTonnes: (number | null)[] } {
+  const h = hashCode(`${seedKey}-7y`)
+  const monthlyValueUsd: (number | null)[] = []
+  const monthlyWeightTonnes: (number | null)[] = []
+
+  // Macro cycle anchors across 2020..2026 (2020 dip, 2021-2022 surge, 2023-2026 stabilization)
+  const macroCycle = [0.78, 0.91, 1.06, 0.99, 0.96, 1.02, 1.0]
+  const slopeBias = (((h >> 5) % 9) - 4) * 0.018
+
+  for (let i = 0; i < RECENT_YEARS.length; i++) {
+    if (sparse && (i === 0 || i === 2 || i === 4)) {
+      monthlyValueUsd.push(null)
+      monthlyWeightTonnes.push(null)
+      continue
+    }
+    const wave = 1 + Math.sin(((h % 7) + i) * 0.85) * 0.08
+    const trend = 1 + (i - 3) * slopeBias
+    const yearScale = Math.max(0.45, macroCycle[i] * trend * wave * (sparse ? 0.65 : 1))
+    const v = baseAnnualUsd * yearScale
+    const priceJitter = 1 + (((h >> (i % 7)) % 13) - 6) * 0.015
+    const tonnes = v / (pricePerTonne * priceJitter)
+    monthlyValueUsd.push(Math.round(v * 100) / 100)
+    monthlyWeightTonnes.push(Math.round(tonnes * 100) / 100)
+  }
+
+  return { monthlyValueUsd, monthlyWeightTonnes }
+}
+
 const PARTNER_FALLBACK: [string, number][] = [
   ['CHN', 24],
   ['DEU', 19],
@@ -611,7 +648,7 @@ export interface TrendsSnapshot {
   globalTotalValueUsd: number
   globalTotalWeightTonnes: number
   monthlySeries: {
-    month: Month
+    month: string
     valueUsd: number | null
     weightTonnes: number | null
     growthPct: number | null
@@ -619,24 +656,30 @@ export interface TrendsSnapshot {
 }
 
 /**
- * Computes all country shares, Top 10 ranking, selected country stats, monthly series,
- * and month-over-month % growth for the active commodity filter, flow, basis, period months, and optional selected country.
+ * Computes all country shares, Top 10 ranking, selected country stats, period series,
+ * and period-over-period % growth for the active commodity filter, flow, basis, horizon, period indices, and optional selected country.
  */
 export function computeTrendsSnapshot(opts: {
   goods: (typeof GOODS)[number][]
   flow: TradeFlow
   basis: CalcBasis
   selectedCountry: string | null
+  horizon?: TradeTimeHorizon
   monthIndices?: number[]
+  yearIndices?: number[]
 }): TrendsSnapshot {
+  const horizon: TradeTimeHorizon = opts.horizon ?? '12m'
+  const periods: readonly string[] = horizon === '7y' ? RECENT_YEARS : MONTHS
+  const rawIndices = horizon === '7y' ? opts.yearIndices : opts.monthIndices
+
   const activeGoods = opts.goods.length ? opts.goods : [...GOODS]
-  const activeMonthIndices =
-    opts.monthIndices && opts.monthIndices.length > 0
-      ? [...new Set(opts.monthIndices)].filter((i) => i >= 0 && i < MONTHS.length).sort((a, b) => a - b)
-      : MONTHS.map((_, i) => i)
-  const effectiveMonths = activeMonthIndices.length > 0 ? activeMonthIndices : MONTHS.map((_, i) => i)
-  const isFullYear = effectiveMonths.length === MONTHS.length
-  const periodRatio = effectiveMonths.length / MONTHS.length
+  const activePeriodIndices =
+    rawIndices && rawIndices.length > 0
+      ? [...new Set(rawIndices)].filter((i) => i >= 0 && i < periods.length).sort((a, b) => a - b)
+      : periods.map((_, i) => i)
+  const effectivePeriods = activePeriodIndices.length > 0 ? activePeriodIndices : periods.map((_, i) => i)
+  const isFullHorizon = effectivePeriods.length === periods.length
+  const periodRatio = horizon === '7y' ? effectivePeriods.length : effectivePeriods.length / periods.length
 
   const acc = new Map<
     string,
@@ -660,13 +703,21 @@ export function computeTrendsSnapshot(opts: {
       if (!COUNTRY_META[iso]) continue
       const countryUsd = (goodUsd * share) / 100
       const sparse = share < 0.01
-      const { monthlyValueUsd, monthlyWeightTonnes } = buildSeries(`${good}-${opts.flow}-${iso}`, countryUsd, prof.pricePerTonne, sparse)
+      const { monthlyValueUsd, monthlyWeightTonnes } =
+        horizon === '7y'
+          ? buildAnnualSeries(`${good}-${opts.flow}-${iso}`, countryUsd, prof.pricePerTonne, sparse)
+          : buildSeries(`${good}-${opts.flow}-${iso}`, countryUsd, prof.pricePerTonne, sparse)
       const prev = acc.get(iso) ?? {
-        monthlyValueUsd: MONTHS.map(() => null),
-        monthlyWeightTonnes: MONTHS.map(() => null),
-        partners: buildPartners(iso, opts.flow, counterparts, `${good}-${opts.flow}-${iso}`),
+        monthlyValueUsd: periods.map(() => null),
+        monthlyWeightTonnes: periods.map(() => null),
+        partners: buildPartners(
+          iso,
+          opts.flow,
+          counterparts,
+          horizon === '7y' ? `${good}-${opts.flow}-${iso}-7y` : `${good}-${opts.flow}-${iso}`,
+        ),
       }
-      for (let i = 0; i < MONTHS.length; i++) {
+      for (let i = 0; i < periods.length; i++) {
         const mv = monthlyValueUsd[i]
         const mw = monthlyWeightTonnes[i]
         if (mv !== null) prev.monthlyValueUsd[i] = (prev.monthlyValueUsd[i] ?? 0) + mv
@@ -678,21 +729,21 @@ export function computeTrendsSnapshot(opts: {
     globalTotalWeightTonnes += (goodUsd / prof.pricePerTonne) * periodRatio
   }
 
-  // Reconcile global total to at least sum of tracked countries across active months
+  // Reconcile global total to at least sum of tracked countries across active periods
   const sumTrackedVal = [...acc.values()].reduce(
-    (s, r) => s + effectiveMonths.reduce((a, idx) => a + (r.monthlyValueUsd[idx] ?? 0), 0),
+    (s, r) => s + effectivePeriods.reduce((a, idx) => a + (r.monthlyValueUsd[idx] ?? 0), 0),
     0,
   )
   const sumTrackedWt = [...acc.values()].reduce(
-    (s, r) => s + effectiveMonths.reduce((a, idx) => a + (r.monthlyWeightTonnes[idx] ?? 0), 0),
+    (s, r) => s + effectivePeriods.reduce((a, idx) => a + (r.monthlyWeightTonnes[idx] ?? 0), 0),
     0,
   )
   globalTotalValueUsd = Math.max(globalTotalValueUsd, sumTrackedVal)
   globalTotalWeightTonnes = Math.max(globalTotalWeightTonnes, sumTrackedWt)
 
   const rawList = [...acc.entries()].map(([iso3, data]) => {
-    const totalValueUsd = effectiveMonths.reduce((a, idx) => a + (data.monthlyValueUsd[idx] ?? 0), 0)
-    const totalWeightTonnes = effectiveMonths.reduce((a, idx) => a + (data.monthlyWeightTonnes[idx] ?? 0), 0)
+    const totalValueUsd = effectivePeriods.reduce((a, idx) => a + (data.monthlyValueUsd[idx] ?? 0), 0)
+    const totalWeightTonnes = effectivePeriods.reduce((a, idx) => a + (data.monthlyWeightTonnes[idx] ?? 0), 0)
     const sharePct =
       opts.basis === 'value'
         ? globalTotalValueUsd > 0
@@ -702,24 +753,24 @@ export function computeTrendsSnapshot(opts: {
           ? (totalWeightTonnes / globalTotalWeightTonnes) * 100
           : 0
 
-    // Growth rate: preserve full-year comparison or compare latest vs earliest selected month
+    // Growth rate: full horizon or selected period vs prior period
     const vals = opts.basis === 'value' ? data.monthlyValueUsd : data.monthlyWeightTonnes
     let yoyGrowthPct: number | null = null
-    if (isFullYear) {
-      const lastFull = vals[MONTHS.length - 2]
-      const prevBase = vals[MONTHS.length - 5] ?? vals[0]
+    if (isFullHorizon) {
+      const lastFull = horizon === '7y' ? vals[periods.length - 1] : vals[periods.length - 2]
+      const prevBase = horizon === '7y' ? vals[periods.length - 2] : (vals[periods.length - 5] ?? vals[0])
       if (lastFull && prevBase && prevBase > 0) {
         yoyGrowthPct = Math.round(((lastFull - prevBase) / prevBase) * 1000) / 10
       }
-    } else if (effectiveMonths.length >= 2) {
-      const nonNull = effectiveMonths.map((idx) => vals[idx]).filter((v): v is number => v !== null && v > 0)
+    } else if (effectivePeriods.length >= 2) {
+      const nonNull = effectivePeriods.map((idx) => vals[idx]).filter((v): v is number => v !== null && v > 0)
       if (nonNull.length >= 2) {
         const firstVal = nonNull[0]
         const lastVal = nonNull[nonNull.length - 1]
         yoyGrowthPct = Math.round(((lastVal - firstVal) / firstVal) * 1000) / 10
       }
-    } else if (effectiveMonths.length === 1) {
-      const idx = effectiveMonths[0]
+    } else if (effectivePeriods.length === 1) {
+      const idx = effectivePeriods[0]
       const curr = vals[idx]
       const prev = idx > 0 ? vals[idx - 1] : null
       if (curr !== null && prev !== null && prev > 0) {
@@ -750,10 +801,10 @@ export function computeTrendsSnapshot(opts: {
 
   const byIso = Object.fromEntries(countries.map((c) => [c.iso3, c]))
 
-  // Monthly series for either the selected country or the whole world across selected months
+  // Period series for either the selected country or the whole world across active periods
   const target = opts.selectedCountry && byIso[opts.selectedCountry] ? byIso[opts.selectedCountry] : null
-  const monthlySeries = effectiveMonths.map((i) => {
-    const month = MONTHS[i]
+  const monthlySeries = effectivePeriods.map((i) => {
+    const month = periods[i]
     let valueUsd: number | null = null
     let weightTonnes: number | null = null
 

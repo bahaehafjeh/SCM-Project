@@ -1,12 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
-import type { Month } from '../../data/routes'
-import type { CalcBasis, TradeFlow } from '../../data/tradeFlows'
+import type { CalcBasis, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { formatUsd, formatWeight, fullMonthFa, numericMonthFa } from './trendsFormat'
 
 export interface MonthlyPoint {
-  month: Month
+  month: string
   valueUsd: number | null
   weightTonnes: number | null
   growthPct: number | null
@@ -36,7 +35,7 @@ function barPath(x: number, w: number, y0: number, y1: number, rTop: number, rBo
 function computeAxisIndices(len: number): number[] {
   if (len <= 0) return []
   if (len === 12) return [1, 3, 5, 7, 9, 11]
-  if (len <= 6) return Array.from({ length: len }, (_, i) => i)
+  if (len <= 8) return Array.from({ length: len }, (_, i) => i)
   const out = new Set<number>([0, len - 1])
   for (let k = 1; k < 5; k++) {
     out.add(Math.round((k / 5) * (len - 1)))
@@ -66,6 +65,7 @@ export function MonthlyTrendCard({
   series,
   basis,
   flow,
+  horizon = '12m',
   commodityLabel,
   scopeLabel,
   highlightMonthIndex = null,
@@ -73,6 +73,7 @@ export function MonthlyTrendCard({
   series: MonthlyPoint[]
   basis: CalcBasis
   flow: TradeFlow
+  horizon?: TradeTimeHorizon
   commodityLabel: string
   scopeLabel: string
   highlightMonthIndex?: number | null
@@ -128,13 +129,14 @@ export function MonthlyTrendCard({
         ? numericMonthFa(series[0].month)
         : `${numericMonthFa(series[0].month)} تا ${numericMonthFa(series[series.length - 1].month)}`
 
+  const periodKindLabel = horizon === '7y' ? 'سالانه' : 'ماهانه'
   return (
-    <section className="trends-chart-card" aria-label="روند ماهانه">
+    <section className="trends-chart-card" aria-label={`روند ${periodKindLabel}`}>
       <header className="trends-chart-card__head">
         <div>
           <h3 className="trends-chart-card__title">
             <span>
-              روند ماهانه {basisLabel} {flowLabel} {commodityLabel}
+              روند {periodKindLabel} {basisLabel} {flowLabel} {commodityLabel}
             </span>
             <InfoGuideTip text="ارزش و وزن فقط از تجارت‌هایی محاسبه شده‌اند که هر دو مقدار معتبر دارند." iconSize={15} prefer="top" portalClassName="trends-page" />
           </h3>
@@ -251,11 +253,13 @@ export function MonthlyGrowthCard({
   series,
   basis,
   flow,
+  horizon = '12m',
   scopeLabel,
 }: {
   series: MonthlyPoint[]
   basis: CalcBasis
   flow: TradeFlow
+  horizon?: TradeTimeHorizon
   scopeLabel: string
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
@@ -290,12 +294,13 @@ export function MonthlyGrowthCard({
   const flowLabel = flow === 'import' ? 'واردات' : 'صادرات'
   const basisLabel = basis === 'value' ? 'ارزش' : 'وزن'
 
+  const growthTitle = horizon === '7y' ? 'رشد سالانه نسبت به سال قبل' : 'رشد ماهانه نسبت به دوره قبل'
   return (
-    <section className="trends-chart-card" aria-label="رشد ماهانه نسبت به دوره قبل">
+    <section className="trends-chart-card" aria-label={growthTitle}>
       <header className="trends-chart-card__head">
         <div>
           <h3 className="trends-chart-card__title">
-            <span>رشد ماهانه نسبت به دوره قبل</span>
+            <span>{growthTitle}</span>
             <InfoGuideTip text="رشد هر دوره نسبت به دوره قبل؛ دوره اول، دوره فاقد داده و دوره‌ای با مبنای صفر، رشد درصدی ندارند." iconSize={15} prefer="top" portalClassName="trends-page" />
           </h3>
           <p className="trends-chart-card__sub">
@@ -393,7 +398,9 @@ export function MonthlyGrowthCard({
                 <p className="chart-tip__label">{fullMonthFa(series[hoverIdx].month)}</p>
                 <ul className="chart-tip__list">
                   <li>
-                    <span className="chart-tip__name">{hg >= 0 ? 'افزایش ماهانه' : 'کاهش ماهانه'}</span>
+                    <span className="chart-tip__name">
+                      {horizon === '7y' ? (hg >= 0 ? 'افزایش سالانه' : 'کاهش سالانه') : hg >= 0 ? 'افزایش ماهانه' : 'کاهش ماهانه'}
+                    </span>
                     <span
                       className="chart-tip__value"
                       dir="ltr"

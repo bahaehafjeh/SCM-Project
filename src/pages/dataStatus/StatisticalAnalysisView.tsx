@@ -419,11 +419,11 @@ function CommoditiesSemiDonutCard({
   const [selectedId, setSelectedId] = useState<string>('coffee')
   const [hoverId, setHoverId] = useState<string | null>(null)
 
-  const cx = 374
-  const cy = 305
-  const rIn = 112
-  const rOut = 202
-  const rOutHover = 210
+  const cx = 324
+  const cy = 286
+  const rIn = 84
+  const rOut = 142
+  const rOutHover = 149
 
   const ordered = useMemo(() => {
     return [...slices].sort((a, b) => b.share - a.share)
@@ -446,28 +446,28 @@ function CommoditiesSemiDonutCard({
 
     // De-collide left side gently from top (-90) down toward -180
     const leftTopFirst = [...leftItems].reverse()
-    let prevLeftY = 22
+    let prevLeftY = 20
     const leftComputed = leftTopFirst.map((item) => {
       const p0 = polarPt(cx, cy, rOut + 2, item.midDeg)
-      const p1 = polarPt(cx, cy, rOut + 10, item.midDeg)
-      const labelY = Math.max(prevLeftY + 26, Math.min(cy - 10, p1.y))
+      const p1 = polarPt(cx, cy, rOut + 8, item.midDeg)
+      const labelY = Math.max(prevLeftY + 34, Math.min(cy - 10, p1.y))
       prevLeftY = labelY
-      const labelX = Math.min(p1.x - 10, cx - rOut - 14)
+      const labelX = Math.min(p1.x - 8, cx - rOut - 10)
       return { item, p0, p1, labelX, labelY, side: 'left' as const }
     })
 
     // Even vertical column following the right arch contour (zero crowding/overlap)
     const rightCount = Math.max(1, rightItems.length)
-    const yStart = 22
-    const yEnd = cy - 6
+    const yStart = 18
+    const yEnd = cy - 4
     const rightComputed = rightItems.map((item, idx) => {
       const p0 = polarPt(cx, cy, rOut + 2, item.midDeg)
-      const p1 = polarPt(cx, cy, rOut + 10, item.midDeg)
+      const p1 = polarPt(cx, cy, rOut + 8, item.midDeg)
       const labelY =
         rightCount === 1 ? (yStart + yEnd) / 2 : yStart + (idx / (rightCount - 1)) * (yEnd - yStart)
       const dy = Math.min(0, labelY - cy)
       const archEdgeX = Math.abs(dy) < rOut ? cx + Math.sqrt(rOut * rOut - dy * dy) : cx
-      const labelX = Math.max(p1.x + 10, archEdgeX + 14)
+      const labelX = Math.max(p1.x + 8, archEdgeX + 12)
       return { item, p0, p1, labelX, labelY, side: 'right' as const }
     })
 
@@ -516,14 +516,14 @@ function CommoditiesSemiDonutCard({
       <div className="st-semi-stage">
         <div className="st-semi-svg-wrap">
           <svg
-            viewBox="0 0 726 330"
+            viewBox="0 0 618 302"
             className="st-semi-svg"
             role="img"
             aria-label="نمودار نیم‌دایره سهم ۱۴ کالای اساسی"
           >
             {/* Subtle inner decorative baseline & architectural arch */}
             <path
-              d={`M ${cx - 98} ${cy} A 98 98 0 0 1 ${cx + 98} ${cy}`}
+              d={`M ${cx - 72} ${cy} A 72 72 0 0 1 ${cx + 72} ${cy}`}
               fill="none"
               stroke="var(--color-unofficial-border-2, var(--color-border))"
               strokeWidth="1"
@@ -561,8 +561,8 @@ function CommoditiesSemiDonutCard({
             {arcs.map(({ slice, p0, p1, labelX, labelY, side }) => {
               const isHov = hoverId === slice.id
               const isDim = hoverId !== null && !isHov
-              const tickX = side === 'left' ? labelX + 6 : labelX - 6
-              const kneeX = side === 'left' ? labelX + 12 : labelX - 12
+              const tickX = side === 'left' ? labelX + 5 : labelX - 5
+              const kneeX = side === 'left' ? labelX + 10 : labelX - 10
               const dLine = `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L ${kneeX.toFixed(1)} ${labelY.toFixed(1)} L ${tickX.toFixed(1)} ${labelY.toFixed(1)}`
               return (
                 <g
@@ -578,20 +578,20 @@ function CommoditiesSemiDonutCard({
                     stroke={isHov ? slice.color : 'var(--color-unofficial-border-3)'}
                     strokeWidth={isHov ? 1.8 : 1}
                   />
-                  <circle cx={labelX} cy={labelY} r={isHov ? 4.2 : 3.2} fill={slice.color} />
+                  <circle cx={labelX} cy={labelY} r={isHov ? 4.4 : 3.4} fill={slice.color} />
                   {side === 'left' ? (
                     <>
                       <text
                         x={labelX - 7}
-                        y={labelY + 4}
+                        y={labelY + 4.5}
                         textAnchor="end"
                         className={`st-semi-pct num ${isHov ? 'is-active' : ''}`}
                       >
                         {formatPercent(slice.share)}
                       </text>
                       <text
-                        x={labelX - 42}
-                        y={labelY + 4}
+                        x={labelX - 49}
+                        y={labelY + 4.5}
                         textAnchor="end"
                         className={`st-semi-lbl ${isHov ? 'is-active' : ''}`}
                       >
@@ -602,15 +602,15 @@ function CommoditiesSemiDonutCard({
                     <>
                       <text
                         x={labelX + 7}
-                        y={labelY + 4}
+                        y={labelY + 4.5}
                         textAnchor="start"
                         className={`st-semi-pct num ${isHov ? 'is-active' : ''}`}
                       >
                         {formatPercent(slice.share)}
                       </text>
                       <text
-                        x={labelX + 42}
-                        y={labelY + 4}
+                        x={labelX + 49}
+                        y={labelY + 4.5}
                         textAnchor="start"
                         className={`st-semi-lbl ${isHov ? 'is-active' : ''}`}
                       >
@@ -627,26 +627,26 @@ function CommoditiesSemiDonutCard({
               <g pointerEvents="none">
                 <text
                   x={cx}
-                  y={cy - 48}
+                  y={cy - 44}
                   textAnchor="middle"
                   fill={hoverArc.slice.color}
                   className="st-semi-center-pct num"
                 >
                   {formatPercent(hoverArc.slice.share)}
                 </text>
-                <text x={cx} y={cy - 24} textAnchor="middle" className="st-semi-center-name">
+                <text x={cx} y={cy - 22} textAnchor="middle" className="st-semi-center-name">
                   {hoverArc.slice.label}
                 </text>
-                <text x={cx} y={cy - 6} textAnchor="middle" className="st-semi-center-sub num">
+                <text x={cx} y={cy - 5} textAnchor="middle" className="st-semi-center-sub num">
                   تعداد تجارت: {formatNumber(hoverArc.slice.count)}
                 </text>
               </g>
             ) : (
               <g pointerEvents="none">
-                <text x={cx} y={cy - 32} textAnchor="middle" className="st-semi-center-val num">
+                <text x={cx} y={cy - 28} textAnchor="middle" className="st-semi-center-val num">
                   {formatNumber(totalCount)}
                 </text>
-                <text x={cx} y={cy - 9} textAnchor="middle" className="st-semi-center-sub">
+                <text x={cx} y={cy - 7} textAnchor="middle" className="st-semi-center-sub">
                   تجارت معتبر ثبت‌شده
                 </text>
               </g>

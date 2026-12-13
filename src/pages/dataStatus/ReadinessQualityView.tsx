@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import {
   ArrowLeft,
-  Calendar,
   ChevronDown,
   ChevronUp,
+  Clock,
   Database,
   Link2,
 } from 'lucide-react'
@@ -337,10 +337,10 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
         </article>
       </section>
 
-      {/* 2. Unified Workspace (Connected Tabs + Master/Detail or Full-Width Datasets) */}
+      {/* 2. Unified Workspace (External Tabs + Toolbar / Master-Detail or Full-Width Datasets) */}
       <div className={`rq-workspace ${groupMode === 'datasets' ? 'is-datasets' : ''}`}>
-        <section className="ds-panel rq-master-panel" aria-label="فهرست نیازمندی‌ها و مجموعه‌داده‌ها">
-          <header className="rq-master-head">
+        <div className="rq-master-col">
+          <div className="rq-master-toolbar">
             <div className="rq-tabs" role="tablist" aria-label="نحوه نمایش نیازمندی‌ها و مجموعه‌داده‌ها">
               <button
                 type="button"
@@ -381,9 +381,10 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 ]}
               />
             )}
-          </header>
+          </div>
 
-          <div className="rq-master-body">
+          <section className="ds-panel rq-master-panel" aria-label="فهرست نیازمندی‌ها و مجموعه‌داده‌ها">
+            <div className="rq-master-body">
             {groupMode === 'requirements' ? (
               filteredRequirements.length > 0 ? (
                 <div className="rq-req-list" role="list" aria-label="فهرست نیازمندی‌های داده">
@@ -462,7 +463,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                             </span>
                             <span aria-hidden="true">·</span>
                             <span className="rq-ds-card__meta-item">
-                              <Calendar size={13} aria-hidden="true" />
+                              <Clock size={13} aria-hidden="true" />
                               به‌روزرسانی: {ds.lastUpdated} ({formatNumber(ds.daysAgo)} روز پیش)
                             </span>
                           </div>
@@ -499,35 +500,6 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                                       </p>
                                     </div>
                                   )}
-                                </div>
-                              )}
-
-                              <div className="rq-ds-card__footer">
-                                <button
-                                  type="button"
-                                  className="rq-accordion-btn"
-                                  aria-expanded={specsOpen}
-                                  onClick={() => toggleSpecs(ds.id)}
-                                >
-                                  <span>شناخت مجموعه داده</span>
-                                  {specsOpen ? (
-                                    <ChevronUp size={15} aria-hidden="true" />
-                                  ) : (
-                                    <ChevronDown size={15} aria-hidden="true" />
-                                  )}
-                                </button>
-                              </div>
-
-                              {specsOpen && (
-                                <div className="rq-specs-drawer">
-                                  <dl className="rq-specs-grid">
-                                    {ds.specs.map((sp) => (
-                                      <div key={sp.label} className="rq-spec-item">
-                                        <dt>{sp.label}</dt>
-                                        <dd className="num">{sp.value}</dd>
-                                      </div>
-                                    ))}
-                                  </dl>
                                 </div>
                               )}
                             </div>
@@ -571,6 +543,35 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                               </div>
                             </div>
                           </div>
+
+                          <div className="rq-ds-card__footer">
+                            <button
+                              type="button"
+                              className="rq-accordion-btn"
+                              aria-expanded={specsOpen}
+                              onClick={() => toggleSpecs(ds.id)}
+                            >
+                              <span>شناخت مجموعه داده</span>
+                              {specsOpen ? (
+                                <ChevronUp size={15} aria-hidden="true" />
+                              ) : (
+                                <ChevronDown size={15} aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+
+                          {specsOpen && (
+                            <div className="rq-specs-drawer">
+                              <dl className="rq-specs-grid">
+                                {ds.specs.map((sp) => (
+                                  <div key={sp.label} className="rq-spec-item">
+                                    <dt>{sp.label}</dt>
+                                    <dd className="num">{sp.value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            </div>
+                          )}
                         </div>
                       )}
                     </article>
@@ -578,8 +579,9 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 })}
               </div>
             )}
-          </div>
-        </section>
+            </div>
+          </section>
+        </div>
 
         {/* Sticky Inspector Panel (Requirements Mode) */}
         {groupMode === 'requirements' && (

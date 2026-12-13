@@ -8,7 +8,7 @@ import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from 'lucide-react'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
-import type { CalcBasis, CountrySummary, TradeFlow } from '../../data/tradeFlows'
+import type { CalcBasis, CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
 import { ViewBar } from '../routes/MapControls'
@@ -87,6 +87,7 @@ export function TrendsMap({
   onView,
   flow,
   basis,
+  horizon = '12m',
   countries,
   byIso,
   selectedCountry,
@@ -99,6 +100,7 @@ export function TrendsMap({
   onView: (v: '2d' | '3d') => void
   flow: TradeFlow
   basis: CalcBasis
+  horizon?: TradeTimeHorizon
   countries: CountrySummary[]
   byIso: Record<string, CountrySummary>
   selectedCountry: string | null
@@ -414,7 +416,7 @@ export function TrendsMap({
               onClick={() => setActiveStackId((cur) => (cur === 'trend' ? null : 'trend'))}
             >
               <TrendingUp size={14} aria-hidden="true" />
-              <span>روند ماهانه</span>
+              <span>{horizon === '7y' ? 'روند سالانه' : 'روند ماهانه'}</span>
               <ChevronDown size={13} className="trends-stack-tab__chev" aria-hidden="true" />
             </button>
             <button
@@ -425,7 +427,7 @@ export function TrendsMap({
               onClick={() => setActiveStackId((cur) => (cur === 'growth' ? null : 'growth'))}
             >
               <BarChart2 size={14} aria-hidden="true" />
-              <span>رشد ماهانه</span>
+              <span>{horizon === '7y' ? 'رشد سالانه' : 'رشد ماهانه'}</span>
               <ChevronDown size={13} className="trends-stack-tab__chev" aria-hidden="true" />
             </button>
           </div>

@@ -1,10 +1,15 @@
-import { useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react'
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
   List,
-  Maximize,
+  LocateFixed,
   Minus,
   Network,
   Plus,
@@ -15,9 +20,9 @@ import { KNOWLEDGE_GRAPH_EDGES, KNOWLEDGE_GRAPH_NODES } from '../../data/dataSta
 import type { GraphEdgeDef, GraphNodeDef, GraphZoneId } from '../../data/dataStatus'
 import { routeById } from '../../config/routes'
 import { PageHeader } from '../../components/PageHeader'
-import { Select } from '../../components/ui/Select'
-import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
+import { AnchoredPopoverPortal, CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import { formatNumber } from '../../lib/format'
+import '../routes/RoutesPage.css'
 import './DataStatusPage.css'
 
 interface Point {
@@ -25,10 +30,22 @@ interface Point {
   y: number
 }
 
+interface Camera {
+  zoom: number
+  panX: number
+  panY: number
+}
+
+interface ViewBoxFrame {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 interface ZoneConfig {
   id: GraphZoneId
   title: string
-  legendTitle: string
   x: number
   y: number
   w: number
@@ -39,16 +56,19 @@ interface ZoneConfig {
   dotColor: string
 }
 
-const DEFAULT_WIDTH = 960
-const DEFAULT_HEIGHT = 500
+const WORLD_WIDTH = 960
+const WORLD_HEIGHT = 500
 const MIN_ZOOM = 0.65
-const MAX_ZOOM = 1.65
+const MAX_ZOOM = 1.85
+
+// On desktop, frame the 3-zone graph cleanly in the open canvas area beside the right floating card.
+const DESKTOP_BASE_FRAME: ViewBoxFrame = { x: -56, y: -44, w: 1430, h: 575 }
+const COMPACT_BASE_FRAME: ViewBoxFrame = { x: -16, y: -28, w: 992, h: 548 }
 
 const ZONES: ZoneConfig[] = [
   {
     id: 'base',
     title: 'داده‌های پایه',
-    legendTitle: 'موجودیت‌های پایه',
     x: 24,
     y: 22,
     w: 274,
@@ -61,7 +81,6 @@ const ZONES: ZoneConfig[] = [
   {
     id: 'analytics',
     title: 'تجارت و تحلیل',
-    legendTitle: 'تجارت و تحلیل',
     x: 318,
     y: 22,
     w: 294,
@@ -74,7 +93,6 @@ const ZONES: ZoneConfig[] = [
   {
     id: 'transport',
     title: 'حمل‌ونقل',
-    legendTitle: 'حمل‌ونقل و مسیرها',
     x: 632,
     y: 22,
     w: 304,
@@ -87,9 +105,6 @@ const ZONES: ZoneConfig[] = [
 ]
 
 const ZONE_MAP = Object.fromEntries(ZONES.map((z) => [z.id, z])) as Record<GraphZoneId, ZoneConfig>
-
-// Reverse visual order for RTL legend: transport (right), analytics (center), base (left)
-const LEGEND_ZONES: ZoneConfig[] = [ZONES[2], ZONES[1], ZONES[0]]
 
 const INITIAL_NODE_POSITIONS: Record<string, Point> = {
   Country: { x: 144, y: 88 },
@@ -115,6 +130,7 @@ function cloneInitialPositions(): Record<string, Point> {
 }
 
 const norm = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
+const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val))
 
 interface ComputedEdge {
   edge: GraphEdgeDef
@@ -127,13 +143,14 @@ function buildEdgeGeometry(
   edge: GraphEdgeDef,
   p1: Point,
   p2: Point,
+  isSourceSelected: boolean,
   isTargetSelected: boolean,
 ): ComputedEdge {
   if (edge.from === edge.to) {
     const cx = p1.x
-    const cy = p1.y - 13
-    const d = `M ${cx - 8} ${cy} C ${cx - 24} ${cy - 36}, ${cx + 24} ${cy - 36}, ${cx + 8} ${cy}`
-    return { edge, d, mid: { x: cx, y: cy - 30 }, isSelf: true }
+    const cy = p1.y - (isSourceSelected ? 19 : 13)
+    const d = `M ${cx - 8} ${cy} C ${cx - 26} ${cy - 40}, ${cx + 26} ${cy - 40}, ${cx + 9} ${cy}`
+    return { edge, d, mid: { x: cx, y: cy - 33 }, isSelf: true }
   }
 
   const dx = p2.x - p1.x
@@ -142,8 +159,8 @@ function buildEdgeGeometry(
   const ux = dx / dist
   const uy = dy / dist
 
-  const rStart = 13.5
-  const rEnd = isTargetSelected ? 21 : 15
+  const rStart = isSourceSelected ? 20 : 13.5
+  const rEnd = isTargetSelected ? 22.5 : 16
   const sx = p1.x + ux * rStart
   const sy = p1.y + uy * rStart
   const ex = p2.x - ux * rEnd
@@ -169,6 +186,171 @@ function buildEdgeGeometry(
   return { edge, d, mid, isSelf: false }
 }
 
+function ViewModeSwitch({
+  viewMode,
+  onChange,
+}: {
+  viewMode: 'graph' | 'list'
+  onChange: (mode: 'graph' | 'list') => void
+}) {
+  const btnRefs = useRef<Record<'graph' | 'list', HTMLButtonElement | null>>({
+    graph: null,
+    list: null,
+  })
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const next = viewMode === 'graph' ? 'list' : 'graph'
+    onChange(next)
+    btnRefs.current[next]?.focus()
+  }
+
+  return (
+    <div className="kg-seg" role="radiogroup" aria-label="حالت نمایش گراف" onKeyDown={onKeyDown}>
+      <button
+        ref={(el) => {
+          btnRefs.current.graph = el
+        }}
+        type="button"
+        role="radio"
+        aria-checked={viewMode === 'graph'}
+        tabIndex={viewMode === 'graph' ? 0 : -1}
+        className="kg-seg__item"
+        onClick={() => onChange('graph')}
+      >
+        <Network size={14} aria-hidden="true" />
+        <span>نمای گراف</span>
+      </button>
+      <button
+        ref={(el) => {
+          btnRefs.current.list = el
+        }}
+        type="button"
+        role="radio"
+        aria-checked={viewMode === 'list'}
+        tabIndex={viewMode === 'list' ? 0 : -1}
+        className="kg-seg__item"
+        onClick={() => onChange('list')}
+      >
+        <List size={14} aria-hidden="true" />
+        <span>فهرست روابط</span>
+      </button>
+    </div>
+  )
+}
+
+function FocusField({
+  nodes,
+  value,
+  onChange,
+}: {
+  nodes: GraphNodeDef[]
+  value: string | null
+  onChange: (id: string | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const root = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const activeNode = value ? (nodes.find((n) => n.id === value) ?? null) : null
+  const active = activeNode !== null
+
+  useEffect(() => {
+    if (!open) return
+    const out = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !popRef.current?.contains(target)) setOpen(false)
+    }
+    const esc = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', out)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', out)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+
+  const trimmed = norm(q.trim())
+  const shown = trimmed
+    ? nodes.filter((n) => norm(n.labelFa).includes(trimmed) || norm(n.labelEn).includes(trimmed))
+    : nodes
+
+  const pickNode = (nodeId: string) => {
+    onChange(value === nodeId ? null : nodeId)
+    setOpen(false)
+    setQ('')
+  }
+
+  return (
+    <div className={`rfield ${active ? 'is-active' : ''}`} ref={root}>
+      <button
+        type="button"
+        className="rfield__btn"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="rfield__label">تمرکز</span>
+        <span className="rfield__value">{activeNode ? activeNode.labelFa : 'همه'}</span>
+      </button>
+      {active ? (
+        <button
+          type="button"
+          className="rfield__clear"
+          aria-label="برداشتن فیلتر تمرکز"
+          onClick={() => onChange(null)}
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      ) : (
+        <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
+      )}
+      <AnchoredPopoverPortal
+        anchorEl={root.current}
+        open={open}
+        prefer="bottom"
+        align="start"
+        offset={4}
+        matchMinWidth
+        minWidth={240}
+        popRef={popRef}
+        className="routes-page routes-page--glass"
+        interactive
+      >
+        <div className="rfield__pop" id={id}>
+          <label className="rfield__search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="جستجوی موجودیت..."
+              aria-label="جستجوی موجودیت"
+            />
+          </label>
+          <ul role="listbox" aria-label="تمرکز روی موجودیت">
+            {shown.map((n) => {
+              const selected = value === n.id
+              return (
+                <li key={n.id} role="option" aria-selected={selected}>
+                  <button type="button" onClick={() => pickNode(n.id)}>
+                    <span className="rfield__opt-label">{n.labelFa}</span>
+                    {selected && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
+                  </button>
+                </li>
+              )
+            })}
+            {!shown.length && <li className="rfield__none">موردی نیست</li>}
+          </ul>
+        </div>
+      </AnchoredPopoverPortal>
+    </div>
+  )
+}
+
 export function KnowledgeGraphCard({
   onClose,
 }: {
@@ -179,15 +361,23 @@ export function KnowledgeGraphCard({
   const [selectedId, setSelectedId] = useState<string | null>('TradeRoute')
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [hoverEdge, setHoverEdge] = useState<{ id: string; x: number; y: number } | null>(null)
-  const [activeZone, setActiveZone] = useState<GraphZoneId | null>(null)
   const [query, setQuery] = useState('')
-  const [zoom, setZoom] = useState(1)
-  const [pan, setPan] = useState<Point>({ x: 0, y: 0 })
+  const [camera, setCamera] = useState<Camera>({ zoom: 1, panX: 0, panY: 0 })
   const [isPanning, setIsPanning] = useState(false)
+  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'graph' | 'list'>('graph')
   const [listZoneFilter, setListZoneFilter] = useState<'all' | GraphZoneId>('all')
+  const [inspectorOpen, setInspectorOpen] = useState(true)
+  const [compactLayout, setCompactLayout] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false,
+  )
 
   const svgRef = useRef<SVGSVGElement>(null)
+  const targetCamRef = useRef<Camera>({ zoom: 1, panX: 0, panY: 0 })
+  const displayCamRef = useRef<Camera>({ zoom: 1, panX: 0, panY: 0 })
+  const rafRef = useRef<number | null>(null)
+  const lastFrameRef = useRef<number>(0)
+
   const nodeDragRef = useRef<{
     id: string
     startX: number
@@ -206,6 +396,81 @@ export function KnowledgeGraphCard({
   } | null>(null)
 
   const suppressClickRef = useRef(false)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)')
+    const onChange = () => setCompactLayout(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
+
+  const baseFrame = useMemo(() => {
+    if (compactLayout || !inspectorOpen) return COMPACT_BASE_FRAME
+    return DESKTOP_BASE_FRAME
+  }, [compactLayout, inspectorOpen])
+
+  const animateCamera = useCallback((patch: Partial<Camera>, immediate = false) => {
+    const prevTarget = targetCamRef.current
+    const nextTarget: Camera = {
+      zoom: clamp(patch.zoom ?? prevTarget.zoom, MIN_ZOOM, MAX_ZOOM),
+      panX: clamp(patch.panX ?? prevTarget.panX, -420, 420),
+      panY: clamp(patch.panY ?? prevTarget.panY, -260, 260),
+    }
+    targetCamRef.current = nextTarget
+
+    const reducedMotion =
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (immediate || reducedMotion) {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
+      displayCamRef.current = nextTarget
+      setCamera(nextTarget)
+      return
+    }
+
+    if (rafRef.current !== null) return
+    lastFrameRef.current = performance.now()
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameRef.current) / 1000))
+      lastFrameRef.current = now
+
+      const alpha = 1 - Math.exp(-dt * 14)
+      const cur = displayCamRef.current
+      const tgt = targetCamRef.current
+
+      const dz = tgt.zoom - cur.zoom
+      const dx = tgt.panX - cur.panX
+      const dy = tgt.panY - cur.panY
+
+      if (Math.abs(dz) < 0.0008 && Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15) {
+        displayCamRef.current = tgt
+        setCamera(tgt)
+        rafRef.current = null
+        return
+      }
+
+      const nextDisplay: Camera = {
+        zoom: cur.zoom + dz * alpha,
+        panX: cur.panX + dx * alpha,
+        panY: cur.panY + dy * alpha,
+      }
+      displayCamRef.current = nextDisplay
+      setCamera(nextDisplay)
+      rafRef.current = requestAnimationFrame(step)
+    }
+
+    rafRef.current = requestAnimationFrame(step)
+  }, [])
 
   const nodeMap = useMemo(
     () => Object.fromEntries(KNOWLEDGE_GRAPH_NODES.map((n) => [n.id, n])) as Record<string, GraphNodeDef>,
@@ -250,13 +515,7 @@ export function KnowledgeGraphCard({
     return { outgoingEdges: out, incomingEdges: inc }
   }, [selectedId])
 
-  const selectOptions = useMemo(
-    () => [
-      { value: 'all', label: 'همه گره‌ها (نمای کامل)' },
-      ...KNOWLEDGE_GRAPH_NODES.map((n) => ({ value: n.id, label: `${n.labelFa} (${n.labelEn})` })),
-    ],
-    [],
-  )
+  const anyFilter = Boolean(query.trim()) || selectedId !== null
 
   const filteredListEdges = useMemo(() => {
     return KNOWLEDGE_GRAPH_EDGES.filter((e) => {
@@ -275,11 +534,31 @@ export function KnowledgeGraphCard({
     })
   }, [listZoneFilter, nodeMap, trimmedQuery])
 
+  const selectNode = useCallback(
+    (nodeId: string | null, panIntoView = false) => {
+      setSelectedId(nodeId)
+      if (nodeId) setInspectorOpen(true)
+      if (nodeId && panIntoView && targetCamRef.current.zoom > 1.08) {
+        const pt = positions[nodeId]
+        if (pt) {
+          const cx = baseFrame.x + baseFrame.w / 2
+          const cy = baseFrame.y + baseFrame.h / 2
+          animateCamera({
+            panX: cx - pt.x,
+            panY: cy - pt.y,
+          })
+        }
+      }
+    },
+    [animateCamera, baseFrame.h, baseFrame.w, baseFrame.x, baseFrame.y, positions],
+  )
+
   const handleNodePointerDown = (nodeId: string, e: ReactPointerEvent<SVGGElement>) => {
     e.stopPropagation()
     const pt = positions[nodeId]
     if (!pt) return
     ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    setDraggingNodeId(nodeId)
     nodeDragRef.current = {
       id: nodeId,
       startX: e.clientX,
@@ -295,8 +574,8 @@ export function KnowledgeGraphCard({
     panDragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
-      origPanX: pan.x,
-      origPanY: pan.y,
+      origPanX: targetCamRef.current.panX,
+      origPanY: targetCamRef.current.panY,
       moved: false,
     }
     setIsPanning(true)
@@ -305,19 +584,21 @@ export function KnowledgeGraphCard({
   const handlePointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (!svgRef.current) return
     const rect = svgRef.current.getBoundingClientRect()
-    const scaleX = DEFAULT_WIDTH / zoom / Math.max(rect.width, 1)
-    const scaleY = DEFAULT_HEIGHT / zoom / Math.max(rect.height, 1)
+    const curZoom = displayCamRef.current.zoom
+    const vbW = baseFrame.w / curZoom
+    const vbH = baseFrame.h / curZoom
+    const svgScale = Math.max(vbW / Math.max(rect.width, 1), vbH / Math.max(rect.height, 1))
 
     const nd = nodeDragRef.current
     if (nd) {
-      const dx = (e.clientX - nd.startX) * scaleX
-      const dy = (e.clientY - nd.startY) * scaleY
+      const dx = (e.clientX - nd.startX) * svgScale
+      const dy = (e.clientY - nd.startY) * svgScale
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) nd.moved = true
       setPositions((prev) => ({
         ...prev,
         [nd.id]: {
-          x: Math.max(36, Math.min(DEFAULT_WIDTH - 36, Math.round(nd.origX + dx))),
-          y: Math.max(34, Math.min(DEFAULT_HEIGHT - 44, Math.round(nd.origY + dy))),
+          x: Math.max(36, Math.min(WORLD_WIDTH - 36, Math.round(nd.origX + dx))),
+          y: Math.max(46, Math.min(WORLD_HEIGHT - 36, Math.round(nd.origY + dy))),
         },
       }))
       return
@@ -325,22 +606,30 @@ export function KnowledgeGraphCard({
 
     const pd = panDragRef.current
     if (pd) {
-      const dx = (e.clientX - pd.startX) * scaleX
-      const dy = (e.clientY - pd.startY) * scaleY
+      const dx = (e.clientX - pd.startX) * svgScale
+      const dy = (e.clientY - pd.startY) * svgScale
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) pd.moved = true
-      setPan({
-        x: Math.max(-240, Math.min(240, pd.origPanX + dx)),
-        y: Math.max(-160, Math.min(160, pd.origPanY + dy)),
-      })
+      animateCamera(
+        {
+          panX: pd.origPanX + dx,
+          panY: pd.origPanY + dy,
+        },
+        true,
+      )
     }
   }
 
   const handlePointerUp = (nodeId?: string) => {
     const nd = nodeDragRef.current
     nodeDragRef.current = null
+    setDraggingNodeId(null)
     if (nd) {
       if (!nd.moved && nodeId) {
-        setSelectedId((prev) => (prev === nodeId ? null : nodeId))
+        if (selectedId === nodeId) {
+          setSelectedId(null)
+        } else {
+          selectNode(nodeId, false)
+        }
       }
       suppressClickRef.current = true
       return
@@ -357,24 +646,37 @@ export function KnowledgeGraphCard({
   const handleWheel = (e: ReactWheelEvent<SVGSVGElement>) => {
     if (!e.ctrlKey && !e.metaKey) return
     e.preventDefault()
-    const delta = e.deltaY < 0 ? 0.1 : -0.1
-    setZoom((z) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, +(z + delta).toFixed(2))))
+    if (!svgRef.current) return
+
+    const rect = svgRef.current.getBoundingClientRect()
+    const prev = targetCamRef.current
+    const step = e.deltaY < 0 ? 0.14 : -0.14
+    const nextZoom = clamp(+(prev.zoom + step).toFixed(2), MIN_ZOOM, MAX_ZOOM)
+    if (nextZoom === prev.zoom) return
+
+    // Anchor zoom smoothly toward the cursor position
+    const normX = (e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5
+    const normY = (e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5
+    const spanDeltaW = baseFrame.w / prev.zoom - baseFrame.w / nextZoom
+    const spanDeltaH = baseFrame.h / prev.zoom - baseFrame.h / nextZoom
+
+    animateCamera({
+      zoom: nextZoom,
+      panX: prev.panX - normX * spanDeltaW,
+      panY: prev.panY - normY * spanDeltaH,
+    })
   }
 
   const resetLayout = () => {
     setPositions(cloneInitialPositions())
-    setZoom(1)
-    setPan({ x: 0, y: 0 })
-    setActiveZone(null)
-    setSelectedId('TradeRoute')
+    animateCamera({ zoom: 1, panX: 0, panY: 0 })
     setHoverEdge(null)
-    setQuery('')
   }
 
-  const vbW = DEFAULT_WIDTH / zoom
-  const vbH = DEFAULT_HEIGHT / zoom
-  const vbX = (DEFAULT_WIDTH - vbW) / 2 - pan.x
-  const vbY = (DEFAULT_HEIGHT - vbH) / 2 - pan.y
+  const vbW = baseFrame.w / camera.zoom
+  const vbH = baseFrame.h / camera.zoom
+  const vbX = baseFrame.x + (baseFrame.w - vbW) / 2 - camera.panX
+  const vbY = baseFrame.y + (baseFrame.h - vbH) / 2 - camera.panY
 
   const hoveredEdgeObj = hoverEdge
     ? (KNOWLEDGE_GRAPH_EDGES.find((e) => e.id === hoverEdge.id) ?? null)
@@ -385,32 +687,168 @@ export function KnowledgeGraphCard({
       const p1 = positions[edge.from]
       const p2 = positions[edge.to]
       if (!p1 || !p2) return null
-      return buildEdgeGeometry(edge, p1, p2, focusNodeId === edge.to)
+      return buildEdgeGeometry(edge, p1, p2, focusNodeId === edge.from, focusNodeId === edge.to)
     }).filter((item): item is ComputedEdge => item !== null)
   }, [positions, focusNodeId])
 
-  const activeEdgeColor = '#3b6ef5'
+  const outgoingEdgeColor = '#2563eb'
+  const incomingEdgeColor = '#ea580c'
+
+  const inspectorCard = (
+    <aside className="kg-inspector kg-glass-card" aria-label="جزئیات موجودیت انتخاب‌شده">
+      {activeNode ? (
+        <div className="kg-inspector__content">
+          <div className="kg-inspector__head">
+            <span className="kg-dot" style={{ background: activeNode.color }} aria-hidden="true" />
+            <div className="kg-inspector__title-col">
+              <h3>{activeNode.labelFa}</h3>
+              <div className="kg-inspector__subrow">
+                <span className="latin kg-inspector__en">{activeNode.labelEn}</span>
+                <span className="kg-inspector__sep">·</span>
+                <span className="kg-inspector__zone">{ZONE_MAP[activeNode.zone].title}</span>
+              </div>
+            </div>
+            {!compactLayout && (
+              <button
+                type="button"
+                className="kg-inspector__close"
+                aria-label="بستن پنل جزئیات"
+                title="بستن پنل جزئیات"
+                onClick={() => setInspectorOpen(false)}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <p className="kg-inspector__desc">{activeNode.description}</p>
+
+          <div className="kg-inspector__stat">
+            <span className="kg-inspector__stat-label">حجم متناظر در داده</span>
+            <strong className="kg-inspector__stat-val num">{activeNode.recordsHint}</strong>
+          </div>
+
+          <div className="kg-inspector__rels">
+            <div className="kg-rel-group kg-rel-group--out">
+              <h4>
+                <span className="kg-rel-dir-dot kg-rel-dir-dot--out" aria-hidden="true" />
+                روابط خروجی <span className="num">({formatNumber(outgoingEdges.length)})</span>
+              </h4>
+              {outgoingEdges.length > 0 ? (
+                <ul>
+                  {outgoingEdges.map((e) => {
+                    const target = nodeMap[e.to]
+                    return (
+                      <li key={e.id}>
+                        <button
+                          type="button"
+                          onClick={() => selectNode(e.to, true)}
+                          onMouseEnter={() => setHoverEdge({ id: e.id, x: 0, y: 0 })}
+                          onMouseLeave={() => setHoverEdge(null)}
+                        >
+                          <span className="kg-rel-top">
+                            <ArrowUpRight size={13} className="kg-rel-icon" aria-hidden="true" />
+                            <span
+                              className="kg-dot kg-dot--sm"
+                              style={{ background: target?.color }}
+                              aria-hidden="true"
+                            />
+                            <strong>{target?.labelFa ?? e.to}</strong>
+                          </span>
+                          <span className="kg-rel-label">{e.labelFa}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="kg-rel-empty">رابطه خروجی ثبت نشده است</p>
+              )}
+            </div>
+
+            <div className="kg-rel-group kg-rel-group--in">
+              <h4>
+                <span className="kg-rel-dir-dot kg-rel-dir-dot--in" aria-hidden="true" />
+                روابط ورودی <span className="num">({formatNumber(incomingEdges.length)})</span>
+              </h4>
+              {incomingEdges.length > 0 ? (
+                <ul>
+                  {incomingEdges.map((e) => {
+                    const source = nodeMap[e.from]
+                    return (
+                      <li key={e.id}>
+                        <button
+                          type="button"
+                          onClick={() => selectNode(e.from, true)}
+                          onMouseEnter={() => setHoverEdge({ id: e.id, x: 0, y: 0 })}
+                          onMouseLeave={() => setHoverEdge(null)}
+                        >
+                          <span className="kg-rel-top">
+                            <ArrowDownLeft size={13} className="kg-rel-icon" aria-hidden="true" />
+                            <span
+                              className="kg-dot kg-dot--sm"
+                              style={{ background: source?.color }}
+                              aria-hidden="true"
+                            />
+                            <strong>{source?.labelFa ?? e.from}</strong>
+                          </span>
+                          <span className="kg-rel-label">{e.labelFa}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="kg-rel-empty">رابطه ورودی ثبت نشده است</p>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="kg-inspector__empty">
+          <div className="kg-inspector__head">
+            <div className="kg-inspector__title-col">
+              <h3>انتخاب موجودیت برای بررسی روابط</h3>
+            </div>
+            {!compactLayout && (
+              <button
+                type="button"
+                className="kg-inspector__close"
+                aria-label="بستن پنل جزئیات"
+                title="بستن پنل جزئیات"
+                onClick={() => setInspectorOpen(false)}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <p>
+            روی هر یک از ۱۲ موجودیت موجود در سه حوزه داده‌های پایه، تجارت و حمل‌ونقل کلیک کنید تا تعریف، حجم داده و روابط ورودی و خروجی آن را ببینید.
+          </p>
+          <div className="kg-quick-nodes">
+            {KNOWLEDGE_GRAPH_NODES.map((n) => (
+              <button key={n.id} type="button" className="kg-quick-btn" onClick={() => selectNode(n.id, true)}>
+                <span className="kg-dot kg-dot--sm" style={{ background: n.color }} aria-hidden="true" />
+                {n.labelFa}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </aside>
+  )
 
   return (
-    <section className="ds-panel kg-card" aria-label="گراف دانش زنجیره تأمین">
-      <header className="kg-card__head">
-        <div className="kg-card__titles">
-          <div className="kg-card__title-row">
-            <Network size={18} className="kg-card__icon" aria-hidden="true" />
-            <h2>معماری گراف دانش زنجیره تأمین</h2>
-            <span className="ds-meta-inline num">
-              {formatNumber(KNOWLEDGE_GRAPH_NODES.length)} موجودیت · {formatNumber(KNOWLEDGE_GRAPH_EDGES.length)} رابطه ·{' '}
-              {formatNumber(ZONES.length)} حوزه
-            </span>
-          </div>
-          <p className="kg-card__sub">
-            نگاشت موجودیت‌های پایه، تراکنش‌های تجاری و شبکه حمل‌ونقل دریایی؛ با کلیک روی هر گره یا حوزه، پیوندهای مرتبط برجسته می‌شوند.
-          </p>
-        </div>
+    <section className="kg-workspace" aria-label="گراف دانش زنجیره تأمین">
+      <section className="rfilters kg-filters" aria-label="فیلترهای گراف دانش">
+        <div className="kg-filter-row">
+          <h2 className="kg-filter-title">
+            <Filter size={15} aria-hidden="true" />
+            فیلترها
+          </h2>
 
-        <div className="kg-card__controls">
-          <div className="ds-searchbox kg-search">
-            <Search size={14} aria-hidden="true" />
+          <label className="rfield kg-rsearch">
+            <Search size={14} className="kg-rsearch__icon" aria-hidden="true" />
             <input
               type="text"
               value={query}
@@ -421,452 +859,362 @@ export function KnowledgeGraphCard({
             {query && (
               <button
                 type="button"
-                className="ds-searchbox__clear"
+                className="rfield__clear"
                 onClick={() => setQuery('')}
                 aria-label="پاک کردن جستجو"
               >
-                <X size={13} aria-hidden="true" />
+                <X size={14} aria-hidden="true" />
               </button>
             )}
+          </label>
+
+          <div className="kg-filter-focus">
+            <FocusField
+              nodes={KNOWLEDGE_GRAPH_NODES}
+              value={selectedId}
+              onChange={(v) => selectNode(v, true)}
+            />
           </div>
 
-          <Select
-            label="تمرکز"
-            value={selectedId ?? 'all'}
-            options={selectOptions}
-            searchable={false}
-            onChange={(v) => setSelectedId(v === 'all' ? null : v)}
-          />
-
-          <div className="ds-seg-mini" role="group" aria-label="حالت نمایش گراف">
-            <button type="button" aria-pressed={viewMode === 'graph'} onClick={() => setViewMode('graph')}>
-              <Network size={14} aria-hidden="true" />
-              نمای گراف
-            </button>
-            <button type="button" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}>
-              <List size={14} aria-hidden="true" />
-              فهرست روابط
-            </button>
-          </div>
-
-          {onClose && (
-            <button type="button" className="ds-btn ds-btn--ghost" onClick={onClose}>
-              بستن
-            </button>
-          )}
-        </div>
-      </header>
-
-      {viewMode === 'graph' ? (
-        <div className="kg-stage-wrap">
-          <div className="kg-canvas-col">
-            <div className="kg-canvas">
-              <svg
-                ref={svgRef}
-                viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-                className={`kg-svg ${isPanning ? 'is-panning' : ''}`}
-                role="img"
-                aria-label="نمودار سه حوزه‌ای گراف دانش زنجیره تأمین با ۱۲ موجودیت و ۲۵ رابطه"
-                onPointerDown={handleCanvasPointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={() => handlePointerUp()}
-                onPointerLeave={() => {
-                  if (panDragRef.current) {
-                    panDragRef.current = null
-                    setIsPanning(false)
-                  }
-                }}
-                onWheel={handleWheel}
-                onClick={() => {
-                  if (suppressClickRef.current) {
-                    suppressClickRef.current = false
-                    return
-                  }
-                  setSelectedId(null)
-                }}
-              >
-                <defs>
-                  <marker
-                    id="kg-arrow-active"
-                    viewBox="0 0 10 10"
-                    refX="7.5"
-                    refY="5"
-                    markerWidth="4.6"
-                    markerHeight="4.6"
-                    orient="auto-start-reverse"
-                  >
-                    <path d="M 1 2 L 8.5 5 L 1 8 z" fill={activeEdgeColor} />
-                  </marker>
-                </defs>
-
-                {/* 3 Architectural Domain Zones */}
-                <g className="kg-zones">
-                  {ZONES.map((zone) => {
-                    const zoneDim = activeZone !== null && activeZone !== zone.id
-                    return (
-                      <g key={zone.id} className={zoneDim ? 'kg-zone is-dim' : 'kg-zone'}>
-                        <rect
-                          x={zone.x}
-                          y={zone.y}
-                          width={zone.w}
-                          height={zone.h}
-                          rx={16}
-                          fill={zone.fill}
-                          stroke={zone.stroke}
-                          strokeWidth={1.1}
-                        />
-                        <text
-                          x={zone.x + zone.w - 16}
-                          y={zone.y + 22}
-                          textAnchor="end"
-                          fill={zone.labelColor}
-                          className="kg-zone__label"
-                        >
-                          {zone.title}
-                        </text>
-                      </g>
-                    )
-                  })}
-                </g>
-
-                {/* Inactive Edges First */}
-                <g className="kg-edges-base">
-                  {computedEdges.map(({ edge, d }) => {
-                    const isHoverThisEdge = hoverEdge?.id === edge.id
-                    const isNodeEdge =
-                      focusNodeId !== null && (edge.from === focusNodeId || edge.to === focusNodeId)
-                    if (isHoverThisEdge || isNodeEdge) return null
-
-                    const fromZone = nodeMap[edge.from]?.zone
-                    const toZone = nodeMap[edge.to]?.zone
-                    const zoneMatch =
-                      activeZone === null || fromZone === activeZone || toZone === activeZone
-                    const isDim = (focusNodeId !== null || activeZone !== null) && !zoneMatch
-
-                    return (
-                      <g
-                        key={edge.id}
-                        className="kg-edge-group"
-                        onMouseEnter={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
-                        onMouseMove={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
-                        onMouseLeave={() => setHoverEdge(null)}
-                        onClick={(ev) => {
-                          ev.stopPropagation()
-                          setSelectedId(edge.from)
-                        }}
-                      >
-                        <path
-                          d={d}
-                          fill="none"
-                          className={`kg-edge ${isDim ? 'is-dim' : ''}`}
-                        />
-                        <path d={d} fill="none" stroke="transparent" strokeWidth={13} />
-                      </g>
-                    )
-                  })}
-                </g>
-
-                {/* Active / Hovered Edges Layer (On Top) */}
-                <g className="kg-edges-active">
-                  {computedEdges.map(({ edge, d, mid }) => {
-                    const isHoverThisEdge = hoverEdge?.id === edge.id
-                    const isNodeEdge =
-                      focusNodeId !== null && (edge.from === focusNodeId || edge.to === focusNodeId)
-                    if (!isHoverThisEdge && !isNodeEdge) return null
-
-                    return (
-                      <g
-                        key={`${edge.id}-active`}
-                        className="kg-edge-group is-active"
-                        onMouseEnter={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
-                        onMouseMove={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
-                        onMouseLeave={() => setHoverEdge(null)}
-                        onClick={(ev) => {
-                          ev.stopPropagation()
-                          setSelectedId(edge.from)
-                        }}
-                      >
-                        <path
-                          d={d}
-                          fill="none"
-                          className={`kg-edge is-active ${isHoverThisEdge ? 'is-hovered' : ''}`}
-                          markerEnd="url(#kg-arrow-active)"
-                        />
-                        <path d={d} fill="none" stroke="transparent" strokeWidth={14} />
-                        {isHoverThisEdge && (
-                          <text
-                            x={mid.x}
-                            y={mid.y - 5}
-                            textAnchor="middle"
-                            className="kg-edge-label"
-                          >
-                            {edge.labelFa}
-                          </text>
-                        )}
-                      </g>
-                    )
-                  })}
-                </g>
-
-                {/* Nodes Layer */}
-                <g className="kg-nodes">
-                  {KNOWLEDGE_GRAPH_NODES.map((node) => {
-                    const pt = positions[node.id]
-                    if (!pt) return null
-
-                    const isSelected = selectedId === node.id
-                    const isHovered = hoverId === node.id
-                    const isFocused = isSelected || isHovered
-                    const isConnected = focusNodeId ? connectedMap.get(focusNodeId)?.has(node.id) : true
-                    const isSearchMatch = matchedIds ? matchedIds.has(node.id) : true
-                    const isZoneMatch = activeZone ? node.zone === activeZone : true
-
-                    const isDimmed =
-                      (focusNodeId !== null && !isConnected) ||
-                      (matchedIds !== null && !isSearchMatch) ||
-                      (activeZone !== null && !isZoneMatch && !isSelected)
-
-                    const hoveredEdgeTouchesNode =
-                      hoveredEdgeObj !== null &&
-                      (hoveredEdgeObj.from === node.id || hoveredEdgeObj.to === node.id)
-
-                    return (
-                      <g
-                        key={node.id}
-                        transform={`translate(${pt.x}, ${pt.y})`}
-                        className={`kg-node ${isSelected ? 'is-selected' : ''} ${
-                          isHovered ? 'is-hovered' : ''
-                        } ${isDimmed && !hoveredEdgeTouchesNode ? 'is-dim' : ''}`}
-                        onPointerDown={(e) => handleNodePointerDown(node.id, e)}
-                        onPointerUp={() => handlePointerUp(node.id)}
-                        onMouseEnter={() => setHoverId(node.id)}
-                        onMouseLeave={() => setHoverId(null)}
-                        onClick={(e) => e.stopPropagation()}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`${node.labelFa} (${node.labelEn})`}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            setSelectedId((prev) => (prev === node.id ? null : node.id))
-                          }
-                        }}
-                      >
-                        {isFocused && (
-                          <circle
-                            r="18"
-                            fill="none"
-                            stroke={node.color}
-                            strokeWidth="2"
-                            opacity={isSelected ? '0.52' : '0.32'}
-                          />
-                        )}
-                        <circle
-                          r={isSelected ? 12.5 : 10}
-                          fill={node.color}
-                          stroke="#ffffff"
-                          strokeWidth={isSelected ? 2.5 : 2}
-                        />
-                        <text
-                          y={isSelected ? 32 : 26}
-                          textAnchor="middle"
-                          className={`kg-node__fa ${isSelected ? 'is-selected' : ''}`}
-                          style={isSelected ? { fill: node.color } : undefined}
-                        >
-                          {node.labelFa}
-                        </text>
-                      </g>
-                    )
-                  })}
-                </g>
-              </svg>
-
-              {/* Floating Bottom Overlay Bar (Zoom readout left + Controls right) */}
-              <div className="kg-canvas-bar" dir="ltr" aria-label="ابزار کنترل نمای گراف">
-                <div className="kg-zoom-readout num" aria-live="polite">
-                  {formatNumber(Math.round(zoom * 100))}٪
-                </div>
-
-                <div className="kg-toolbar" dir="rtl">
-                  <button
-                    type="button"
-                    className="kg-tool-btn kg-tool-btn--icon"
-                    title="بزرگ‌نمایی"
-                    aria-label="بزرگ‌نمایی گراف"
-                    onClick={() => setZoom((z) => Math.min(MAX_ZOOM, +(z + 0.15).toFixed(2)))}
-                  >
-                    <Plus size={15} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="kg-tool-btn kg-tool-btn--icon"
-                    title="کوچک‌نمایی"
-                    aria-label="کوچک‌نمایی گراف"
-                    onClick={() => setZoom((z) => Math.max(MIN_ZOOM, +(z - 0.15).toFixed(2)))}
-                  >
-                    <Minus size={15} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="kg-tool-btn kg-tool-btn--fit"
-                    onClick={resetLayout}
-                    title="تنظیم نما و بازنشانی چیدمان"
-                  >
-                    <Maximize size={13} aria-hidden="true" />
-                    <span>تنظیم نما</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Interactive 3-Domain Bottom Legend */}
-            <div className="kg-domain-legend" role="group" aria-label="حوزه‌های گراف دانش">
-              {LEGEND_ZONES.map((z) => {
-                const isActive = activeZone === z.id
-                return (
-                  <button
-                    key={z.id}
-                    type="button"
-                    className={`kg-legend-btn ${isActive ? 'is-active' : ''}`}
-                    aria-pressed={isActive}
-                    onClick={() => setActiveZone((prev) => (prev === z.id ? null : z.id))}
-                  >
-                    <span className="kg-legend-swatch" style={{ background: z.dotColor }} aria-hidden="true" />
-                    <span>{z.legendTitle}</span>
-                  </button>
-                )
-              })}
-              {activeZone && (
-                <button
-                  type="button"
-                  className="kg-legend-reset"
-                  onClick={() => setActiveZone(null)}
-                >
-                  نمایش همه حوزه‌ها
-                </button>
-              )}
-            </div>
-          </div>
-
-          <aside className="kg-inspector" aria-label="جزئیات موجودیت انتخاب‌شده">
-            {activeNode ? (
-              <div className="kg-inspector__content">
-                <div className="kg-inspector__head">
-                  <span className="kg-dot" style={{ background: activeNode.color }} aria-hidden="true" />
-                  <div className="kg-inspector__title-col">
-                    <h3>{activeNode.labelFa}</h3>
-                    <div className="kg-inspector__subrow">
-                      <span className="latin kg-inspector__en">{activeNode.labelEn}</span>
-                      <span className="kg-inspector__sep">·</span>
-                      <span className="kg-inspector__zone">{ZONE_MAP[activeNode.zone].title}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <p className="kg-inspector__desc">{activeNode.description}</p>
-
-                <div className="kg-inspector__stat">
-                  <span className="kg-inspector__stat-label">حجم متناظر در داده</span>
-                  <strong className="kg-inspector__stat-val num">{activeNode.recordsHint}</strong>
-                </div>
-
-                <div className="kg-inspector__rels">
-                  {outgoingEdges.length > 0 && (
-                    <div className="kg-rel-group">
-                      <h4>
-                        روابط خروجی <span className="num">({formatNumber(outgoingEdges.length)})</span>
-                      </h4>
-                      <ul>
-                        {outgoingEdges.map((e) => {
-                          const target = nodeMap[e.to]
-                          return (
-                            <li key={e.id}>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedId(e.to)}
-                                onMouseEnter={() => setHoverEdge({ id: e.id, x: 0, y: 0 })}
-                                onMouseLeave={() => setHoverEdge(null)}
-                              >
-                                <ArrowUpRight size={13} className="kg-rel-icon" aria-hidden="true" />
-                                <span className="kg-dot kg-dot--sm" style={{ background: target?.color }} aria-hidden="true" />
-                                <strong>{target?.labelFa ?? e.to}</strong>
-                                <span className="kg-rel-label">{e.labelFa}</span>
-                              </button>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    </div>
-                  )}
-
-                  {incomingEdges.length > 0 && (
-                    <div className="kg-rel-group">
-                      <h4>
-                        روابط ورودی <span className="num">({formatNumber(incomingEdges.length)})</span>
-                      </h4>
-                      <ul>
-                        {incomingEdges.map((e) => {
-                          const source = nodeMap[e.from]
-                          return (
-                            <li key={e.id}>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedId(e.from)}
-                                onMouseEnter={() => setHoverEdge({ id: e.id, x: 0, y: 0 })}
-                                onMouseLeave={() => setHoverEdge(null)}
-                              >
-                                <ArrowDownLeft size={13} className="kg-rel-icon" aria-hidden="true" />
-                                <span className="kg-dot kg-dot--sm" style={{ background: source?.color }} aria-hidden="true" />
-                                <strong>{source?.labelFa ?? e.from}</strong>
-                                <span className="kg-rel-label">{e.labelFa}</span>
-                              </button>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="kg-inspector__empty">
-                <h3>انتخاب موجودیت برای بررسی روابط</h3>
-                <p>
-                  روی هر یک از ۱۲ موجودیت موجود در سه حوزه داده‌های پایه، تجارت و حمل‌ونقل کلیک کنید تا تعریف، حجم داده و روابط ورودی و خروجی آن را ببینید.
-                </p>
-                <div className="kg-quick-nodes">
-                  {KNOWLEDGE_GRAPH_NODES.map((n) => (
-                    <button key={n.id} type="button" className="kg-quick-btn" onClick={() => setSelectedId(n.id)}>
-                      <span className="kg-dot kg-dot--sm" style={{ background: n.color }} aria-hidden="true" />
-                      {n.labelFa}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </aside>
-        </div>
-      ) : (
-        <div className="kg-list-section">
-          <div className="kg-list-filters" role="group" aria-label="فیلتر حوزه در فهرست روابط">
+          <div className="kg-filter-clear">
             <button
               type="button"
-              className={listZoneFilter === 'all' ? 'is-active' : ''}
-              onClick={() => setListZoneFilter('all')}
+              className={`rfilters__clear ${anyFilter ? 'is-on' : ''}`}
+              disabled={!anyFilter}
+              onClick={() => {
+                setQuery('')
+                setSelectedId(null)
+              }}
             >
-              همه روابط <span className="num">({formatNumber(KNOWLEDGE_GRAPH_EDGES.length)})</span>
+              پاک کردن فیلترها
             </button>
-            {ZONES.map((z) => (
-              <button
-                key={z.id}
-                type="button"
-                className={listZoneFilter === z.id ? 'is-active' : ''}
-                onClick={() => setListZoneFilter(z.id)}
-              >
-                <span className="kg-legend-swatch" style={{ background: z.dotColor }} aria-hidden="true" />
-                {z.title}
+            {onClose && (
+              <button type="button" className="ds-btn ds-btn--ghost" onClick={onClose}>
+                بستن
               </button>
-            ))}
+            )}
+          </div>
+        </div>
+      </section>
+
+      {viewMode === 'graph' ? (
+        <div className="kg-stage-shell">
+          <div className="kg-canvas">
+            <svg
+              ref={svgRef}
+              viewBox={`${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`}
+              className={`kg-svg ${isPanning ? 'is-panning' : ''}`}
+              role="img"
+              aria-label="نمودار سه حوزه‌ای گراف دانش زنجیره تأمین با ۱۲ موجودیت و ۲۵ رابطه"
+              onPointerDown={handleCanvasPointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={() => handlePointerUp()}
+              onPointerLeave={() => {
+                if (panDragRef.current) {
+                  panDragRef.current = null
+                  setIsPanning(false)
+                }
+              }}
+              onWheel={handleWheel}
+              onClick={() => {
+                if (suppressClickRef.current) {
+                  suppressClickRef.current = false
+                  return
+                }
+                setSelectedId(null)
+              }}
+            >
+              <defs>
+                <marker
+                  id="kg-arrow-out"
+                  viewBox="0 0 10 10"
+                  refX="8.2"
+                  refY="5"
+                  markerWidth="6.2"
+                  markerHeight="6.2"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0.5 1.5 L 9.2 5 L 0.5 8.5 L 2.2 5 z" fill={outgoingEdgeColor} />
+                </marker>
+                <marker
+                  id="kg-arrow-in"
+                  viewBox="0 0 10 10"
+                  refX="8.2"
+                  refY="5"
+                  markerWidth="6.2"
+                  markerHeight="6.2"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0.5 1.5 L 9.2 5 L 0.5 8.5 L 2.2 5 z" fill={incomingEdgeColor} />
+                </marker>
+              </defs>
+
+              {/* 3 Architectural Domain Zones */}
+              <g className="kg-zones">
+                {ZONES.map((zone) => (
+                  <g key={zone.id} className="kg-zone">
+                    <rect
+                      x={zone.x}
+                      y={zone.y}
+                      width={zone.w}
+                      height={zone.h}
+                      rx={16}
+                      fill={zone.fill}
+                      stroke="none"
+                    />
+                    <text
+                      x={zone.x + zone.w - 16}
+                      y={zone.y + 22}
+                      textAnchor="end"
+                      fill={zone.labelColor}
+                      className="kg-zone__label"
+                    >
+                      {zone.title}
+                    </text>
+                  </g>
+                ))}
+              </g>
+
+              {/* Inactive Edges First */}
+              <g className="kg-edges-base">
+                {computedEdges.map(({ edge, d }) => {
+                  const isHoverThisEdge = hoverEdge?.id === edge.id
+                  const isNodeEdge =
+                    focusNodeId !== null && (edge.from === focusNodeId || edge.to === focusNodeId)
+                  if (isHoverThisEdge || isNodeEdge) return null
+
+                  const isDim = focusNodeId !== null
+
+                  return (
+                    <g
+                      key={edge.id}
+                      className="kg-edge-group"
+                      onMouseEnter={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
+                      onMouseMove={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
+                      onMouseLeave={() => setHoverEdge(null)}
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        selectNode(edge.from, false)
+                      }}
+                    >
+                      <path
+                        d={d}
+                        fill="none"
+                        className={`kg-edge ${isDim ? 'is-dim' : ''}`}
+                      />
+                      <path d={d} fill="none" stroke="transparent" strokeWidth={13} />
+                    </g>
+                  )
+                })}
+              </g>
+
+              {/* Active / Hovered Edges Layer (On Top) */}
+              <g className="kg-edges-active">
+                {computedEdges.map(({ edge, d, mid }) => {
+                  const isHoverThisEdge = hoverEdge?.id === edge.id
+                  const isNodeEdge =
+                    focusNodeId !== null && (edge.from === focusNodeId || edge.to === focusNodeId)
+                  if (!isHoverThisEdge && !isNodeEdge) return null
+
+                  const isIncoming = focusNodeId !== null && edge.to === focusNodeId && edge.from !== focusNodeId
+                  const dirClass = isIncoming ? 'is-in' : 'is-out'
+
+                  return (
+                    <g
+                      key={`${edge.id}-active`}
+                      className={`kg-edge-group is-active ${dirClass}`}
+                      onMouseEnter={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
+                      onMouseMove={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
+                      onMouseLeave={() => setHoverEdge(null)}
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        selectNode(edge.from, false)
+                      }}
+                    >
+                      <path
+                        d={d}
+                        fill="none"
+                        className={`kg-edge is-active ${dirClass} ${isHoverThisEdge ? 'is-hovered' : ''}`}
+                        markerEnd={isIncoming ? 'url(#kg-arrow-in)' : 'url(#kg-arrow-out)'}
+                      />
+                      <path d={d} fill="none" stroke="transparent" strokeWidth={14} />
+                      {isHoverThisEdge && (
+                        <text
+                          x={mid.x}
+                          y={mid.y - 5}
+                          textAnchor="middle"
+                          className={`kg-edge-label ${dirClass}`}
+                        >
+                          {edge.labelFa}
+                        </text>
+                      )}
+                    </g>
+                  )
+                })}
+              </g>
+
+              {/* Nodes Layer */}
+              <g className="kg-nodes">
+                {KNOWLEDGE_GRAPH_NODES.map((node) => {
+                  const pt = positions[node.id]
+                  if (!pt) return null
+
+                  const isSelected = selectedId === node.id
+                  const isHovered = hoverId === node.id
+                  const isFocused = isSelected || isHovered
+                  const isConnected = focusNodeId ? connectedMap.get(focusNodeId)?.has(node.id) : true
+                  const isSearchMatch = matchedIds ? matchedIds.has(node.id) : true
+                  const isDragging = draggingNodeId === node.id
+
+                  const isDimmed =
+                    (focusNodeId !== null && !isConnected) ||
+                    (matchedIds !== null && !isSearchMatch)
+
+                  const hoveredEdgeTouchesNode =
+                    hoveredEdgeObj !== null &&
+                    (hoveredEdgeObj.from === node.id || hoveredEdgeObj.to === node.id)
+
+                  return (
+                    <g
+                      key={node.id}
+                      transform={`translate(${pt.x}, ${pt.y})`}
+                      className={`kg-node ${isSelected ? 'is-selected' : ''} ${
+                        isHovered ? 'is-hovered' : ''
+                      } ${isDragging ? 'is-dragging' : ''} ${
+                        isDimmed && !hoveredEdgeTouchesNode ? 'is-dim' : ''
+                      }`}
+                      onPointerDown={(e) => handleNodePointerDown(node.id, e)}
+                      onPointerUp={() => handlePointerUp(node.id)}
+                      onMouseEnter={() => setHoverId(node.id)}
+                      onMouseLeave={() => setHoverId(null)}
+                      onClick={(e) => e.stopPropagation()}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${node.labelFa} (${node.labelEn})`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          if (selectedId === node.id) {
+                            setSelectedId(null)
+                          } else {
+                            selectNode(node.id, true)
+                          }
+                        }
+                      }}
+                    >
+                      <circle
+                        r={isSelected ? 19 : isHovered ? 17 : 13}
+                        fill="none"
+                        stroke={node.color}
+                        strokeWidth={2}
+                        className="kg-node__ring"
+                        style={{ opacity: isFocused ? (isSelected ? 0.5 : 0.3) : 0 }}
+                      />
+                      <circle
+                        r={isSelected ? 12.5 : isHovered ? 11.2 : 10}
+                        fill={node.color}
+                        stroke="var(--color-card)"
+                        strokeWidth={isSelected ? 2.5 : 2}
+                        className="kg-node__core"
+                      />
+                      <text
+                        y={isSelected ? 32 : 26}
+                        textAnchor="middle"
+                        className={`kg-node__fa ${isSelected ? 'is-selected' : ''}`}
+                        style={isSelected ? { fill: node.color } : undefined}
+                      >
+                        {node.labelFa}
+                      </text>
+                    </g>
+                  )
+                })}
+              </g>
+            </svg>
+
+            {/* Top-left (RTL end): View Switcher + Vertical Zoom Controls (matching RoutesPage) */}
+            <div className="kg-float-left-stack">
+              <ViewModeSwitch viewMode={viewMode} onChange={setViewMode} />
+
+              <div className="kg-zoom-vertical" role="group" aria-label="بزرگ‌نمایی">
+                <button
+                  type="button"
+                  className="kg-glass-btn"
+                  aria-label="بزرگ‌نمایی"
+                  title="بزرگ‌نمایی"
+                  onClick={() => animateCamera({ zoom: targetCamRef.current.zoom + 0.18 })}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="kg-glass-btn"
+                  aria-label="کوچک‌نمایی"
+                  title="کوچک‌نمایی"
+                  onClick={() => animateCamera({ zoom: targetCamRef.current.zoom - 0.18 })}
+                >
+                  <Minus size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="kg-glass-btn"
+                  aria-label="بازگشت به نمای کامل"
+                  title="بازگشت به نمای کامل"
+                  onClick={resetLayout}
+                >
+                  <LocateFixed size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Desktop Floating Right Inspector Card / Same-corner Reopen Button */}
+            {!compactLayout &&
+              (inspectorOpen ? (
+                <div className="kg-float-side">{inspectorCard}</div>
+              ) : (
+                <div className="kg-float-side-toggle">
+                  <div className="kg-zoom-vertical">
+                    <button
+                      type="button"
+                      className="kg-glass-btn"
+                      aria-label="باز کردن پنل جزئیات موجودیت"
+                      title="باز کردن پنل جزئیات موجودیت"
+                      onClick={() => setInspectorOpen(true)}
+                    >
+                      <ChevronLeft size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+
+          {/* Mobile / Tablet Stacked Inspector Card */}
+          {compactLayout && <div className="kg-compact-side">{inspectorCard}</div>}
+        </div>
+      ) : (
+        <div className="kg-list-shell">
+          <div className="kg-list-head">
+            <div className="kg-list-filters" role="group" aria-label="فیلتر حوزه در فهرست روابط">
+              <button
+                type="button"
+                className={listZoneFilter === 'all' ? 'is-active' : ''}
+                onClick={() => setListZoneFilter('all')}
+              >
+                همه روابط <span className="num">({formatNumber(KNOWLEDGE_GRAPH_EDGES.length)})</span>
+              </button>
+              {ZONES.map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  className={listZoneFilter === z.id ? 'is-active' : ''}
+                  onClick={() => setListZoneFilter(z.id)}
+                >
+                  <span className="kg-legend-swatch" style={{ background: z.dotColor }} aria-hidden="true" />
+                  {z.title}
+                </button>
+              ))}
+            </div>
+
+            <ViewModeSwitch viewMode={viewMode} onChange={setViewMode} />
           </div>
 
           <div className="kg-list-wrap">
@@ -890,7 +1238,7 @@ export function KnowledgeGraphCard({
                           type="button"
                           className="kg-table-node"
                           onClick={() => {
-                            setSelectedId(e.from)
+                            selectNode(e.from, false)
                             setViewMode('graph')
                           }}
                         >
@@ -904,7 +1252,7 @@ export function KnowledgeGraphCard({
                           type="button"
                           className="kg-table-node"
                           onClick={() => {
-                            setSelectedId(e.to)
+                            selectNode(e.to, false)
                             setViewMode('graph')
                           }}
                         >
@@ -916,6 +1264,13 @@ export function KnowledgeGraphCard({
                     </tr>
                   )
                 })}
+                {filteredListEdges.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="kg-list-empty">
+                      رابطه‌ای مطابق جستجو یا فیلتر حوزه پیدا نشد.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -942,10 +1297,23 @@ export function KnowledgeGraphCard({
 }
 
 export function KnowledgeBasePage() {
-  const route = routeById('knowledge-base')
+  const route = routeById('data-graph')
   return (
-    <div className="ds-page">
-      <PageHeader title={route.label} description={route.description} />
+    <div className="ds-page routes-page kg-page">
+      <PageHeader
+        title={route.label}
+        description={route.description}
+        crumbs={[{ label: 'پایگاه دانش' }]}
+        meta={
+          <div className="rhead">
+            <span className="rhead__data">
+              <Network size={14} aria-hidden="true" />
+              {formatNumber(KNOWLEDGE_GRAPH_NODES.length)} موجودیت · {formatNumber(KNOWLEDGE_GRAPH_EDGES.length)} رابطه ·{' '}
+              {formatNumber(ZONES.length)} حوزه
+            </span>
+          </div>
+        }
+      />
       <KnowledgeGraphCard standalone />
     </div>
   )

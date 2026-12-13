@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, PieChart } from 'lucide-react'
-import type { CalcBasis, CountrySummary, TradeFlow } from '../../data/tradeFlows'
+import type { CalcBasis, CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd, formatWeight, shareColor } from './trendsFormat'
 
@@ -9,6 +9,7 @@ export function TrendsSideCard({
   selected,
   flow,
   basis,
+  horizon = '12m',
   totalValueUsd,
   totalWeightTonnes,
   onSelect,
@@ -19,6 +20,7 @@ export function TrendsSideCard({
   selected: CountrySummary | null
   flow: TradeFlow
   basis: CalcBasis
+  horizon?: TradeTimeHorizon
   totalValueUsd: number
   totalWeightTonnes: number
   onSelect: (iso3: string | null) => void
@@ -26,6 +28,7 @@ export function TrendsSideCard({
   headerAction?: ReactNode
 }) {
   const flowLabel = flow === 'import' ? 'واردات' : 'صادرات'
+  const changeCompareLabel = horizon === '7y' ? 'نسبت به سال قبل' : 'نسبت به سه‌ماهه قبل'
 
   if (selected) {
     const usd = formatUsd(selected.totalValueUsd)
@@ -77,11 +80,11 @@ export function TrendsSideCard({
           </div>
           <div
             className="trends-kpi-tile"
-            title="تغییر نسبت به سه‌ماهه قبل"
+            title={`تغییر ${changeCompareLabel}`}
             aria-label={
               yoy !== null
-                ? `تغییر نسبت به سه‌ماهه قبل ${yoy >= 0 ? 'افزایش' : 'کاهش'} ${Math.abs(yoy).toLocaleString('fa-IR')} درصد`
-                : 'تغییر نسبت به سه‌ماهه قبل نامشخص'
+                ? `تغییر ${changeCompareLabel} ${yoy >= 0 ? 'افزایش' : 'کاهش'} ${Math.abs(yoy).toLocaleString('fa-IR')} درصد`
+                : `تغییر ${changeCompareLabel} نامشخص`
             }
           >
             <span className="trends-kpi-tile__label">تغییر</span>
@@ -93,7 +96,7 @@ export function TrendsSideCard({
             ) : (
               <strong className="trends-kpi-tile__val">—</strong>
             )}
-            <span className="trends-kpi-tile__unit">نسبت به سه‌ماهه قبل</span>
+            <span className="trends-kpi-tile__unit">{changeCompareLabel}</span>
           </div>
         </div>
       </aside>

@@ -13,7 +13,7 @@
 .sb-brand {
   display: flex;
   align-items: center;
-  padding: var(--space-20) var(--space-20) var(--space-16);
+  padding: var(--space-12) var(--space-20) var(--space-10, 10px);
   border-block-end: 1px solid var(--color-unofficial-border-1);
 }
 .logo {
@@ -21,12 +21,12 @@
   line-height: 0;
 }
 .logo svg {
-  width: 150px;
+  width: 140px;
   height: auto;
 }
 .logo--mark svg {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
 }
 .logo__word {
   fill: var(--ext-logo-word);
@@ -39,19 +39,22 @@
 .sb-nav {
   flex: 1;
   overflow-y: auto;
-  padding: var(--space-8) var(--space-12) var(--space-16);
+  padding: var(--space-6) var(--space-12) var(--space-12);
 }
-/* Section title followed by a hairline, 14px above and below */
+/* Section title followed by a hairline */
 .sb-section__label {
   display: flex;
   align-items: center;
   gap: var(--space-8);
-  margin-block: 14px;
+  margin-block: var(--space-10, 10px) var(--space-6);
   padding-inline: var(--space-8);
   font-size: var(--type-paragraph-mini-size);
   line-height: var(--type-paragraph-mini-line);
   color: var(--color-muted-foreground);
   white-space: nowrap;
+}
+.sb-section:first-child .sb-section__label {
+  margin-block-start: var(--space-4);
 }
 .sb-list,
 .sb-children {
@@ -111,8 +114,8 @@
   top: 0;
   inset-inline-start: 0;
   width: 1px;
-  /* rows are 34px tall with a 2px gap; stop at the selected row's branch (its middle) */
-  height: calc(var(--sb-active) * 36px + 17px);
+  /* rows are 30px tall with a 2px gap; stop at the selected row's branch (its middle) */
+  height: calc(var(--sb-active) * 32px + 15px);
   background: linear-gradient(to bottom, transparent, var(--color-primary));
   pointer-events: none;
 }
@@ -145,7 +148,7 @@
   align-items: center;
   gap: var(--space-10, 10px);
   width: 100%;
-  min-height: 40px;
+  min-height: 34px;
   padding: 0 var(--space-12);
   border: 0;
   border-radius: var(--rounded-lg);
@@ -199,7 +202,7 @@
   color: var(--color-primary);
 }
 .sb-link--child {
-  min-height: 34px;
+  min-height: 30px;
   padding-inline: var(--space-8);
   color: var(--color-unofficial-foreground-alt);
   font-size: var(--type-paragraph-small-size);

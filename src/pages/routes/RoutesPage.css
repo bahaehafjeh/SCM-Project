@@ -266,12 +266,11 @@
   white-space: nowrap;
   transition: color 140ms ease;
 }
-.rfield.is-active .rfield__btn,
-.rfield.is-active .rfield__label,
-.rfield.is-active .rfield__value {
-  color: var(--brand-shades-600);
+.rfield.is-active .rfield__label {
+  color: var(--color-foreground);
 }
 .rfield.is-active .rfield__value {
+  color: var(--brand-shades-600);
   font-weight: 600;
 }
 .rfield__chev {
@@ -280,9 +279,6 @@
   color: var(--color-muted-foreground);
   pointer-events: none;
   transition: color 140ms ease;
-}
-.rfield.is-active .rfield__chev {
-  color: var(--brand-shades-600);
 }
 .rfield__clear {
   display: grid;

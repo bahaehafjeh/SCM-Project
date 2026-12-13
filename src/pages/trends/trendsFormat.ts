@@ -90,17 +90,20 @@ const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
 const toFaDigits = (s: string) => s.replace(/\d/g, (d) => FA_DIGITS[Number(d)])
 
 export function shortMonthFa(ym: string): string {
+  if (!ym.includes('-')) return toFaDigits(ym)
   const [y, m] = ym.split('-')
   const shortY = fa(Number(y.slice(-2)))
   return `${MONTH_NAME[m] ?? m} ${shortY}`
 }
 
 export function fullMonthFa(ym: string): string {
+  if (!ym.includes('-')) return `سال ${toFaDigits(ym)}`
   const [y, m] = ym.split('-')
   return `${MONTH_NAME[m] ?? m} ${toFaDigits(y)}`
 }
 
 export function numericMonthFa(ym: string): string {
+  if (!ym.includes('-')) return toFaDigits(ym)
   const [y, m] = ym.split('-')
   return `${toFaDigits(y.slice(-2))}/${toFaDigits(m ?? '')}`
 }

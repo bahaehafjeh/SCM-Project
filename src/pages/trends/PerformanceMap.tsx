@@ -8,7 +8,7 @@ import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { ArrowLeft, BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from 'lucide-react'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
-import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
+import type { CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
 import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
 import { ViewBar } from '../routes/MapControls'
@@ -205,6 +205,7 @@ export function PerformanceMap({
   view,
   onView,
   flow,
+  horizon = '12m',
   country,
   byIso,
   visiblePartners,
@@ -218,6 +219,7 @@ export function PerformanceMap({
   view: '2d' | '3d'
   onView: (v: '2d' | '3d') => void
   flow: TradeFlow
+  horizon?: TradeTimeHorizon
   country: CountrySummary
   byIso: Record<string, CountrySummary>
   visiblePartners: CountrySummary['partners']
@@ -716,7 +718,7 @@ export function PerformanceMap({
               onClick={() => setActiveStackId((cur) => (cur === 'trend' ? null : 'trend'))}
             >
               <TrendingUp size={14} aria-hidden="true" />
-              <span>روند ماهانه</span>
+              <span>{horizon === '7y' ? 'روند سالانه' : 'روند ماهانه'}</span>
               <ChevronDown size={13} className="trends-stack-tab__chev" aria-hidden="true" />
             </button>
             <button

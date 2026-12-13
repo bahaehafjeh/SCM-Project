@@ -59,12 +59,12 @@ const built: Record<string, () => React.JSX.Element> = {
       <DataModulePage activeView="analysis" />
     </Suspense>
   ),
-  'knowledge-base': () => (
-    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری پایگاه دانش" />}>
+  'data-graph': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری گراف دانش" />}>
       <KnowledgeBasePage />
     </Suspense>
   ),
-  'data-graph': () => <Navigate to="/knowledge-base" replace />,
+  'knowledge-base': () => <Navigate to="/knowledge-base/graph" replace />,
   'trade-routes': () => (
     <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری نقشه مسیرها" />}>
       <RoutesPage />
@@ -132,6 +132,7 @@ const children: RouteObject[] = [
   { path: '/planning/recommendations', element: <RecommendationsMoved /> },
   // Old address of the ready-made scenarios: moved to settings, query kept (e.g. ?role=viewer)
   { path: '/planning/scenarios/templates', element: <MovedTo path="/settings/scenario-templates" /> },
+  { path: '/data/graph', element: <Navigate to="/knowledge-base/graph" replace /> },
   { path: '*', element: <NotFoundPage /> },
 ]
 

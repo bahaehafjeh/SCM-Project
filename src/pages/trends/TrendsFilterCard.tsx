@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, Filter, Search, X } from 'lucide-react'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { GOODS, MONTHS } from '../../data/routes'
-import type { CountrySummary } from '../../data/tradeFlows'
+import { RECENT_YEARS } from '../../data/tradeFlows'
+import type { CountrySummary, TradeTimeHorizon } from '../../data/tradeFlows'
 import { GOOD_SLUG } from '../../lib/routes/url'
 import { fa } from '../routes/format'
 import { fullMonthFa, numericMonthFa } from './trendsFormat'
@@ -180,16 +181,27 @@ function CountryField({
   )
 }
 
-const ALL_MONTHS = MONTHS.map((_, i) => i)
-
-function PeriodField({ value, onChange }: { value: number[]; onChange: (months: number[]) => void }) {
+function PeriodField({
+  items,
+  allLabel,
+  ariaListLabel,
+  value,
+  onChange,
+}: {
+  items: readonly string[]
+  allLabel: string
+  ariaListLabel: string
+  value: number[]
+  onChange: (indices: number[]) => void
+}) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
-  const selectedMonth = value.length === 1 ? value[0] : null
-  const active = selectedMonth !== null
-  const text = active ? fullMonthFa(MONTHS[selectedMonth]) : 'همه ماه‌ها'
+  const allIndices = items.map((_, i) => i)
+  const selectedIdx = value.length === 1 && value[0] >= 0 && value[0] < items.length ? value[0] : null
+  const active = selectedIdx !== null
+  const text = active ? fullMonthFa(items[selectedIdx]) : allLabel
 
   useEffect(() => {
     if (!open) return
@@ -206,8 +218,8 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
     }
   }, [open])
 
-  const pickMonth = (idx: number) => {
-    onChange(selectedMonth === idx ? ALL_MONTHS : [idx])
+  const pickItem = (idx: number) => {
+    onChange(selectedIdx === idx ? allIndices : [idx])
     setOpen(false)
   }
 
@@ -218,7 +230,7 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
         <span className="rfield__value">{text}</span>
       </button>
       {active ? (
-        <button type="button" className="rfield__clear" aria-label="انتخاب همه ماه‌ها" onClick={() => onChange(ALL_MONTHS)}>
+        <button type="button" className="rfield__clear" aria-label={`انتخاب ${allLabel}`} onClick={() => onChange(allIndices)}>
           <X size={14} aria-hidden="true" />
         </button>
       ) : (
@@ -237,15 +249,17 @@ function PeriodField({ value, onChange }: { value: number[]; onChange: (months: 
         interactive
       >
         <div className="rfield__pop trends-period-pop" id={id}>
-          <ul role="listbox" aria-label="انتخاب ماه">
-            {MONTHS.map((m, idx) => {
-              const selected = selectedMonth === idx
+          <ul role="listbox" aria-label={ariaListLabel}>
+            {items.map((m, idx) => {
+              const selected = selectedIdx === idx
+              const full = fullMonthFa(m)
+              const short = numericMonthFa(m)
               return (
                 <li key={m} role="option" aria-selected={selected}>
-                  <button type="button" onClick={() => pickMonth(idx)}>
+                  <button type="button" onClick={() => pickItem(idx)}>
                     <span className="trends-period-opt">
-                      <span>{fullMonthFa(m)}</span>
-                      <span className="trends-period-opt__num">{numericMonthFa(m)}</span>
+                      <span>{full}</span>
+                      {short !== full && m.includes('-') && <span className="trends-period-opt__num">{short}</span>}
                     </span>
                   </button>
                 </li>
@@ -294,6 +308,34 @@ const FLOW_OPTIONS: { value: TradeFlow; label: string }[] = [
   { value: 'import', label: 'واردات' },
   { value: 'export', label: 'صادرات' },
 ]
+
+const HORIZON_OPTIONS: { value: TradeTimeHorizon; label: string }[] = [
+  { value: '12m', label: '۱۲ ماه میلادی' },
+  { value: '7y', label: '۷ سال اخیر میلادی' },
+]
+
+export function HorizonSwitchBar({
+  value,
+  onChange,
+}: {
+  value: TradeTimeHorizon
+  onChange: (horizon: TradeTimeHorizon) => void
+}) {
+  return (
+    <div className="seg seg--compact trends-filter-seg trends-horizon-seg" role="group" aria-label="بازه زمانی داده‌ها">
+      {HORIZON_OPTIONS.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export function TrendsFilterCard({
   goods,
@@ -397,11 +439,14 @@ export function PerformanceFilterCard({
   countryIso,
   goods,
   months,
+  years,
   flow,
+  horizon,
   showAllPartners,
   onCountry,
   onGoods,
   onMonths,
+  onYears,
   onFlow,
   onShowAllPartners,
   onReset,
@@ -411,22 +456,28 @@ export function PerformanceFilterCard({
   countryIso: string
   goods: string[]
   months: number[]
+  years: number[]
   flow: TradeFlow
+  horizon: TradeTimeHorizon
   showAllPartners: boolean
   onCountry: (iso3: string) => void
   onGoods: (goods: string[]) => void
   onMonths: (months: number[]) => void
+  onYears: (years: number[]) => void
   onFlow: (flow: TradeFlow) => void
   onShowAllPartners: (next: boolean) => void
   onReset: () => void
   compact: boolean
 }) {
   const [sheet, setSheet] = useState(false)
-  const isCustomMonths = months.length > 0 && months.length < MONTHS.length
+  const isCustomPeriod =
+    horizon === '7y'
+      ? years.length > 0 && years.length < RECENT_YEARS.length
+      : months.length > 0 && months.length < MONTHS.length
   const defaultIso = countries[0]?.iso3 ?? ''
   const activeCount =
     goods.length +
-    (isCustomMonths ? 1 : 0) +
+    (isCustomPeriod ? 1 : 0) +
     (flow !== 'import' ? 1 : 0) +
     (showAllPartners ? 1 : 0) +
     (countryIso !== defaultIso ? 1 : 0)
@@ -453,7 +504,11 @@ export function PerformanceFilterCard({
         <CommodityField value={goods} onChange={onGoods} />
       </div>
       <div className="trends-perf-field trends-perf-field--period">
-        <PeriodField value={months} onChange={onMonths} />
+        {horizon === '7y' ? (
+          <PeriodField items={RECENT_YEARS} allLabel="همه سال‌ها" ariaListLabel="انتخاب سال" value={years} onChange={onYears} />
+        ) : (
+          <PeriodField items={MONTHS} allLabel="همه ماه‌ها" ariaListLabel="انتخاب ماه" value={months} onChange={onMonths} />
+        )}
       </div>
       <div className="trends-filter-segs">
         <SwitchField ariaLabel="جریان تجارت" value={flow} options={FLOW_OPTIONS} onChange={onFlow} />
@@ -514,3 +569,4 @@ export function PerformanceFilterCard({
     </section>
   )
 }
+

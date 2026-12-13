@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ArrowDown, ArrowUp, MousePointerClick, PieChart, X } from 'lucide-react'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
-import type { CountrySummary, TradeFlow } from '../../data/tradeFlows'
+import type { CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd, formatWeight } from './trendsFormat'
 import { MonthlyTrendCard, usePlotWidth } from './TrendsCharts'
@@ -750,6 +750,7 @@ export function TradePerformanceView({
   country,
   byIso,
   flow,
+  horizon = '12m',
   commodityLabel,
   monthlySeries,
   highlightMonthIndex = null,
@@ -762,6 +763,7 @@ export function TradePerformanceView({
   country: CountrySummary
   byIso: Record<string, CountrySummary>
   flow: TradeFlow
+  horizon?: TradeTimeHorizon
   commodityLabel: string
   monthlySeries: MonthlyPoint[]
   highlightMonthIndex?: number | null
@@ -953,6 +955,7 @@ export function TradePerformanceView({
       view={view}
       onView={onView}
       flow={flow}
+      horizon={horizon}
       country={country}
       byIso={byIso}
       visiblePartners={visiblePartners}
@@ -965,6 +968,7 @@ export function TradePerformanceView({
           series={monthlySeries}
           basis="value"
           flow={flow}
+          horizon={horizon}
           commodityLabel={commodityLabel}
           scopeLabel={country.nameFa}
           highlightMonthIndex={highlightMonthIndex}

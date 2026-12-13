@@ -348,17 +348,16 @@ export const routes: AppRoute[] = [
   },
   {
     id: 'data-graph',
-    path: '/data/graph',
+    path: '/knowledge-base/graph',
     label: 'گراف دانش',
     icon: Network,
-    domain: 'data',
+    domain: 'utility',
     status: 'available',
-    hidden: true,
     question: 'موجودیت‌های زنجیره تأمین چگونه به هم مرتبط‌اند؟',
-    description: 'ساختار تعریف‌شده ۱۲ نوع گره و روابط میان آن‌ها؛ منتقل‌شده به پایگاه دانش.',
+    description: 'نگاشت ۱۲ موجودیت در ۳ حوزه داده‌های پایه، تجارت و تحلیل، و حمل‌ونقل دریایی؛ با کلیک روی هر گره، پیوندهای مرتبط برجسته می‌شوند.',
     scope: ['۱۲ نوع گره و ۲۵ نوع رابطه', 'جستجو و تمرکز روی یک گره', 'فهرست دسترس‌پذیر موجودیت‌ها و روابط'],
     spec: '§۹.۱',
-    legacy: [{ label: 'برنامه‌ریزی و اقدام › پایگاه دانش', path: '/knowledge-base' }],
+    legacy: [{ label: 'برنامه‌ریزی و اقدام › پایگاه دانش › گراف دانش', path: '/knowledge-base/graph' }],
   },
   // ── Planning & Actions
   ...planning,
@@ -370,6 +369,7 @@ export const routes: AppRoute[] = [
     icon: BookOpen,
     domain: 'utility',
     status: 'available',
+    hidden: true,
     question: 'موجودیت‌های زنجیره تأمین و داده‌های سامانه چگونه به هم مرتبط‌اند؟',
     description: 'معماری گراف دانش زنجیره تأمین شامل ۱۲ نوع موجودیت در ۳ حوزه داده‌های پایه، تجارت و تحلیل، و حمل‌ونقل دریایی.',
     scope: ['۳ حوزه داده‌ای و ۱۲ نوع گره', '۲۵ رابطه جهت‌دار با نمای تعاملی', 'بررسی دقیق جزئیات و پیوندهای هر موجودیت'],
@@ -536,7 +536,7 @@ export const navTree: NavSectionDef[] = [
       // «بهینه‌سازی» is off the menu for now (owner); the page stays reachable through search
       // /planning/actions/ACT-… keeps «اقدام‌ها» active
       { kind: 'route', route: 'planning-actions', matchPrefix: '/planning/actions' },
-      { kind: 'route', route: 'knowledge-base' },
+      { kind: 'group', key: 'knowledge-base', label: 'پایگاه دانش', icon: BookOpen, children: ['data-graph'] },
     ],
   },
 ]
