@@ -332,8 +332,9 @@ export function ChokepointsPieSection({
     }
   }, [otherPinned])
 
-  const visibleRows = items.slice(0, 8)
-  const hiddenItems = items.slice(8)
+  const hasOther = items.length > 8
+  const visibleRows = hasOther ? items.slice(0, 7) : items
+  const hiddenItems = hasOther ? items.slice(7) : []
   const hiddenVal = hiddenItems.reduce((sum, x) => sum + x.value, 0)
   const hiddenShare = hiddenItems.reduce((sum, x) => sum + x.share, 0)
 

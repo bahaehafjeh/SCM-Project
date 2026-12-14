@@ -17,7 +17,7 @@ import { MapFooter } from './MapFooter'
 import { buildRoutesCards } from './RoutesCards'
 import { RoutesTable } from './RoutesTable'
 import type { TableTab } from './RoutesTable'
-import { fa, gregorianMonth } from './format'
+import { fa, gregorianMonth, persianMonth } from './format'
 import '../../components/ui/chart.css'
 import '../../components/overview/overview.css'
 import '../../components/overview/alerts-flow.css'
@@ -154,6 +154,47 @@ export function RoutesPage() {
     [set, mapFailed],
   )
   const removals = noResult ? removalsOf(s) : []
+  const emptyOverlay = noResult ? (
+    <div className="rempty-backdrop" role="dialog" aria-modal="true" aria-labelledby="rempty-title">
+      <div className="rempty">
+        <span className="rempty__icon" aria-hidden="true">
+          <MapPinOff size={22} />
+        </span>
+        <strong id="rempty-title">با این فیلترها مسیری نیست</strong>
+        <p>هیچ مسیر نمونه‌ای هم‌زمان با {removals.map((r) => `«${r.label}»`).join(' و ')} جور نیست.</p>
+        <div className="rempty__actions">
+          {removals.map((r) => (
+            <button key={r.label} type="button" className="abtn abtn--secondary abtn--sm" onClick={() => set(r.patch)} disabled={r.n === 0}>
+              حذف «{r.label}» · {fa(r.n)} مسیر
+            </button>
+          ))}
+          <button
+            type="button"
+            className="abtn abtn--primary abtn--sm"
+            onClick={() =>
+              set({
+                goods: [],
+                origin: [],
+                dest: [],
+                mode: [],
+                lp: [],
+                up: [],
+                via: [],
+                q: null,
+                form: [],
+                iran: false,
+                from: MONTHS[0],
+                to: MONTHS[MONTHS.length - 1],
+                month: null,
+              })
+            }
+          >
+            پاک کردن همه
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null
 
   const { sideCards, bottomCards, bottomMode } = buildRoutesCards({
     s,
@@ -212,6 +253,7 @@ export function RoutesPage() {
             onCountry={onTableCountry}
             onGood={onTableGood}
           />
+          {emptyOverlay}
         </section>
       ) : (
         <section className="routes-canvas" aria-label="نقشه مسیرها">
@@ -247,28 +289,6 @@ export function RoutesPage() {
                   </div>
 
                   {s.iran && <div className="routes-iran-badge">فقط تجارت‌هایی که مقصدشان بندرهای ایران است</div>}
-
-                  {noResult && (
-                    <div className="rempty" role="status">
-                      <MapPinOff size={24} aria-hidden="true" />
-                      <strong>با این فیلترها مسیری نیست</strong>
-                      <p>هیچ مسیر نمونه‌ای هم‌زمان با {removals.map((r) => `«${r.label}»`).join(' و ')} جور نیست.</p>
-                      <div className="rempty__actions">
-                        {removals.map((r) => (
-                          <button key={r.label} type="button" className="abtn abtn--secondary abtn--sm" onClick={() => set(r.patch)} disabled={r.n === 0}>
-                            حذف «{r.label}» · {fa(r.n)} مسیر
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          className="ov-link"
-                          onClick={() => set({ goods: [], origin: [], dest: [], mode: [], lp: [], up: [], via: [], q: null, form: [], iran: false })}
-                        >
-                          پاک کردن همهٔ فیلترها
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </MapView>
@@ -293,6 +313,7 @@ export function RoutesPage() {
               {bottomCards && <div className={`routes-float-bottom is-${bottomMode}`}>{bottomCards}</div>}
             </div>
           </div>
+          {emptyOverlay}
         </section>
       )}
 
@@ -315,6 +336,9 @@ function removalsOf(s: RoutesState): { label: string; patch: Partial<RoutesState
   if (s.up.length) out.push({ label: 'بندر تخلیه', patch: { up: [] } })
   if (s.q) out.push({ label: `چارک ${fa(s.q)}`, patch: { q: null } })
   if (s.form.length) out.push({ label: 'شکل محموله', patch: { form: [] } })
+  if (s.month) out.push({ label: `ماه: ${persianMonth(s.month)}`, patch: { month: null } })
+  else if (s.from !== MONTHS[0] || s.to !== MONTHS[MONTHS.length - 1])
+    out.push({ label: 'بازهٔ زمانی', patch: { from: MONTHS[0], to: MONTHS[MONTHS.length - 1] } })
   if (s.iran) out.push({ label: 'به سمت ایران', patch: { iran: false } })
   return out.map((x) => ({ ...x, n: filterRoutes({ ...s, ...x.patch }).length }))
 }

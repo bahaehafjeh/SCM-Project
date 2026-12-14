@@ -48,7 +48,7 @@ export function MapFooter({
                       onChange={(e) => onLayers(e.target.checked ? [...layers, l.key] : layers.filter((x) => x !== l.key))}
                     />
                     <span className="rcheck__box" aria-hidden="true">
-                      {checked && <Check size={11} strokeWidth={2.75} />}
+                      {checked && <Check size={10} strokeWidth={3} />}
                     </span>
                     <span className="rcheck__lbl">{l.label}</span>
                   </label>

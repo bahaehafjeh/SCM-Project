@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
-import { COUNTRY_FA, FORMS, GOODS, MODE_LABEL, MONTHS, TOTAL_MONTHLY, chokepointById, routeById } from '../../data/routes'
+import { COUNTRY_FA, MODE_LABEL, MONTHS, TOTAL_MONTHLY, chokepointById, routeById } from '../../data/routes'
 import type { Chokepoint, Month, TradeRoute } from '../../data/routes'
 import {
   LAST_COMPLETE,
@@ -39,7 +39,6 @@ import {
   totalsOf,
 } from '../../lib/routes/metrics'
 import type { Filters, Level } from '../../lib/routes/metrics'
-import { FORM_SLUG, GOOD_SLUG } from '../../lib/routes/url'
 import type { RoutesState } from '../../lib/routes/url'
 import { fa, fa1, fa2, km, money, persianMonth } from './format'
 import { ChokepointsPieSection, RoutesInfoTip, TransitMonthlyCard } from './RoutesCharts'
@@ -167,8 +166,6 @@ function OverviewSideStack({
   fromRoutes,
   routes,
   f,
-  onFilterOrigin,
-  onFilterDest,
 }: {
   monthlySeries: number[]
   selectedMonth: Month | null
@@ -178,8 +175,6 @@ function OverviewSideStack({
   fromRoutes: boolean
   routes: TradeRoute[]
   f: Filters
-  onFilterOrigin: (iso: string) => void
-  onFilterDest: (iso: string) => void
 }) {
   const [activeTab, setActiveTab] = useState<'monthly' | 'countries' | null>(null)
 
@@ -231,12 +226,7 @@ function OverviewSideStack({
               infoText="ارزش عبوری و کل تجارت بر اساس ۱۲ ماه منتهی به آوریل ۲۰۲۶ (ماه پایانی ناقص با خط‌چین)."
             />
           ) : (
-            <OverviewCountriesCard
-              routes={routes}
-              f={f}
-              onFilterOrigin={onFilterOrigin}
-              onFilterDest={onFilterDest}
-            />
+            <OverviewCountriesCard routes={routes} f={f} />
           )}
         </div>
       )}
@@ -247,13 +237,9 @@ function OverviewSideStack({
 function OverviewCountriesCard({
   routes,
   f,
-  onFilterOrigin,
-  onFilterDest,
 }: {
   routes: TradeRoute[]
   f: Filters
-  onFilterOrigin: (iso: string) => void
-  onFilterDest: (iso: string) => void
 }) {
   const [role, setRole] = useState<'dest' | 'origin'>('dest')
   const rows = countriesOf(routes, f, role === 'dest' ? 'destCountry' : 'originCountry').slice(0, 5)
@@ -278,26 +264,15 @@ function OverviewCountriesCard({
 
       {rows.length > 0 ? (
         <ul className="routes-bar-list">
-          {rows.map((r) => {
-            const isActive = role === 'dest' ? f.dest.includes(r.key) : f.origin.includes(r.key)
-            return (
-              <li key={r.key}>
-                <button
-                  type="button"
-                  className={`routes-bar-row ${isActive ? 'is-active' : ''}`}
-                  aria-pressed={isActive}
-                  onClick={() => (role === 'dest' ? onFilterDest(r.key) : onFilterOrigin(r.key))}
-                  title={isActive ? 'برداشتن فیلتر این کشور' : 'فیلتر روی این کشور'}
-                >
-                  <span className="routes-bar-row__name">{r.label}</span>
-                  <span className="routes-bar-row__track" aria-hidden="true">
-                    <span className="routes-bar-row__fill routes-bar-row__fill--slate" style={{ width: `${Math.max(8, (r.value / max) * 100)}%` }} />
-                  </span>
-                  <span className="routes-bar-row__val">{money(r.value)}</span>
-                </button>
-              </li>
-            )
-          })}
+          {rows.map((r) => (
+            <li key={r.key} className="routes-bar-row">
+              <span className="routes-bar-row__name">{r.label}</span>
+              <span className="routes-bar-row__track" aria-hidden="true">
+                <span className="routes-bar-row__fill routes-bar-row__fill--slate" style={{ width: `${Math.max(8, (r.value / max) * 100)}%` }} />
+              </span>
+              <span className="routes-bar-row__val">{money(r.value)}</span>
+            </li>
+          ))}
         </ul>
       ) : (
         <p className="routes-card-note">داده‌ای با فیلترهای فعلی برای نمایش وجود ندارد.</p>
@@ -310,12 +285,10 @@ function HeroInsightsDropdown({
   iran,
   big,
   notes,
-  onSelectCp,
 }: {
   iran: boolean
   big?: { cp: Chokepoint; value: number; share: number }
   notes: ReturnType<typeof insights>
-  onSelectCp: (id: string) => void
 }) {
   const [open, setOpen] = useState(false)
 
@@ -336,70 +309,27 @@ function HeroInsightsDropdown({
       {open && (
         <div className="routes-insights-body">
           {iran && big && big.share > 60 && (
-            <button
-              type="button"
-              className="routes-alert-box routes-alert-box--btn"
-              onClick={() => onSelectCp(big.cp.id)}
-              title={`مشاهده جزئیات ${big.cp.name}`}
-            >
+            <div className="routes-alert-box">
               <span className="rinsights__icon is-info" aria-hidden="true">
                 <AlertTriangle size={14} />
               </span>
               <span className="routes-alert-box__text">
                 {pct(big.share)} واردات دریایی به بنادر ایران از {big.cp.short === 'هرمز' ? 'تنگهٔ هرمز' : big.cp.name} می‌گذرد.
               </span>
-            </button>
+            </div>
           )}
 
           {notes.length > 0 ? (
             <ul className="routes-insight-list">
               {notes.map((n) => (
                 <li key={n.kind} className="routes-insight-item">
-                  {n.cps && n.cps.length > 1 ? (
-                    <>
-                      <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
-                        {n.tone === 'up' ? <TrendingUp size={14} /> : n.tone === 'down' ? <TrendingDown size={14} /> : <Info size={14} />}
-                      </span>
-                      <div className="routes-insight-item__body">
-                        <strong>{n.main}</strong>
-                        <span className="routes-insight-links">
-                          {n.cps.map((c, idx) => (
-                            <span key={c.id}>
-                              {idx > 0 && '، '}
-                              <button type="button" className="routes-insight-link" onClick={() => onSelectCp(c.id)}>
-                                {c.short}
-                              </button>
-                            </span>
-                          ))}
-                        </span>
-                      </div>
-                    </>
-                  ) : n.cp ? (
-                    <button
-                      type="button"
-                      className="routes-insight-btn"
-                      onClick={() => onSelectCp(n.cp!.id)}
-                      title={`مشاهده جزئیات ${n.cp.name}`}
-                    >
-                      <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
-                        {n.tone === 'up' ? <TrendingUp size={14} /> : n.tone === 'down' ? <TrendingDown size={14} /> : <Info size={14} />}
-                      </span>
-                      <span className="routes-insight-item__body">
-                        <strong>{n.main}</strong>
-                        <span>{n.sub}</span>
-                      </span>
-                    </button>
-                  ) : (
-                    <>
-                      <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
-                        {n.tone === 'up' ? <TrendingUp size={14} /> : n.tone === 'down' ? <TrendingDown size={14} /> : <Info size={14} />}
-                      </span>
-                      <div className="routes-insight-item__body">
-                        <strong>{n.main}</strong>
-                        <span>{n.sub}</span>
-                      </div>
-                    </>
-                  )}
+                  <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
+                    {n.tone === 'up' ? <TrendingUp size={14} /> : n.tone === 'down' ? <TrendingDown size={14} /> : <Info size={14} />}
+                  </span>
+                  <div className="routes-insight-item__body">
+                    <strong>{n.main}</strong>
+                    <span>{n.sub}</span>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -493,12 +423,7 @@ function buildOverviewCards(p: PanelProps) {
           onSelectCp={(id) => p.select({ cp: id, route: null })}
         />
 
-        <HeroInsightsDropdown
-          iran={p.s.iran}
-          big={big}
-          notes={notes}
-          onSelectCp={(id) => p.select({ cp: id, route: null })}
-        />
+        <HeroInsightsDropdown iran={p.s.iran} big={big} notes={notes} />
       </section>
 
       <OverviewSideStack
@@ -510,8 +435,6 @@ function buildOverviewCards(p: PanelProps) {
         fromRoutes={fromRoutes}
         routes={routes}
         f={p.f}
-        onFilterOrigin={(c) => p.set({ origin: p.s.origin.length === 1 && p.s.origin[0] === c ? [] : [c] })}
-        onFilterDest={(c) => p.set({ dest: p.s.dest.length === 1 && p.s.dest[0] === c ? [] : [c] })}
       />
     </>
   )
@@ -526,18 +449,12 @@ function ChokepointCountriesSection({
   bd,
   fromRoutes,
   periodScale,
-  onFilterOrigin,
-  onFilterDest,
-  onFilterGood,
 }: {
   through: TradeRoute[]
   f: Filters
   bd: ReturnType<typeof breakdownOf>
   fromRoutes: boolean
   periodScale: number
-  onFilterOrigin: (iso: string) => void
-  onFilterDest: (iso: string) => void
-  onFilterGood: (slug: string) => void
 }) {
   const [mode, setMode] = useState<'dest' | 'origin' | 'goods'>('origin')
 
@@ -556,15 +473,6 @@ function ChokepointCountriesSection({
 
   const rows = (mode === 'origin' ? originRows : mode === 'dest' ? destRows : goodRows).slice(0, 5)
   const max = Math.max(1e-9, ...rows.map((r) => r.value))
-
-  const handleClick = (key: string) => {
-    if (mode === 'origin') onFilterOrigin(key)
-    else if (mode === 'dest') onFilterDest(key)
-    else {
-      const slug = GOOD_SLUG[key as (typeof GOODS)[number]]
-      if (slug) onFilterGood(slug)
-    }
-  }
 
   return (
     <div className="routes-cp-countries">
@@ -590,32 +498,15 @@ function ChokepointCountriesSection({
 
       {rows.length > 0 ? (
         <ul className="routes-bar-list">
-          {rows.map((r) => {
-            const slug = mode === 'goods' ? GOOD_SLUG[r.key as (typeof GOODS)[number]] : undefined
-            const isActive =
-              mode === 'origin'
-                ? f.origin.includes(r.key)
-                : mode === 'dest'
-                  ? f.dest.includes(r.key)
-                  : !!(slug && f.goods.includes(slug))
-            return (
-              <li key={r.key}>
-                <button
-                  type="button"
-                  className={`routes-bar-row ${isActive ? 'is-active' : ''}`}
-                  aria-pressed={isActive}
-                  onClick={() => handleClick(r.key)}
-                  title={isActive ? 'برداشتن فیلتر این مورد' : 'فیلتر روی این مورد'}
-                >
-                  <span className="routes-bar-row__name">{r.label}</span>
-                  <span className="routes-bar-row__track" aria-hidden="true">
-                    <span className="routes-bar-row__fill" style={{ width: `${Math.max(8, (r.value / max) * 100)}%` }} />
-                  </span>
-                  <span className="routes-bar-row__val">{money(r.value)}</span>
-                </button>
-              </li>
-            )
-          })}
+          {rows.map((r) => (
+            <li key={r.key} className="routes-bar-row">
+              <span className="routes-bar-row__name">{r.label}</span>
+              <span className="routes-bar-row__track" aria-hidden="true">
+                <span className="routes-bar-row__fill" style={{ width: `${Math.max(8, (r.value / max) * 100)}%` }} />
+              </span>
+              <span className="routes-bar-row__val">{money(r.value)}</span>
+            </li>
+          ))}
         </ul>
       ) : (
         <p className="routes-card-note">داده‌ای با فیلترهای فعلی برای نمایش وجود ندارد.</p>
@@ -926,9 +817,6 @@ function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
           bd={bd}
           fromRoutes={fromRoutes}
           periodScale={periodScale}
-          onFilterOrigin={(c) => p.set({ origin: p.s.origin.length === 1 && p.s.origin[0] === c ? [] : [c] })}
-          onFilterDest={(c) => p.set({ dest: p.s.dest.length === 1 && p.s.dest[0] === c ? [] : [c] })}
-          onFilterGood={(slug) => p.set({ goods: p.s.goods.length === 1 && p.s.goods[0] === slug ? [] : [slug] })}
         />
       </section>
 
@@ -958,37 +846,24 @@ function RouteVoyageAndCountriesCard({
   value,
   originName,
   destName,
-  f,
   onSelectCp,
-  onFilterOrigin,
-  onFilterDest,
-  onFilterLoadPort,
-  onFilterUnloadPort,
 }: {
   r: TradeRoute
   cpIds: string[]
   value: number
   originName: string
   destName: string
-  f: Filters
   onSelectCp: (id: string) => void
-  onFilterOrigin: (iso: string) => void
-  onFilterDest: (iso: string) => void
-  onFilterLoadPort: (portId: string) => void
-  onFilterUnloadPort: (portId: string) => void
 }) {
   const [role, setRole] = useState<'dest' | 'origin'>('dest')
   const activeCountry = role === 'dest' ? destName : originName
-  const countryFiltered = role === 'dest' ? f.dest.includes(r.destCountry) : f.origin.includes(r.originCountry)
-  const lpActive = f.lp.includes(r.from.id)
-  const upActive = f.up.includes(r.to.id)
 
   return (
     <section className="routes-glass-card routes-voyage-card" aria-label="مسیر و گلوگاه‌های کاندید عبوری">
       <header className="routes-card-head">
         <div className="routes-card-head__text">
           <h3 className="routes-card-title">مسیر و گلوگاه‌های کاندید عبوری</h3>
-          <p className="routes-card-sub">ترتیب عبور، امتیاز مواجهه و کلیک برای مشاهده گلوگاه یا فیلتر بندر</p>
+          <p className="routes-card-sub">ترتیب عبور و امتیاز مواجهه گلوگاه‌ها</p>
         </div>
       </header>
 
@@ -1001,27 +876,19 @@ function RouteVoyageAndCountriesCard({
       </div>
 
       <ol className="routes-vtimeline">
-        <li className="routes-vtimeline__stop">
-          <button
-            type="button"
-            className={`routes-vtimeline__cp routes-vtimeline__port-btn ${lpActive ? 'is-active' : ''}`}
-            title={`${r.from.name} · ${r.from.code} — کلیک برای فیلتر بندر بارگیری`}
-            aria-pressed={lpActive}
-            onClick={() => onFilterLoadPort(r.from.id)}
-          >
-            <span className="routes-vtimeline__rail" aria-hidden="true">
-              <span className="routes-vtimeline__port-icon">
-                <Anchor size={11} />
-              </span>
+        <li className="routes-vtimeline__stop routes-vtimeline__stop--port">
+          <span className="routes-vtimeline__rail" aria-hidden="true">
+            <span className="routes-vtimeline__port-icon">
+              <Anchor size={11} />
             </span>
-            <span className="routes-vtimeline__port-row">
-              <span className="routes-vtimeline__label">
-                <strong className="routes-vtimeline__name">{short(r.from.name)}</strong>
-                <span className="routes-vtimeline__sub"> ({originName})</span>
-              </span>
-              <span className="routes-vtimeline__tag">مبدأ</span>
+          </span>
+          <span className="routes-vtimeline__port-row">
+            <span className="routes-vtimeline__label">
+              <strong className="routes-vtimeline__name">{short(r.from.name)}</strong>
+              <span className="routes-vtimeline__sub"> ({originName})</span>
             </span>
-          </button>
+            <span className="routes-vtimeline__tag">مبدأ</span>
+          </span>
         </li>
 
         {cpIds.length > 0 ? (
@@ -1054,27 +921,19 @@ function RouteVoyageAndCountriesCard({
           </li>
         )}
 
-        <li className="routes-vtimeline__stop">
-          <button
-            type="button"
-            className={`routes-vtimeline__cp routes-vtimeline__port-btn ${upActive ? 'is-active' : ''}`}
-            title={`${r.to.name} · ${r.to.code} — کلیک برای فیلتر بندر تخلیه`}
-            aria-pressed={upActive}
-            onClick={() => onFilterUnloadPort(r.to.id)}
-          >
-            <span className="routes-vtimeline__rail" aria-hidden="true">
-              <span className="routes-vtimeline__port-icon is-dest">
-                <Anchor size={11} />
-              </span>
+        <li className="routes-vtimeline__stop routes-vtimeline__stop--port">
+          <span className="routes-vtimeline__rail" aria-hidden="true">
+            <span className="routes-vtimeline__port-icon is-dest">
+              <Anchor size={11} />
             </span>
-            <span className="routes-vtimeline__port-row">
-              <span className="routes-vtimeline__label">
-                <strong className="routes-vtimeline__name">{short(r.to.name)}</strong>
-                <span className="routes-vtimeline__sub"> ({destName})</span>
-              </span>
-              <span className="routes-vtimeline__tag">مقصد</span>
+          </span>
+          <span className="routes-vtimeline__port-row">
+            <span className="routes-vtimeline__label">
+              <strong className="routes-vtimeline__name">{short(r.to.name)}</strong>
+              <span className="routes-vtimeline__sub"> ({destName})</span>
             </span>
-          </button>
+            <span className="routes-vtimeline__tag">مقصد</span>
+          </span>
         </li>
       </ol>
 
@@ -1091,16 +950,10 @@ function RouteVoyageAndCountriesCard({
           </div>
         </div>
 
-        <button
-          type="button"
-          className={`routes-country-kv-row ${countryFiltered ? 'is-active' : ''}`}
-          aria-pressed={countryFiltered}
-          onClick={() => (role === 'dest' ? onFilterDest(r.destCountry) : onFilterOrigin(r.originCountry))}
-          title={countryFiltered ? 'برداشتن فیلتر این کشور' : 'فیلتر روی این کشور'}
-        >
+        <div className="routes-country-kv-row">
           <span className="routes-country-kv-row__name">{activeCountry}</span>
           <span className="routes-country-kv-row__val">{money(value)}</span>
-        </button>
+        </div>
       </div>
     </section>
   )
@@ -1168,12 +1021,7 @@ function RouteSideStack({
               value={value}
               originName={originName}
               destName={destName}
-              f={p.f}
               onSelectCp={(id) => p.select({ cp: id, route: null })}
-              onFilterOrigin={(iso) => p.set({ origin: p.s.origin.length === 1 && p.s.origin[0] === iso ? [] : [iso] })}
-              onFilterDest={(iso) => p.set({ dest: p.s.dest.length === 1 && p.s.dest[0] === iso ? [] : [iso] })}
-              onFilterLoadPort={(id) => p.set({ lp: p.s.lp.length === 1 && p.s.lp[0] === id ? [] : [id] })}
-              onFilterUnloadPort={(id) => p.set({ up: p.s.up.length === 1 && p.s.up[0] === id ? [] : [id] })}
             />
           )}
         </div>
@@ -1190,11 +1038,10 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
   const originName = COUNTRY_FA[r.originCountry] ?? r.originCountry
   const destName = COUNTRY_FA[r.destCountry] ?? r.destCountry
   const activeGoods = keptGoods(r, p.f)
-  const uniqueGoods = [...new Set(r.goods.map((g) => g.name))]
-  const uniqueForms = [...new Set(r.goods.map((g) => g.form))]
-  const vesselPatterns = uniq((activeGoods.length ? activeGoods : r.goods).map((g) => g.vessel))
-
-  const toggleVal = (cur: string[], val: string) => (cur.length === 1 && cur[0] === val ? [] : [val])
+  const shownGoods = activeGoods.length ? activeGoods : r.goods
+  const uniqueGoods = uniq(shownGoods.map((g) => g.name))
+  const uniqueForms = uniq(shownGoods.map((g) => g.form))
+  const vesselPatterns = uniq(shownGoods.map((g) => g.vessel))
 
   const sideCards = (
     <>
@@ -1252,93 +1099,31 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
           <div className="routes-specs-rows routes-specs-rows--route">
             <div>
               <span>کشور مبدأ</span>
-              <strong>
-                <button
-                  type="button"
-                  className={`routes-spec-link ${p.s.origin.includes(r.originCountry) ? 'is-active' : ''}`}
-                  onClick={() => p.set({ origin: toggleVal(p.s.origin, r.originCountry) })}
-                  title="فیلتر روی کشور مبدأ"
-                >
-                  {originName}
-                </button>
-              </strong>
+              <strong>{originName}</strong>
             </div>
             <div>
               <span>کشور مقصد</span>
-              <strong>
-                <button
-                  type="button"
-                  className={`routes-spec-link ${p.s.dest.includes(r.destCountry) ? 'is-active' : ''}`}
-                  onClick={() => p.set({ dest: toggleVal(p.s.dest, r.destCountry) })}
-                  title="فیلتر روی کشور مقصد"
-                >
-                  {destName}
-                </button>
-              </strong>
+              <strong>{destName}</strong>
             </div>
             <div>
               <span>بندر بارگیری</span>
               <strong>
-                <button
-                  type="button"
-                  className={`routes-spec-link ${p.s.lp.includes(r.from.id) ? 'is-active' : ''}`}
-                  onClick={() => p.set({ lp: toggleVal(p.s.lp, r.from.id) })}
-                  title="فیلتر روی بندر بارگیری"
-                >
-                  {short(r.from.name)} <span dir="ltr">({r.from.code})</span>
-                </button>
+                {short(r.from.name)} <span dir="ltr">({r.from.code})</span>
               </strong>
             </div>
             <div>
               <span>بندر تخلیه</span>
               <strong>
-                <button
-                  type="button"
-                  className={`routes-spec-link ${p.s.up.includes(r.to.id) ? 'is-active' : ''}`}
-                  onClick={() => p.set({ up: toggleVal(p.s.up, r.to.id) })}
-                  title="فیلتر روی بندر تخلیه"
-                >
-                  {short(r.to.name)} <span dir="ltr">({r.to.code})</span>
-                </button>
+                {short(r.to.name)} <span dir="ltr">({r.to.code})</span>
               </strong>
             </div>
             <div>
               <span>روش حمل</span>
-              <strong>
-                <button
-                  type="button"
-                  className={`routes-spec-link ${p.s.mode.includes(r.mode) ? 'is-active' : ''}`}
-                  onClick={() => p.set({ mode: p.s.mode.length === 1 && p.s.mode[0] === r.mode ? [] : [r.mode] })}
-                  title="فیلتر روی روش حمل"
-                >
-                  {r.modeEstimated ? `احتمالاً ${MODE_LABEL[r.mode]}` : MODE_LABEL[r.mode]}
-                </button>
-              </strong>
+              <strong>{r.modeEstimated ? `احتمالاً ${MODE_LABEL[r.mode]}` : MODE_LABEL[r.mode]}</strong>
             </div>
             <div>
               <span>شکل محموله</span>
-              <strong>
-                {uniqueForms.map((formName, i) => {
-                  const slug = FORM_SLUG[formName as (typeof FORMS)[number]]
-                  return (
-                    <span key={formName}>
-                      {i > 0 && '، '}
-                      {slug ? (
-                        <button
-                          type="button"
-                          className={`routes-spec-link ${p.s.form.includes(slug) ? 'is-active' : ''}`}
-                          onClick={() => p.set({ form: toggleVal(p.s.form, slug) })}
-                          title="فیلتر روی شکل محموله"
-                        >
-                          {formName}
-                        </button>
-                      ) : (
-                        formName
-                      )}
-                    </span>
-                  )
-                })}
-              </strong>
+              <strong>{uniqueForms}</strong>
             </div>
             <div>
               <span>الگوی شناور</span>
@@ -1346,28 +1131,7 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
             </div>
             <div>
               <span>کالاها</span>
-              <strong>
-                {uniqueGoods.map((gName, i) => {
-                  const slug = GOOD_SLUG[gName as (typeof GOODS)[number]]
-                  return (
-                    <span key={gName}>
-                      {i > 0 && '، '}
-                      {slug ? (
-                        <button
-                          type="button"
-                          className={`routes-spec-link ${p.s.goods.includes(slug) ? 'is-active' : ''}`}
-                          onClick={() => p.set({ goods: toggleVal(p.s.goods, slug) })}
-                          title="فیلتر روی این کالا"
-                        >
-                          {gName}
-                        </button>
-                      ) : (
-                        gName
-                      )}
-                    </span>
-                  )
-                })}
-              </strong>
+              <strong>{uniqueGoods}</strong>
             </div>
           </div>
         </div>

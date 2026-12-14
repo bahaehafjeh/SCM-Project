@@ -191,7 +191,7 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
       disabled={!anyActive}
       onClick={() => set({ goods: [], origin: [], dest: [], mode: [], from: MONTHS[0], to: LAST, month: null, lp: [], up: [], via: [], q: null, form: [] })}
     >
-      پاک کردن فیلترها
+      پاک کردن همه
     </button>
   )
 
