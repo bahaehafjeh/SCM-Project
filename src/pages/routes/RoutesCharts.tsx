@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { MONTHS } from '../../data/routes'
 import type { Month } from '../../data/routes'
@@ -29,6 +29,7 @@ export function TransitMonthlyCard({
   subtitle,
   values,
   selectedMonth,
+  activeMonths,
   onSelectMonth,
   tone = 'orange',
   infoText,
@@ -38,6 +39,7 @@ export function TransitMonthlyCard({
   subtitle: string
   values: number[]
   selectedMonth: Month | null
+  activeMonths?: number[]
   onSelectMonth: (m: Month | null) => void
   tone?: 'orange' | 'blue'
   infoText?: string
@@ -92,6 +94,9 @@ export function TransitMonthlyCard({
 
   const selectedIdx = selectedMonth ? MONTHS.indexOf(selectedMonth) : -1
   const activeIdx = hoverIdx ?? (selectedIdx >= 0 ? selectedIdx : null)
+  const hasRangeFilter = !!activeMonths && activeMonths.length > 0 && activeMonths.length < MONTHS.length
+  const rangeStart = hasRangeFilter ? Math.min(...activeMonths) : 0
+  const rangeEnd = hasRangeFilter ? Math.max(...activeMonths) : MONTHS.length - 1
 
   return (
     <section className="routes-glass-card routes-chart-card" aria-label={title}>
@@ -136,6 +141,18 @@ export function TransitMonthlyCard({
             )
           })}
 
+          {hasRangeFilter && rangeEnd > rangeStart && (
+            <rect
+              x={xAt(rangeStart) - 6}
+              y={padT}
+              width={xAt(rangeEnd) - xAt(rangeStart) + 12}
+              height={h - padT - padB}
+              rx={6}
+              fill={gradTop}
+              fillOpacity="0.08"
+            />
+          )}
+
           {areaPath && <path d={areaPath} fill={`url(#${areaGradId})`} />}
 
           {solidPts && (
@@ -175,6 +192,7 @@ export function TransitMonthlyCard({
           {safeVals.map((v, i) => {
             const m = MONTHS[i]
             const isSel = activeIdx === i
+            const inRange = !hasRangeFilter || activeMonths!.includes(i)
             const incomplete = isIncompleteMonth(m)
             return (
               <g key={m} style={{ cursor: 'pointer' }} onClick={() => onSelectMonth(selectedMonth === m ? null : m)}>
@@ -185,12 +203,13 @@ export function TransitMonthlyCard({
                   fill={isSel ? strokeColor : incomplete ? 'var(--color-muted)' : 'var(--color-card)'}
                   stroke={isSel ? 'var(--color-card)' : strokeColor}
                   strokeWidth={isSel ? 2 : 1.7}
+                  opacity={isSel || inRange ? 1 : 0.35}
                 />
                 <rect
                   x={xAt(i) - 16}
                   y={padT}
                   width={32}
-                  height={h - padT - padB}
+                  height={h - padT}
                   fill="transparent"
                   onMouseEnter={() => setHoverIdx(i)}
                 />
@@ -269,16 +288,49 @@ export function ChokepointsPieSection({
   items,
   hoverCp,
   onHoverCp,
+  onSelectCp,
 }: {
   title: string
   items: ChokepointPieItem[]
   hoverCp: string | null
   onHoverCp: (id: string | null) => void
+  onSelectCp?: (id: string) => void
 }) {
   const [hoverKey, setHoverKey] = useState<string | null>(null)
-  const otherRowRef = useRef<HTMLLIElement>(null)
+  const [otherPinned, setOtherPinned] = useState(false)
+  const otherRowRef = useRef<HTMLButtonElement>(null)
   const donutRowRef = useRef<HTMLDivElement>(null)
+  const otherPopRef = useRef<HTMLDivElement>(null)
+  const closeOtherTimer = useRef<number | null>(null)
   const donutMaskId = useId()
+
+  const clearOtherTimer = () => {
+    if (closeOtherTimer.current !== null) {
+      window.clearTimeout(closeOtherTimer.current)
+      closeOtherTimer.current = null
+    }
+  }
+
+  useEffect(() => () => clearOtherTimer(), [])
+
+  useEffect(() => {
+    if (!otherPinned) return
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!otherRowRef.current?.contains(target) && !otherPopRef.current?.contains(target)) {
+        setOtherPinned(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOtherPinned(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [otherPinned])
 
   const visibleRows = items.slice(0, 8)
   const hiddenItems = items.slice(8)
@@ -311,7 +363,7 @@ export function ChokepointsPieSection({
   ]
 
   const totalVal = slices.reduce((sum, s) => sum + s.value, 0)
-  const activeKey = hoverKey ?? (hoverCp && slices.some((s) => s.key === hoverCp) ? hoverCp : null)
+  const activeKey = hoverKey ?? (otherPinned ? '__other__' : hoverCp && slices.some((s) => s.key === hoverCp) ? hoverCp : null)
   const activeIdx = activeKey ? slices.findIndex((s) => s.key === activeKey) : -1
   const activeSlice = activeIdx >= 0 ? slices[activeIdx] : null
   const summarySlice = activeSlice ?? slices[0] ?? null
@@ -320,14 +372,29 @@ export function ChokepointsPieSection({
   const circ = 2 * Math.PI * donutRadius
   let accOffset = 0
 
+  const handleSliceClick = (sl: (typeof slices)[number]) => {
+    if (sl.cpId) {
+      setOtherPinned(false)
+      setHoverKey(null)
+      onHoverCp(null)
+      onSelectCp?.(sl.cpId)
+    } else if (sl.key === '__other__' && hiddenItems.length > 0) {
+      setOtherPinned((v) => !v)
+    }
+  }
+
   return (
     <div
       className="routes-cp-donut"
       aria-label={title}
       onMouseLeave={() => {
-        setHoverKey(null)
-        onHoverCp(null)
+        clearOtherTimer()
+        closeOtherTimer.current = window.setTimeout(() => {
+          setHoverKey(null)
+          onHoverCp(null)
+        }, 120)
       }}
+      onMouseEnter={clearOtherTimer}
     >
       <div className="routes-dep-box__head">
         <h3 className="routes-dep-box__title">{title}</h3>
@@ -382,10 +449,20 @@ export function ChokepointsPieSection({
                     strokeDashoffset={dashOffset}
                     opacity={isDim ? 0.45 : 1}
                     transform="rotate(-90 58 58)"
+                    role="button"
+                    tabIndex={0}
                     aria-label={`${sl.fullName}، سهم ${fa1(sl.share)} درصد`}
                     onMouseEnter={() => {
+                      clearOtherTimer()
                       setHoverKey(sl.key)
                       onHoverCp(sl.cpId)
+                    }}
+                    onClick={() => handleSliceClick(sl)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        handleSliceClick(sl)
+                      }
                     }}
                   />
                 )
@@ -403,18 +480,23 @@ export function ChokepointsPieSection({
             {slices.map((sl) => {
               const isHov = activeKey === sl.key
               return (
-                <li
-                  key={sl.key}
-                  ref={sl.key === '__other__' ? otherRowRef : undefined}
-                  className={`routes-rank-row ${isHov ? 'is-hover' : ''} ${sl.key === '__other__' ? 'routes-rank-row--other' : ''}`}
-                  onMouseEnter={() => {
-                    setHoverKey(sl.key)
-                    onHoverCp(sl.cpId)
-                  }}
-                >
-                  <span className="routes-rank-row__dot" style={{ background: sl.color }} aria-hidden="true" />
-                  <span className="routes-rank-row__name">{sl.label}</span>
-                  <span className="routes-rank-row__share">{fa1(sl.share)}٪</span>
+                <li key={sl.key}>
+                  <button
+                    ref={sl.key === '__other__' ? otherRowRef : undefined}
+                    type="button"
+                    className={`routes-rank-row ${isHov ? 'is-hover' : ''} ${sl.key === '__other__' ? 'routes-rank-row--other' : ''}`}
+                    title={sl.cpId ? `مشاهده جزئیات ${sl.fullName}` : 'نمایش سایر گلوگاه‌ها'}
+                    onMouseEnter={() => {
+                      clearOtherTimer()
+                      setHoverKey(sl.key)
+                      onHoverCp(sl.cpId)
+                    }}
+                    onClick={() => handleSliceClick(sl)}
+                  >
+                    <span className="routes-rank-row__dot" style={{ background: sl.color }} aria-hidden="true" />
+                    <span className="routes-rank-row__name">{sl.label}</span>
+                    <span className="routes-rank-row__share">{fa1(sl.share)}٪</span>
+                  </button>
                 </li>
               )
             })}
@@ -422,22 +504,44 @@ export function ChokepointsPieSection({
 
           <AnchoredPopoverPortal
             anchorEl={otherRowRef.current ?? donutRowRef.current}
-            open={activeSlice?.key === '__other__' && hiddenItems.length > 0}
+            open={(activeSlice?.key === '__other__' || otherPinned) && hiddenItems.length > 0}
             prefer="top"
             align="end"
             offset={8}
+            popRef={otherPopRef}
             className="routes-page routes-page--glass"
-            interactive={false}
+            interactive
+            onMouseEnter={clearOtherTimer}
+            onMouseLeave={() => {
+              clearOtherTimer()
+              if (!otherPinned) {
+                closeOtherTimer.current = window.setTimeout(() => {
+                  setHoverKey(null)
+                  onHoverCp(null)
+                }, 120)
+              }
+            }}
           >
-            <div className="routes-other-pop chart-tip" role="tooltip" aria-label="جزئیات سایر گلوگاه‌ها">
+            <div className="routes-other-pop chart-tip" role="dialog" aria-label="جزئیات سایر گلوگاه‌ها">
               <p className="chart-tip__label">سایر گلوگاه‌ها ({fa(hiddenItems.length)})</p>
-              <ul className="chart-tip__list">
+              <ul className="chart-tip__list routes-other-pop__list">
                 {hiddenItems.map((cpItem) => (
                   <li key={cpItem.id}>
-                    <span className="chart-tip__name">{cpItem.name}</span>
-                    <span className="chart-tip__value">
-                      {fa1(cpItem.share)}٪ · {fa1(cpItem.value)} م‌د
-                    </span>
+                    <button
+                      type="button"
+                      className="routes-other-pop__btn"
+                      onClick={() => {
+                        setOtherPinned(false)
+                        setHoverKey(null)
+                        onHoverCp(null)
+                        onSelectCp?.(cpItem.id)
+                      }}
+                    >
+                      <span className="chart-tip__name">{cpItem.name}</span>
+                      <span className="chart-tip__value">
+                        {fa1(cpItem.share)}٪ · {fa1(cpItem.value)} م‌د
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>

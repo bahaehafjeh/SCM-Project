@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
-import { CHOKEPOINTS, COUNTRY_FA, MODE_LABEL, MONTHS, chokepointById } from '../../data/routes'
+import { CHOKEPOINTS, COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, chokepointById } from '../../data/routes'
 import type { TradeRoute } from '../../data/routes'
-import { LEVEL_LABEL, cpValue, dependencyOf, filterRoutes, routeValue, shareOf } from '../../lib/routes/metrics'
+import { LEVEL_LABEL, cpMonthly, cpRoutesCount, cpTrades, cpValue, dependencyOf, filterRoutes, keptGoods, routePeriodScale, routeValue, shareOf } from '../../lib/routes/metrics'
 import type { Filters } from '../../lib/routes/metrics'
+import { GOOD_SLUG } from '../../lib/routes/url'
 import { fa, fa1 } from './format'
 
 export type TableTab = 'cps' | 'routes' | 'countries' | 'goods'
@@ -13,7 +14,11 @@ type Row = { key: string; cells: Cell[]; onPick?: () => void }
 type Table = { caption: string; cols: string[]; rows: Row[] }
 
 /** Every tab's rows, shared by the table and the CSV export (so the file is exactly the view) */
-export function tableOf(tab: TableTab, f: Filters, pick: { cp: (id: string) => void; route: (id: string) => void }): Table {
+export function tableOf(
+  tab: TableTab,
+  f: Filters,
+  pick: { cp: (id: string) => void; route: (id: string) => void; country?: (iso: string, role: 'origin' | 'dest') => void; good?: (slug: string) => void },
+): Table {
   const routes = filterRoutes(f)
   if (tab === 'cps')
     return {
@@ -24,6 +29,9 @@ export function tableOf(tab: TableTab, f: Filters, pick: { cp: (id: string) => v
         .sort((a, b) => b.v - a.v)
         .map(({ c, v }, i) => {
           const d = dependencyOf(c)
+          const trades = cpTrades(c, f)
+          const rCount = cpRoutesCount(c, f)
+          const monthly = cpMonthly(c, f)
           return {
             key: c.id,
             onPick: () => pick.cp(c.id),
@@ -32,10 +40,10 @@ export function tableOf(tab: TableTab, f: Filters, pick: { cp: (id: string) => v
               { text: c.name, sort: c.name },
               { text: fa1(Math.round(v * 10) / 10), sort: v },
               { text: `${fa1(shareOf(c, f))}٪`, sort: shareOf(c, f) },
-              { text: fa(c.trades), sort: c.trades },
-              { text: fa(c.routes), sort: c.routes },
+              { text: fa(trades), sort: trades },
+              { text: fa(rCount), sort: rCount },
               { text: `${LEVEL_LABEL[d.level]} ${fa(d.score)}`, sort: d.score, node: <span className={`rchip rchip--${d.level}`}>{`${LEVEL_LABEL[d.level]} · ${fa(d.score)}`}</span> },
-              { text: c.monthly.map((x) => x.toFixed(1)).join(' '), sort: c.monthly[MONTHS.length - 2], node: <Spark values={c.monthly} /> },
+              { text: monthly.map((x) => x.toFixed(1)).join(' '), sort: monthly[MONTHS.length - 2], node: <Spark values={monthly} /> },
             ],
           }
         }),
@@ -46,19 +54,25 @@ export function tableOf(tab: TableTab, f: Filters, pick: { cp: (id: string) => v
       cols: ['مسیر', 'کالای اصلی', 'روش حمل', 'ارزش (م‌د)', 'تجارت', 'گلوگاه‌های سر راه', 'ماه فعال'],
       rows: [...routes]
         .sort((a, b) => routeValue(b, f) - routeValue(a, f))
-        .map((r: TradeRoute) => ({
-          key: r.id,
-          onPick: () => pick.route(r.id),
-          cells: [
-            { text: `${r.from.name} (${r.from.code}) ← ${r.to.name} (${r.to.code})`, sort: r.from.name, node: <span title={`${r.from.code} ← ${r.to.code}`}>{`${r.from.name} ← ${r.to.name}`}</span> },
-            { text: r.goods[0].name, sort: r.goods[0].name },
-            { text: `${MODE_LABEL[r.mode]}${r.modeEstimated ? ' (برآورد)' : ''}`, sort: r.mode },
-            { text: fa1(Math.round(routeValue(r, f) * 100) / 100), sort: routeValue(r, f) },
-            { text: fa(r.trades), sort: r.trades },
-            { text: r.chokepoints.map((x) => chokepointById(x)!.short).join('، ') || '—', sort: r.chokepoints.length },
-            { text: `${fa(r.activeMonths)} از ${fa(MONTHS.length)}`, sort: r.activeMonths },
-          ],
-        })),
+        .map((r: TradeRoute) => {
+          const val = routeValue(r, f)
+          const trades = Math.round(r.trades * (r.value > 0 ? val / r.value : 0))
+          const activeGoods = keptGoods(r, f)
+          const mainGood = [...(activeGoods.length ? activeGoods : r.goods)].sort((a, b) => b.value - a.value)[0]?.name ?? r.goods[0].name
+          return {
+            key: r.id,
+            onPick: () => pick.route(r.id),
+            cells: [
+              { text: `${r.from.name} (${r.from.code}) ← ${r.to.name} (${r.to.code})`, sort: r.from.name, node: <span title={`${r.from.code} ← ${r.to.code}`}>{`${r.from.name} ← ${r.to.name}`}</span> },
+              { text: mainGood, sort: mainGood },
+              { text: `${MODE_LABEL[r.mode]}${r.modeEstimated ? ' (برآورد)' : ''}`, sort: r.mode },
+              { text: fa1(Math.round(val * 100) / 100), sort: val },
+              { text: fa(trades), sort: trades },
+              { text: r.chokepoints.map((x) => chokepointById(x)!.short).join('، ') || '—', sort: r.chokepoints.length },
+              { text: `${fa(r.activeMonths)} از ${fa(MONTHS.length)}`, sort: r.activeMonths },
+            ],
+          }
+        }),
     }
   if (tab === 'countries') {
     const m = new Map<string, { out: number; in: number }>()
@@ -78,6 +92,7 @@ export function tableOf(tab: TableTab, f: Filters, pick: { cp: (id: string) => v
         .sort((a, b) => b[1].out + b[1].in - (a[1].out + a[1].in))
         .map(([c, v]) => ({
           key: c,
+          onPick: pick.country ? () => pick.country!(c, v.out >= v.in ? 'origin' : 'dest') : undefined,
           cells: [
             { text: COUNTRY_FA[c] ?? c, sort: COUNTRY_FA[c] ?? c },
             { text: v.out ? fa1(Math.round(v.out * 10) / 10) : '—', sort: v.out },
@@ -88,8 +103,8 @@ export function tableOf(tab: TableTab, f: Filters, pick: { cp: (id: string) => v
   }
   const g = new Map<string, { value: number; routes: number }>()
   for (const r of routes) {
-    const scale = routeValue(r, f) / r.value
-    for (const x of r.goods) {
+    const scale = routePeriodScale(r, f)
+    for (const x of keptGoods(r, f)) {
       const e = g.get(x.name) ?? { value: 0, routes: 0 }
       e.value += x.value * scale
       e.routes += 1
@@ -101,14 +116,18 @@ export function tableOf(tab: TableTab, f: Filters, pick: { cp: (id: string) => v
     cols: ['کالا', 'ارزش (م‌د)', 'مسیرها'],
     rows: [...g.entries()]
       .sort((a, b) => b[1].value - a[1].value)
-      .map(([n, v]) => ({
-        key: n,
-        cells: [
-          { text: n, sort: n },
-          { text: fa1(Math.round(v.value * 10) / 10), sort: v.value },
-          { text: fa(v.routes), sort: v.routes },
-        ],
-      })),
+      .map(([n, v]) => {
+        const slug = GOOD_SLUG[n as (typeof GOODS)[number]]
+        return {
+          key: n,
+          onPick: pick.good && slug ? () => pick.good!(slug) : undefined,
+          cells: [
+            { text: n, sort: n },
+            { text: fa1(Math.round(v.value * 10) / 10), sort: v.value },
+            { text: fa(v.routes), sort: v.routes },
+          ],
+        }
+      }),
   }
 }
 
@@ -128,7 +147,7 @@ export function downloadCsv(tab: TableTab, f: Filters) {
 function Spark({ values }: { values: number[] }) {
   const w = 72
   const h = 20
-  const max = Math.max(...values)
+  const max = Math.max(1e-6, ...values)
   const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - (v / max) * (h - 2) - 1])
   const solid = pts
     .slice(0, -1)
@@ -158,11 +177,27 @@ const TABS: { key: TableTab; label: (f: Filters) => string }[] = [
  * The table view (routes-map-prompt §11): the map's full equivalent for screen readers. Sorting by a
  * header, search, 25 rows a page, and a CSV of exactly this view. A row selects; the view stays.
  */
-export function RoutesTable({ f, tab, onTab, onCp, onRoute }: { f: Filters; tab: TableTab; onTab: (t: TableTab) => void; onCp: (id: string) => void; onRoute: (id: string) => void }) {
+export function RoutesTable({
+  f,
+  tab,
+  onTab,
+  onCp,
+  onRoute,
+  onCountry,
+  onGood,
+}: {
+  f: Filters
+  tab: TableTab
+  onTab: (t: TableTab) => void
+  onCp: (id: string) => void
+  onRoute: (id: string) => void
+  onCountry?: (iso: string, role: 'origin' | 'dest') => void
+  onGood?: (slug: string) => void
+}) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null)
   const [page, setPage] = useState(0)
-  const t = useMemo(() => tableOf(tab, f, { cp: onCp, route: onRoute }), [tab, f, onCp, onRoute])
+  const t = useMemo(() => tableOf(tab, f, { cp: onCp, route: onRoute, country: onCountry, good: onGood }), [tab, f, onCp, onRoute, onCountry, onGood])
   const rows = useMemo(() => {
     const w = q.trim()
     const filtered = w ? t.rows.filter((r) => r.cells.some((c) => c.text.includes(w))) : t.rows

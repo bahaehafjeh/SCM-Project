@@ -14,9 +14,21 @@ const LAYERS: { key: Layer; label: string }[] = [
 ]
 
 /** Collapsible frosted-glass Layers & Map Legend bar floating above bottom Bento cards */
-export function MapFooter({ layers, onLayers }: { layers: Layer[]; onLayers: (l: Layer[]) => void }) {
+export function MapFooter({
+  layers,
+  onLayers,
+  activeModes = [],
+  onToggleMode,
+}: {
+  layers: Layer[]
+  onLayers: (l: Layer[]) => void
+  activeModes?: Mode[]
+  onToggleMode?: (m: Mode) => void
+}) {
   const [open, setOpen] = useState(false)
   const c = dataColors()
+  const toggleLayer = (key: Layer) =>
+    onLayers(layers.includes(key) ? layers.filter((x) => x !== key) : [...layers, key])
 
   return (
     <div className={`trends-legend-box routes-legend-box ${open ? 'is-open' : ''}`}>
@@ -46,26 +58,48 @@ export function MapFooter({ layers, onLayers }: { layers: Layer[]; onLayers: (l:
 
             <span className="routes-legend-sep" aria-hidden="true" />
 
-            <div className="routes-legend-group">
+            <div className="routes-legend-group" role="group" aria-label="راهنما و فیلتر سریع">
               <span className="trends-legend__title">راهنما</span>
-              {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
-                <span key={m} className="rkey">
-                  <span className="rkey__line" style={{ background: c.mode[m] }} aria-hidden="true" />
-                  {MODE_LABEL[m]}
-                </span>
-              ))}
-              <span className="rkey">
+              {(Object.keys(MODE_LABEL) as Mode[]).map((m) => {
+                const isOn = activeModes.includes(m)
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`rkey rkey--btn ${isOn ? 'is-active' : ''}`}
+                    aria-pressed={isOn}
+                    title={`فیلتر روش حمل: ${MODE_LABEL[m]}`}
+                    onClick={() => onToggleMode?.(m)}
+                  >
+                    <span className="rkey__line" style={{ background: c.mode[m] }} aria-hidden="true" />
+                    {MODE_LABEL[m]}
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                className={`rkey rkey--btn ${layers.includes('alt') ? 'is-active' : ''}`}
+                aria-pressed={layers.includes('alt')}
+                title="نمایش یا پنهان‌کردن مسیرهای جایگزین"
+                onClick={() => toggleLayer('alt')}
+              >
                 <span className="rkey__line rkey__line--dash" style={{ color: c.alternative }} aria-hidden="true" />
                 جایگزین
-              </span>
-              <span className="rkey">
+              </button>
+              <button
+                type="button"
+                className={`rkey rkey--btn ${layers.includes('zones') ? 'is-active' : ''}`}
+                aria-pressed={layers.includes('zones')}
+                title="نمایش یا پنهان‌کردن محدودهٔ گلوگاه‌ها"
+                onClick={() => toggleLayer('zones')}
+              >
                 <span className="rkey__dots" aria-hidden="true">
                   <span style={{ borderColor: c.level.high }} />
                   <span style={{ borderColor: c.level.medium }} />
                   <span style={{ borderColor: c.level.low }} />
                 </span>
                 گلوگاه
-              </span>
+              </button>
             </div>
           </div>
         </div>

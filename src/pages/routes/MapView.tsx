@@ -11,7 +11,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { Anchor, MousePointerClick } from 'lucide-react'
 import { CHOKEPOINTS, COUNTRY_FA, ROUTES, routeById } from '../../data/routes'
 import type { TradeRoute } from '../../data/routes'
-import { LEVEL_LABEL, cpValue, dependencyOf, routeValue, shareOf } from '../../lib/routes/metrics'
+import { LEVEL_LABEL, cpValue, dependencyOf, keptGoods, routeValue, shareOf } from '../../lib/routes/metrics'
 import type { Filters } from '../../lib/routes/metrics'
 import type { Layer as LayerKey, View } from '../../lib/routes/url'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
@@ -326,6 +326,8 @@ export interface MapViewProps {
   onHoverCp: (id: string | null) => void
   onSelectCp: (id: string) => void
   onSelectRoute: (id: string) => void
+  onSelectPort?: (portId: string) => void
+  onClearSelection?: () => void
   onMapError: () => void
   metric?: 'value' | 'weight'
   /** Overlays drawn over the map (controls, time-lapse, banners) with the map's own handle */
@@ -407,7 +409,8 @@ export function MapView(p: MapViewProps) {
         mode === 'mixed' ? '#f59e0b' : mode === 'road' ? '#10b981' : mode === 'unknown' ? '#94a3b8' : '#6387ff'
       const curved = smoothCoords(r.geometry.coordinates)
       const geometry = p.view === '2d' ? splitAntimeridian(curved) : { type: 'LineString' as const, coordinates: curved }
-      const mainGood = [...r.goods].sort((a, b) => b.value - a.value)[0]?.name ?? ''
+      const activeGoods = keptGoods(r, p.f)
+      const mainGood = [...(activeGoods.length ? activeGoods : r.goods)].sort((a, b) => b.value - a.value)[0]?.name ?? ''
       return {
         type: 'Feature',
         id: i,
@@ -428,16 +431,21 @@ export function MapView(p: MapViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.routes, p.f, metric, p.view, routeOffsets, colors])
 
+  const visibleChokepoints = useMemo(
+    () => CHOKEPOINTS.filter((c) => cpValue(c, p.f) > 0 || p.cp === c.id),
+    [p.f, p.cp],
+  )
+
   const zones: FeatureCollection<Polygon> = useMemo(
     () => ({
       type: 'FeatureCollection',
-      features: CHOKEPOINTS.map((c) => ({
+      features: visibleChokepoints.map((c) => ({
         type: 'Feature',
         properties: { id: c.id, color: colors.level[dependencyOf(c).level] },
         geometry: c.zone,
       })),
     }),
-    [colors],
+    [colors, visibleChokepoints],
   )
 
   const alternatives: FeatureCollection<LineString | MultiLineString> = useMemo(() => {
@@ -451,13 +459,14 @@ export function MapView(p: MapViewProps) {
               const curved = smoothCoords(r.alternative!.geometry.coordinates)
               return {
                 type: 'Feature',
-                properties: { id: r.id },
+                properties: { id: r.id, routeId: r.id, value: amountOf(r) },
                 geometry: p.view === '2d' ? splitAntimeridian(curved) : { type: 'LineString', coordinates: curved },
               }
             })
         : [],
     }
-  }, [selected, p.routes, p.layers, p.view])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, p.routes, p.layers, p.view, p.f, metric])
 
   const selectedCurved = useMemo(
     () => (selected ? smoothCoords(selected.geometry.coordinates) : null),
@@ -633,7 +642,7 @@ export function MapView(p: MapViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!hover, !!cpTip])
 
-  const geoFilterKey = `${p.iran}|${p.f.origin.join(',')}|${p.f.dest.join(',')}|${p.f.lp.join(',')}|${p.f.up.join(',')}|${p.f.via.join(',')}|${p.f.goods.join(',')}|${p.f.mode.join(',')}|${p.f.form.join(',')}`
+  const geoFilterKey = `${p.iran}|${p.f.origin.join(',')}|${p.f.dest.join(',')}|${p.f.lp.join(',')}|${p.f.up.join(',')}|${p.f.via.join(',')}|${p.f.goods.join(',')}|${p.f.mode.join(',')}|${p.f.form.join(',')}|${p.f.q ?? ''}`
   const hasGeoFilter =
     p.iran ||
     p.f.origin.length > 0 ||
@@ -643,7 +652,8 @@ export function MapView(p: MapViewProps) {
     p.f.via.length > 0 ||
     p.f.goods.length > 0 ||
     p.f.mode.length > 0 ||
-    p.f.form.length > 0
+    p.f.form.length > 0 ||
+    p.f.q !== null
 
   const focusCoords = (coords: Position[], duration: number, alreadyUnwrapped = false) => {
     const m = mapRef.current
@@ -717,6 +727,13 @@ export function MapView(p: MapViewProps) {
         focusCoords(coords, duration, true)
         return
       }
+      if (p.f.via.length === 1) {
+        const c = CHOKEPOINTS.find((x) => x.id === p.f.via[0])
+        if (c) {
+          m.flyTo({ center: c.lngLat, zoom: p.view === '3d' ? 3.1 : 3.8, padding: pad, duration })
+          return
+        }
+      }
     }
     if (p.view === '3d') {
       m.flyTo({ center: [GLOBE_CENTER.longitude, GLOBE_CENTER.latitude], zoom: GLOBE_CENTER.zoom, padding: pad, duration })
@@ -777,9 +794,14 @@ export function MapView(p: MapViewProps) {
 
   const onClick = (e: MapLayerMouseEvent) => {
     const features = e.features ?? []
-    if (!features.length) return
+    if (!features.length) {
+      setHover(null)
+      setCpTip(null)
+      if (p.route || p.cp) p.onClearSelection?.()
+      return
+    }
     const chosen = pickHoveredFeature(features)
-    const routeId = String((chosen.properties as { routeId?: string }).routeId ?? '')
+    const routeId = String((chosen.properties as { routeId?: string; id?: string }).routeId ?? (chosen.properties as { id?: string }).id ?? '')
     if (routeId) {
       setHover(null)
       p.onSelectRoute(routeId)
@@ -793,7 +815,15 @@ export function MapView(p: MapViewProps) {
   }
 
   const order = selected ? selected.chokepoints : []
-  const ports = selected ? [selected.from, selected.to] : p.layers.includes('ports') ? [...new globalThis.Map(p.routes.flatMap((r) => [r.from, r.to]).map((x) => [x.id, x])).values()] : []
+  const portRoutes = p.cp ? p.routes.filter((r) => r.chokepoints.includes(p.cp!)) : p.routes
+  const allVisiblePorts = [...new globalThis.Map(portRoutes.flatMap((r) => [r.from, r.to]).map((x) => [x.id, x])).values()]
+  const ports = selected
+    ? [selected.from, selected.to]
+    : p.layers.includes('ports')
+      ? allVisiblePorts
+      : p.f.lp.length > 0 || p.f.up.length > 0
+        ? allVisiblePorts.filter((port) => p.f.lp.includes(port.id) || p.f.up.includes(port.id))
+        : []
   const hoveredRoute = hover ? routeById(hover.routeId) : undefined
 
   return (
@@ -807,7 +837,7 @@ export function MapView(p: MapViewProps) {
             : { bounds: WORLD_BOUNDS, fitBoundsOptions: { padding: getPad() } }
         }
         mapStyle={style}
-        interactiveLayerIds={['corridors', 'corridors-hit']}
+        interactiveLayerIds={['corridors', 'corridors-hit', 'alternatives']}
         renderWorldCopies={false}
         cursor={hover || cpTip ? 'pointer' : 'grab'}
         attributionControl={false}
@@ -983,23 +1013,37 @@ export function MapView(p: MapViewProps) {
 
         {ports
           .filter((port) => p.view === '2d' || isFrontHemisphere(port.lngLat[0], port.lngLat[1], center[0], center[1], zoom))
-          .map((port) => (
-            <Marker key={port.id} longitude={port.lngLat[0]} latitude={port.lngLat[1]} anchor="center" opacityWhenCovered="0">
-              <span className="rport" title={`${port.name} · ${port.code}`}>
-                <span className="rport__icon">
-                  <Anchor size={9} strokeWidth={2.2} aria-hidden="true" />
-                </span>
-                <span className="rport__name">{port.name}</span>
-              </span>
-            </Marker>
-          ))}
+          .map((port) => {
+            const isPortActive = p.f.lp.includes(port.id) || p.f.up.includes(port.id)
+            return (
+              <Marker key={port.id} longitude={port.lngLat[0]} latitude={port.lngLat[1]} anchor="center" opacityWhenCovered="0">
+                <button
+                  type="button"
+                  className={`rport ${isPortActive ? 'is-active' : ''}`}
+                  title={`${port.name} · ${port.code} — کلیک برای فیلتر روی این بندر`}
+                  aria-pressed={isPortActive}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setHover(null)
+                    setCpTip(null)
+                    p.onSelectPort?.(port.id)
+                  }}
+                >
+                  <span className="rport__icon">
+                    <Anchor size={9} strokeWidth={2.2} aria-hidden="true" />
+                  </span>
+                  <span className="rport__name">{port.name}</span>
+                </button>
+              </Marker>
+            )
+          })}
 
-        {CHOKEPOINTS.filter((c) => p.view === '2d' || isFrontHemisphere(c.lngLat[0], c.lngLat[1], center[0], center[1], zoom)).map((c) => {
+        {visibleChokepoints.filter((c) => p.view === '2d' || isFrontHemisphere(c.lngLat[0], c.lngLat[1], center[0], center[1], zoom)).map((c) => {
           const v = cpValue(c, p.f)
           const d = dependencyOf(c)
           const share = shareOf(c, p.f)
           const size = chokepointSize(v)
-          const on = p.cp === c.id && !selected
+          const on = (p.cp === c.id || (!p.cp && p.f.via.includes(c.id))) && !selected
           const n = order.indexOf(c.id)
           const dim = (selected && n < 0) || (!selected && p.cp && !on)
           return (
@@ -1108,7 +1152,10 @@ export function MapView(p: MapViewProps) {
               <li>
                 <span className="chart-tip__name">کالای اصلی</span>
                 <span className="chart-tip__value">
-                  {[...hoveredRoute.goods].sort((a, b) => b.value - a.value)[0]?.name ?? '—'}
+                  {(() => {
+                    const activeGoods = keptGoods(hoveredRoute, p.f)
+                    return [...(activeGoods.length ? activeGoods : hoveredRoute.goods)].sort((a, b) => b.value - a.value)[0]?.name ?? '—'
+                  })()}
                 </span>
               </li>
             </ul>

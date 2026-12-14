@@ -62,13 +62,12 @@ function Field({
       <button type="button" className="rfield__btn" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="rfield__label">{label}</span>
         <span className="rfield__value">{text}</span>
+        {!(active && clearable) && <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />}
       </button>
-      {active && clearable ? (
+      {active && clearable && (
         <button type="button" className="rfield__clear" aria-label={`برداشتن فیلتر ${label}`} onClick={() => onChange([])}>
           <X size={14} aria-hidden="true" />
         </button>
-      ) : (
-        <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       )}
       <AnchoredPopoverPortal
         anchorEl={root.current}
@@ -156,13 +155,13 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
     if (val === 'all') set({ from: MONTHS[0], to: LAST, month: null })
     else if (val === '6m') set({ from: MONTHS[Math.max(0, MONTHS.length - 6)], to: LAST, month: null })
     else if (val === '3m') set({ from: MONTHS[Math.max(0, LAST_COMPLETE - 2)], to: MONTHS[LAST_COMPLETE], month: null })
-    else if (val.startsWith('m:')) set({ month: val.slice(2) as RoutesState['month'] })
+    else if (val.startsWith('m:')) set({ from: MONTHS[0], to: LAST, month: val.slice(2) as RoutesState['month'] })
   }
 
   const periodActive = s.month !== null || s.from !== MONTHS[0] || s.to !== LAST
   const activeCount = s.goods.length + s.origin.length + s.dest.length + s.via.length
-  const extraCount = s.mode.length + s.lp.length + s.up.length + (s.q ? 1 : 0) + (periodActive ? 1 : 0)
-  const anyActive = activeCount + extraCount + s.form.length > 0
+  const extraCount = s.mode.length + s.lp.length + s.up.length + (s.q ? 1 : 0) + (periodActive ? 1 : 0) + s.form.length
+  const anyActive = activeCount + extraCount > 0
 
   const moreFields = (
     <div className="rfilters__row rfilters__row--more">
@@ -205,8 +204,9 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
       title="فیلترهای بیشتر"
       onClick={() => setMoreOpen((v) => !v)}
     >
-      <SlidersHorizontal size={16} aria-hidden="true" />
-      {extraCount > 0 && <span className="routes-more-icon__dot" aria-hidden="true" />}
+      <SlidersHorizontal size={15} aria-hidden="true" />
+      <span>بیشتر</span>
+      {extraCount > 0 && <span className="routes-more-icon__count">{fa(extraCount)}</span>}
     </button>
   )
 
@@ -235,7 +235,7 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
       <>
         <button type="button" className="rfilters__open" onClick={() => setSheet(true)}>
           <Filter size={15} aria-hidden="true" />
-          فیلترها{anyActive ? ` (${fa(activeCount + extraCount + s.form.length)})` : ''}
+          فیلترها{anyActive ? ` (${fa(activeCount + extraCount)})` : ''}
         </button>
         {sheet && (
           <div className="rsheet" role="dialog" aria-modal="true" aria-label="فیلترها">

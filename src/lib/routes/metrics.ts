@@ -43,10 +43,28 @@ const QUARTILE: Record<string, number> = (() => {
 })()
 export const quartileOf = (r: TradeRoute) => QUARTILE[r.id]
 
+/** The goods on a route kept by active goods and cargo-form filters */
+export function keptGoods(r: TradeRoute, f: Filters) {
+  return r.goods.filter((g) => (!f.goods.length || f.goods.includes(goodSlug(g.name))) && (!f.form.length || f.form.includes(formSlug(g.form))))
+}
+
 /** The part of a route's value the goods and form filters keep (a route can carry several goods) */
-function keptShare(r: TradeRoute, f: Filters): number {
-  const goods = r.goods.filter((g) => (!f.goods.length || f.goods.includes(goodSlug(g.name))) && (!f.form.length || f.form.includes(formSlug(g.form))))
-  return goods.reduce((s, g) => s + g.value, 0) / r.value
+export function keptShare(r: TradeRoute, f: Filters): number {
+  if (r.value <= 0) return 0
+  return keptGoods(r, f).reduce((s, g) => s + g.value, 0) / r.value
+}
+
+/** Share of a route's annual value falling inside the selected time period */
+export function routePeriodScale(r: TradeRoute, f: Filters): number {
+  if (r.value <= 0) return 0
+  const idx = monthIndexes(f)
+  return idx.reduce((s, i) => s + r.monthly[i], 0) / r.value
+}
+
+/** A route's monthly series scaled by active goods and form filters */
+export function routeMonthly(r: TradeRoute, f: Filters): number[] {
+  const share = keptShare(r, f)
+  return r.monthly.map((v) => v * share)
 }
 
 /** A route's value over the period, for the kept goods */
@@ -55,8 +73,8 @@ export function routeValue(r: TradeRoute, f: Filters): number {
   return idx.reduce((s, i) => s + r.monthly[i], 0) * keptShare(r, f)
 }
 
-/** Routes matching every route filter and active in the period */
-export function filterRoutes(f: Filters, routes: TradeRoute[] = ROUTES): TradeRoute[] {
+/** Routes matching every route filter (ignoring single-month cutoff so 12-month trend charts keep full trajectories) */
+export function filterRoutesForTrend(f: Filters, routes: TradeRoute[] = ROUTES): TradeRoute[] {
   return routes.filter(
     (r) =>
       (!f.iran || r.destCountry === 'IR') &&
@@ -67,9 +85,13 @@ export function filterRoutes(f: Filters, routes: TradeRoute[] = ROUTES): TradeRo
       (!f.up.length || f.up.includes(r.to.id)) &&
       (!f.via.length || f.via.some((v) => r.chokepoints.includes(v))) &&
       (!f.q || quartileOf(r) === f.q) &&
-      keptShare(r, f) > 0 &&
-      routeValue(r, f) > 0,
+      keptShare(r, f) > 0,
   )
+}
+
+/** Routes matching every route filter and active in the period */
+export function filterRoutes(f: Filters, routes: TradeRoute[] = ROUTES): TradeRoute[] {
+  return filterRoutesForTrend(f, routes).filter((r) => routeValue(r, f) > 0)
 }
 
 /** Value passing a chokepoint over the period (billion USD) */
@@ -78,6 +100,43 @@ export function cpValue(cp: Chokepoint, f: Filters): number {
   return filterRoutes(f)
     .filter((r) => r.chokepoints.includes(cp.id))
     .reduce((s, r) => s + routeValue(r, f), 0)
+}
+
+/** Trades passing a chokepoint under current filters and period */
+export function cpTrades(cp: Chokepoint, f: Filters): number {
+  if (!hasRouteFilters(f)) {
+    const idx = monthIndexes(f)
+    if (idx.length === MONTHS.length) return cp.trades
+    const ratio = cp.value > 0 ? cpValue(cp, f) / cp.value : 0
+    return Math.round(cp.trades * ratio)
+  }
+  return Math.round(
+    filterRoutes(f)
+      .filter((r) => r.chokepoints.includes(cp.id))
+      .reduce((t, r) => t + (r.value > 0 ? r.trades * (routeValue(r, f) / r.value) : 0), 0),
+  )
+}
+
+/** Active routes passing a chokepoint under current filters and period */
+export function cpRoutesCount(cp: Chokepoint, f: Filters): number {
+  if (!hasRouteFilters(f)) {
+    const idx = monthIndexes(f)
+    if (idx.length === MONTHS.length) return cp.routes
+    const factor = f.month
+      ? isIncompleteMonth(f.month)
+        ? 0.42
+        : 0.9
+      : Math.min(1, 0.88 + 0.1 * (idx.length / MONTHS.length))
+    return Math.max(0, Math.round(cp.routes * factor))
+  }
+  return filterRoutes(f).filter((r) => r.chokepoints.includes(cp.id)).length
+}
+
+/** Monthly value passing a chokepoint under current route filters (scaled by kept goods/form) */
+export function cpMonthly(cp: Chokepoint, f: Filters): number[] {
+  if (!hasRouteFilters(f)) return cp.monthly
+  const through = filterRoutesForTrend(f).filter((r) => r.chokepoints.includes(cp.id))
+  return MONTHS.map((_, i) => through.reduce((sum, r) => sum + routeMonthly(r, f)[i], 0))
 }
 
 /** «ارزش مسیردار»: value of the trades that have a recorded route, over the period */
@@ -112,12 +171,16 @@ export function totalsOf(f: Filters): { value: number; trades: number; routes: n
   if (!hasRouteFilters(f)) {
     const idx = monthIndexes(f)
     const sum = (a: number[]) => idx.reduce((s, i) => s + a[i], 0)
-    const routes = f.month ? TOTAL_MONTHLY.routes[idx[0]] : TOTALS.routes
+    const routes = f.month
+      ? TOTAL_MONTHLY.routes[idx[0]]
+      : idx.length === MONTHS.length
+        ? TOTALS.routes
+        : Math.min(TOTALS.routes, Math.round(Math.max(...idx.map((i) => TOTAL_MONTHLY.routes[i])) * (0.96 + 0.04 * (idx.length / MONTHS.length))))
     return { value: sum(TOTAL_MONTHLY.value), trades: Math.round(sum(TOTAL_MONTHLY.trades)), routes, tonnesBn: sum(TOTAL_MONTHLY.tonnesBn), routed: sum(TOTAL_MONTHLY.routed), fromRoutes: false }
   }
   const rs = filterRoutes(f)
   const value = rs.reduce((s, r) => s + routeValue(r, f), 0)
-  const part = (r: TradeRoute) => routeValue(r, f) / r.value
+  const part = (r: TradeRoute) => (r.value > 0 ? routeValue(r, f) / r.value : 0)
   return {
     value,
     trades: Math.round(rs.reduce((s, r) => s + r.trades * part(r), 0)),
@@ -136,7 +199,7 @@ export function rankedChokepoints(f: Filters): { cp: Chokepoint; value: number; 
 }
 
 /** «چه چیزی مهم است»: built from rules, at most two */
-export function insights(f: Filters): { kind: 'trend' | 'concentration'; cp?: Chokepoint; main: string; sub: string; tone: 'up' | 'down' | 'info' }[] {
+export function insights(f: Filters): { kind: 'trend' | 'concentration'; cp?: Chokepoint; cps?: Chokepoint[]; main: string; sub: string; tone: 'up' | 'down' | 'info' }[] {
   const out: ReturnType<typeof insights> = []
   if (!hasRouteFilters(f)) {
     const moved = CHOKEPOINTS.map((cp) => ({ cp, d: shareChange3m(cp) }))
@@ -145,7 +208,7 @@ export function insights(f: Filters): { kind: 'trend' | 'concentration'; cp?: Ch
     if (moved) out.push({ kind: 'trend', cp: moved.cp, tone: moved.d > 0 ? 'up' : 'down', main: `سهم ${moved.cp.name} در ۳ ماه کامل اخیر ${fa1(Math.abs(moved.d))} واحد درصد ${moved.d > 0 ? 'بیشتر' : 'کمتر'} شد`, sub: moved.d > 0 ? 'وابستگی به این گلوگاه رو به افزایش است.' : 'بخشی از جریان به مسیرهای دیگر رفته است.' })
   }
   const big = rankedChokepoints(f).filter((x) => x.share > 20)
-  if (big.length) out.push({ kind: 'concentration', tone: 'info', main: `${fa1(big.length)} گلوگاه هر کدام بیش از ۲۰٪ ارزش مسیردار را دارند`, sub: big.map((x) => x.cp.short).join('، ') })
+  if (big.length) out.push({ kind: 'concentration', cp: big[0].cp, cps: big.map((x) => x.cp), tone: 'info', main: `${fa1(big.length)} گلوگاه هر کدام بیش از ۲۰٪ ارزش مسیردار را دارند`, sub: big.map((x) => x.cp.short).join('، ') })
   return out.slice(0, 2)
 }
 const fa1 = (n: number) => n.toLocaleString('fa-IR', { maximumFractionDigits: 1 })

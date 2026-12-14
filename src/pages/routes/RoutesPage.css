@@ -243,7 +243,7 @@
   gap: var(--space-6);
   min-width: 0;
   height: 100%;
-  padding-inline: var(--space-12) var(--space-4);
+  padding-inline: var(--space-12) var(--space-8);
   border: 0;
   border-radius: inherit;
   background: none;
@@ -275,7 +275,7 @@
 }
 .rfield__chev {
   flex: none;
-  margin-inline-end: var(--space-12);
+  margin-inline-start: auto;
   color: var(--color-muted-foreground);
   pointer-events: none;
   transition: color 140ms ease;
@@ -884,9 +884,18 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
   font-size: 9.5px;
   font-weight: 600;
   line-height: 1;
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+.rport:hover {
+  transform: scale(1.06);
 }
 .rport__icon {
   display: grid;
@@ -897,6 +906,7 @@
   background: var(--raw-neutral-900);
   box-shadow: 0 0 0 2px var(--raw-white), 0 1px 3px rgb(15 23 42 / 0.16);
   color: var(--raw-white);
+  transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 .rport__name {
   padding: 1.5px 5px;
@@ -905,6 +915,19 @@
   color: var(--raw-neutral-800);
   line-height: 1.2;
   white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.rport:hover .rport__name {
+  background: var(--raw-white);
+  color: var(--brand-shades-700);
+}
+.rport.is-active .rport__icon {
+  background: var(--brand-shades-600);
+  box-shadow: 0 0 0 2px var(--raw-white), 0 0 0 4px color-mix(in srgb, var(--brand-shades-500) 32%, transparent);
+}
+.rport.is-active .rport__name {
+  background: var(--brand-shades-600);
+  color: var(--raw-white);
 }
 .rmap__country {
   color: var(--map-label);
@@ -1098,6 +1121,28 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-6);
+}
+.rkey--btn {
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.rkey--btn:hover {
+  background: color-mix(in srgb, var(--color-muted) 80%, transparent);
+}
+.rkey--btn.is-active {
+  border-color: var(--brand-shades-200);
+  background: var(--brand-shades-50, #eff6ff);
+  color: var(--brand-shades-700);
+  font-weight: 600;
 }
 .rkey__line {
   width: 20px;
@@ -1888,40 +1933,56 @@
 }
 .routes-page--glass .routes-more-icon {
   position: relative;
-  display: inline-grid;
+  display: inline-flex;
   flex-shrink: 0;
-  place-items: center;
-  width: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 32px;
-  padding: 0;
+  padding: 0 11px;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-muted-foreground);
+  border-radius: 9px;
+  background: var(--color-muted);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 140ms ease,
-    color 140ms ease;
+    color 140ms ease,
+    box-shadow 140ms ease;
 }
 .routes-page--glass .routes-more-icon:hover {
-  background: color-mix(in srgb, var(--color-muted) 85%, transparent);
+  background: color-mix(in srgb, var(--brand-neutrals-200) 45%, var(--color-muted));
   color: var(--color-foreground);
 }
 .routes-page--glass .routes-more-icon.is-open,
 .routes-page--glass .routes-more-icon.has-active {
+  background: var(--brand-shades-50, var(--brand-shades-100));
+  box-shadow: inset 0 0 0 1px var(--brand-shades-200);
   color: var(--brand-shades-600);
 }
-.routes-page--glass .routes-more-icon.is-open {
-  background: color-mix(in srgb, var(--brand-shades-50, #eff6ff) 85%, transparent);
+.routes-page--glass .routes-more-icon.is-open:hover,
+.routes-page--glass .routes-more-icon.has-active:hover {
+  background: var(--brand-shades-100);
+  color: var(--brand-shades-700);
 }
-.routes-page--glass .routes-more-icon__dot {
-  position: absolute;
-  top: 5px;
-  inset-inline-end: 5px;
-  width: 6px;
-  height: 6px;
+.routes-page--glass .routes-more-icon__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
   border-radius: 999px;
   background: var(--brand-shades-600);
+  color: var(--raw-white);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 1100px) {
   .routes-page--glass .rfilters__inline-row {
@@ -2995,8 +3056,12 @@
   animation: routesDonutReveal 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .routes-page--glass .routes-donut-svg circle {
-  cursor: default;
+  cursor: pointer;
   transition: stroke-width 150ms ease, opacity 150ms ease;
+}
+.routes-page--glass .routes-donut-svg circle:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 3px rgb(55 93 217 / 0.55));
 }
 .routes-page--glass .routes-donut-center-val {
   fill: var(--color-foreground);
@@ -3018,11 +3083,36 @@
   inset-inline-end: 0;
   bottom: 24px;
   z-index: 25;
-  width: 222px;
+  width: 236px;
   min-width: 0;
   gap: 6px;
-  padding: 9px 11px;
-  pointer-events: none;
+  padding: 9px 10px;
+  pointer-events: auto;
+}
+.routes-page--glass .routes-other-pop__list {
+  gap: 2px;
+}
+.routes-page--glass .routes-other-pop__list li {
+  display: block;
+}
+.routes-page--glass .routes-other-pop__btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 130ms ease;
+}
+.routes-page--glass .routes-other-pop__btn:hover {
+  background: var(--color-muted);
 }
 .routes-page--glass .routes-cp-countries {
   display: grid;
@@ -3203,7 +3293,7 @@
   font: inherit;
   font-size: 11px;
   text-align: start;
-  cursor: default;
+  cursor: pointer;
   transition:
     background-color 140ms ease,
     box-shadow 140ms ease;
@@ -3301,21 +3391,32 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  width: 100%;
   margin: 0;
-  padding: 0;
-  border-radius: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--color-foreground);
+  font: inherit;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.5;
+  text-align: start;
+}
+.routes-page--glass .routes-alert-box--btn {
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.routes-page--glass .routes-alert-box--btn:hover {
+  background: color-mix(in srgb, var(--color-muted) 75%, transparent);
 }
 .routes-page--glass .routes-alert-box__text {
-  padding-top: 3px;
+  padding-top: 2px;
 }
 .routes-page--glass .routes-insight-list {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -3324,6 +3425,24 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
+}
+.routes-page--glass .routes-insight-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.routes-page--glass .routes-insight-btn:hover {
+  background: color-mix(in srgb, var(--color-muted) 75%, transparent);
 }
 .routes-page--glass .routes-insight-item__body {
   display: grid;
@@ -3336,6 +3455,23 @@
 .routes-page--glass .routes-insight-item__body span {
   color: var(--color-muted-foreground);
   font-size: 11px;
+}
+.routes-page--glass .routes-insight-links {
+  display: inline;
+}
+.routes-page--glass .routes-insight-link {
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--brand-shades-600);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.routes-page--glass .routes-insight-link:hover {
+  text-decoration: underline;
 }
 
 /* Chokepoint Transit Routes List Card */
@@ -3478,6 +3614,14 @@
     0 2px 8px -3px rgb(15 23 42 / 0.1),
     inset 0 0 0 1px color-mix(in srgb, var(--color-border) 82%, transparent);
 }
+.routes-page--glass .routes-bar-row.is-active {
+  background: var(--brand-shades-50, #eff6ff);
+  color: var(--brand-shades-700);
+  box-shadow: inset 0 0 0 1px var(--brand-shades-200);
+}
+.routes-page--glass .routes-bar-row.is-active .routes-bar-row__name {
+  font-weight: 700;
+}
 .routes-page--glass .routes-bar-row__name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3584,6 +3728,26 @@
   color: var(--color-muted-foreground);
   font-size: 10.5px;
   font-weight: 500;
+}
+.routes-page--glass .routes-spec-link {
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: end;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+.routes-page--glass .routes-spec-link:hover {
+  background: color-mix(in srgb, var(--brand-shades-50, #eff6ff) 90%, transparent);
+  color: var(--brand-shades-700);
+}
+.routes-page--glass .routes-spec-link.is-active {
+  background: var(--brand-shades-50, #eff6ff);
+  color: var(--brand-shades-700);
+  font-weight: 600;
 }
 
 .routes-page--glass .routes-vtimeline__cols {
@@ -3834,11 +3998,20 @@
   cursor: pointer;
   transition: background-color 140ms ease, box-shadow 140ms ease;
 }
+.routes-page--glass .routes-vtimeline__port-btn.is-active {
+  background: var(--brand-shades-50, #eff6ff);
+  box-shadow: inset 0 0 0 1px var(--brand-shades-200);
+}
 .routes-page--glass .routes-country-kv-row:hover {
   background: var(--color-card);
   box-shadow:
     0 2px 8px -3px rgb(15 23 42 / 0.1),
     inset 0 0 0 1px color-mix(in srgb, var(--color-border) 82%, transparent);
+}
+.routes-page--glass .routes-country-kv-row.is-active {
+  background: var(--brand-shades-50, #eff6ff);
+  color: var(--brand-shades-700);
+  box-shadow: inset 0 0 0 1px var(--brand-shades-200);
 }
 .routes-page--glass .routes-country-kv-row__name {
   font-weight: 600;

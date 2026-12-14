@@ -6,7 +6,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { AlertToast } from '../../components/overview/AlertRow'
 import { COUNTRY_FA, MODE_LABEL, MONTHS, ROUTES, chokepointById, routeById } from '../../data/routes'
 import type { Mode } from '../../data/routes'
-import { filterRoutes, hasRouteFilters } from '../../lib/routes/metrics'
+import { cpValue, filterRoutes, hasRouteFilters } from '../../lib/routes/metrics'
 import type { Filters } from '../../lib/routes/metrics'
 import { GOOD_SLUG, parseState, serializeState } from '../../lib/routes/url'
 import type { RoutesState } from '../../lib/routes/url'
@@ -47,7 +47,36 @@ export function RoutesPage() {
 
   /** Selections go to history (Back returns a level); filters replace */
   const write = useCallback((next: RoutesState, push: boolean) => setParams(serializeState(next), { replace: !push }), [setParams])
-  const set = useCallback((patch: Partial<RoutesState>) => write({ ...s, ...patch }, false), [s, write])
+  const set = useCallback(
+    (patch: Partial<RoutesState>) => {
+      const next: RoutesState = { ...s, ...patch }
+      const touchesRouteFilter =
+        'iran' in patch ||
+        'goods' in patch ||
+        'origin' in patch ||
+        'dest' in patch ||
+        'mode' in patch ||
+        'lp' in patch ||
+        'up' in patch ||
+        'via' in patch ||
+        'q' in patch ||
+        'form' in patch ||
+        'from' in patch ||
+        'to' in patch ||
+        'month' in patch
+      if (touchesRouteFilter) {
+        if (next.route && !filterRoutes(next).some((r) => r.id === next.route)) {
+          next.route = null
+        }
+        if (next.cp) {
+          const cpObj = chokepointById(next.cp)
+          if (!cpObj || cpValue(cpObj, next) <= 0) next.cp = null
+        }
+      }
+      write(next, false)
+    },
+    [s, write],
+  )
   const select = useCallback(
     (patch: Partial<RoutesState>) => {
       const next = { ...s, ...patch }
@@ -86,6 +115,44 @@ export function RoutesPage() {
 
   const onCp = useCallback((id: string) => select({ cp: id, route: null }), [select])
   const onRoute = useCallback((id: string) => select({ route: id }), [select])
+  const onClearSelection = useCallback(() => {
+    if (s.route) select({ route: null })
+    else if (s.cp) select({ cp: null })
+  }, [s.route, s.cp, select])
+  const onSelectPort = useCallback(
+    (portId: string) => {
+      if (s.lp.includes(portId)) {
+        set({ lp: [] })
+        return
+      }
+      if (s.up.includes(portId)) {
+        set({ up: [] })
+        return
+      }
+      const isLoading = ROUTES.some((r) => r.from.id === portId)
+      if (isLoading) set({ lp: [portId], up: [] })
+      else set({ up: [portId], lp: [] })
+    },
+    [s.lp, s.up, set],
+  )
+  const onToggleMode = useCallback(
+    (m: Mode) => set({ mode: s.mode.length === 1 && s.mode[0] === m ? [] : [m] }),
+    [s.mode, set],
+  )
+  const backToMap: Partial<RoutesState> = mapFailed ? {} : { view: '2d' }
+  const onTableCp = useCallback((id: string) => select({ cp: id, route: null, ...backToMap }), [select, mapFailed])
+  const onTableRoute = useCallback((id: string) => select({ route: id, ...backToMap }), [select, mapFailed])
+  const onTableCountry = useCallback(
+    (iso: string, role: 'origin' | 'dest') => {
+      const patch = role === 'origin' ? { origin: [iso], dest: [] } : { dest: [iso], origin: [] }
+      set({ ...patch, cp: null, route: null, ...backToMap })
+    },
+    [set, mapFailed],
+  )
+  const onTableGood = useCallback(
+    (slug: string) => set({ goods: [slug], cp: null, route: null, ...backToMap }),
+    [set, mapFailed],
+  )
   const removals = noResult ? removalsOf(s) : []
 
   const { sideCards, bottomCards, bottomMode } = buildRoutesCards({
@@ -133,10 +200,18 @@ export function RoutesPage() {
               <span className="routes-table-shell__hint">نمای جدول معادل کامل داده‌های نقشه برای مقایسه و دریافت خروجی CSV</span>
             )}
             <div className="trends-viewbar-wrap">
-              <ViewBar view={view} onView={(v) => set({ view: v })} iran={s.iran} onIran={(on) => set({ iran: on })} iranAvailable={iranAvailable} />
+              <ViewBar view={view} onView={(v) => set({ view: v })} iran={s.iran} onIran={(on) => set({ iran: on })} iranAvailable={iranAvailable} showTable />
             </div>
           </div>
-          <RoutesTable f={f} tab={tableTab} onTab={setTableTab} onCp={onCp} onRoute={onRoute} />
+          <RoutesTable
+            f={f}
+            tab={tableTab}
+            onTab={setTableTab}
+            onCp={onTableCp}
+            onRoute={onTableRoute}
+            onCountry={onTableCountry}
+            onGood={onTableGood}
+          />
         </section>
       ) : (
         <section className="routes-canvas" aria-label="نقشه مسیرها">
@@ -154,6 +229,8 @@ export function RoutesPage() {
               onHoverCp={setHoverCp}
               onSelectCp={onCp}
               onSelectRoute={onRoute}
+              onSelectPort={onSelectPort}
+              onClearSelection={onClearSelection}
               onMapError={() => setMapFailed(true)}
             >
               {(api) => (
@@ -197,7 +274,7 @@ export function RoutesPage() {
             </MapView>
 
             <div className="routes-legend-mobile">
-              <MapFooter layers={s.layers} onLayers={(layers) => set({ layers })} />
+              <MapFooter layers={s.layers} onLayers={(layers) => set({ layers })} activeModes={s.mode} onToggleMode={onToggleMode} />
             </div>
           </div>
 
@@ -209,7 +286,7 @@ export function RoutesPage() {
             <div className="routes-bottom-stack">
               <div className="routes-bottom-controls">
                 <div className="routes-legend-desktop">
-                  <MapFooter layers={s.layers} onLayers={(layers) => set({ layers })} />
+                  <MapFooter layers={s.layers} onLayers={(layers) => set({ layers })} activeModes={s.mode} onToggleMode={onToggleMode} />
                 </div>
               </div>
 
