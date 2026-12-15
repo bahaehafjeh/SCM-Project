@@ -337,59 +337,59 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
         </article>
       </section>
 
-      {/* 2. Unified Workspace (External Tabs + Toolbar / List-first with animated Inspector or Full-Width Datasets) */}
-      <div
-        className={`rq-workspace ${groupMode === 'datasets' ? 'is-datasets' : ''} ${
-          groupMode === 'requirements' && activeReq ? 'has-detail' : ''
-        }`}
-      >
-        <div className="rq-master-col">
-          <div className="rq-master-toolbar">
-            <div className="rq-tabs" role="tablist" aria-label="نحوه نمایش نیازمندی‌های داده و مجموعه‌داده‌ها">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={groupMode === 'requirements'}
-                className={`rq-tab ${groupMode === 'requirements' ? 'is-active' : ''}`}
-                onClick={() => setGroupMode('requirements')}
-              >
-                نیازمندی‌های داده
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={groupMode === 'datasets'}
-                className={`rq-tab ${groupMode === 'datasets' ? 'is-active' : ''}`}
-                onClick={() => {
-                  setGroupMode('datasets')
-                  setSelectedDatasetId(null)
-                  setExpandedDatasets({})
-                  setExpandedSpecs({})
-                }}
-              >
-                مجموعه‌داده‌ها
-              </button>
-            </div>
-
-            {groupMode === 'requirements' && (
-              <div className="rq-master-toolbar__actions">
-                <span className="rq-click-hint">برای مشاهده جزئیات روی هر ردیف کلیک کنید</span>
-                <Select
-                  label="وضعیت"
-                  value={statusFilter}
-                  onChange={(v) => setStatusFilter(v as StatusFilter)}
-                  searchable={false}
-                  options={[
-                    { value: 'all', label: 'همه' },
-                    { value: 'full', label: `کامل (${formatNumber(counts.full)})` },
-                    { value: 'partial', label: `جزئی (${formatNumber(counts.partial)})` },
-                    { value: 'missing', label: `موجود نیست (${formatNumber(counts.missing)})` },
-                  ]}
-                />
-              </div>
-            )}
+      {/* 2. Unified Workspace (Full-Width Toolbar above Aligned Master List + Animated Sticky Inspector) */}
+      <div className="rq-section-shell">
+        <div className="rq-master-toolbar">
+          <div className="rq-tabs" role="tablist" aria-label="نحوه نمایش نیازمندی‌های داده و مجموعه‌داده‌ها">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={groupMode === 'requirements'}
+              className={`rq-tab ${groupMode === 'requirements' ? 'is-active' : ''}`}
+              onClick={() => setGroupMode('requirements')}
+            >
+              نیازمندی‌های داده
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={groupMode === 'datasets'}
+              className={`rq-tab ${groupMode === 'datasets' ? 'is-active' : ''}`}
+              onClick={() => {
+                setGroupMode('datasets')
+                setSelectedDatasetId(null)
+                setExpandedDatasets({})
+                setExpandedSpecs({})
+              }}
+            >
+              مجموعه‌داده‌ها
+            </button>
           </div>
 
+          {groupMode === 'requirements' && (
+            <div className="rq-master-toolbar__actions">
+              <span className="rq-click-hint">برای مشاهده جزئیات روی هر ردیف کلیک کنید</span>
+              <Select
+                label="وضعیت"
+                value={statusFilter}
+                onChange={(v) => setStatusFilter(v as StatusFilter)}
+                searchable={false}
+                options={[
+                  { value: 'all', label: 'همه' },
+                  { value: 'full', label: `کامل (${formatNumber(counts.full)})` },
+                  { value: 'partial', label: `جزئی (${formatNumber(counts.partial)})` },
+                  { value: 'missing', label: `موجود نیست (${formatNumber(counts.missing)})` },
+                ]}
+              />
+            </div>
+          )}
+        </div>
+
+        <div
+          className={`rq-workspace ${groupMode === 'datasets' ? 'is-datasets' : ''} ${
+            groupMode === 'requirements' && activeReq ? 'has-detail' : ''
+          }`}
+        >
           <section className="ds-panel rq-master-panel" aria-label="فهرست نیازمندی‌ها و مجموعه‌داده‌ها">
             <div className="rq-master-body">
             {groupMode === 'requirements' ? (
@@ -459,28 +459,28 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                         aria-expanded={cardOpen}
                         onClick={() => toggleDatasetCard(ds.id)}
                       >
-                        <div className="rq-ds-card__titles">
-                          <div className="rq-ds-card__title-line">
-                            <h3>{ds.title}</h3>
-                          </div>
-                          <p className="rq-ds-card__summary">{ds.summary}</p>
-                          <div className="rq-ds-card__meta num">
-                            <span className="rq-ds-card__meta-item">
-                              <Database size={13} aria-hidden="true" />
-                              {formatNumber(ds.recordCount)} رکورد
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span className="rq-ds-card__meta-item">
-                              <Clock size={13} aria-hidden="true" />
-                              به‌روزرسانی: {ds.lastUpdated} ({formatNumber(ds.daysAgo)} روز پیش)
-                            </span>
+                        <div className="rq-ds-card__title-line">
+                          <h3>{ds.title}</h3>
+                          <div className="rq-ds-card__head-end">
+                            <div className="rq-ds-card__meta num">
+                              <span className="rq-ds-card__meta-item">
+                                <Database size={13} aria-hidden="true" />
+                                {formatNumber(ds.recordCount)} رکورد
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="rq-ds-card__meta-item">
+                                <Clock size={13} aria-hidden="true" />
+                                به‌روزرسانی: {ds.lastUpdated} ({formatNumber(ds.daysAgo)} روز پیش)
+                              </span>
+                            </div>
+                            <ChevronDown
+                              size={16}
+                              className="rq-ds-card__chevron"
+                              aria-hidden="true"
+                            />
                           </div>
                         </div>
-                        <ChevronDown
-                          size={16}
-                          className="rq-ds-card__chevron"
-                          aria-hidden="true"
-                        />
+                        <p className="rq-ds-card__summary">{ds.summary}</p>
                       </button>
 
                       {cardOpen && (
@@ -589,7 +589,6 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
             )}
             </div>
           </section>
-        </div>
 
         {/* Animated Sticky Inspector Panel (Requirements Mode) */}
         {groupMode === 'requirements' && (
@@ -670,6 +669,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
             )}
           </aside>
         )}
+        </div>
       </div>
     </div>
   )

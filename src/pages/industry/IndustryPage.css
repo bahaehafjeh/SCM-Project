@@ -3632,24 +3632,10 @@ button.ind-field:focus-visible {
 .ind-cov-tabs {
   width: 100%;
   max-width: 400px;
-  background: var(--color-muted);
 }
 .ind-cov-tabs .ind-tab {
   flex: 1 1 0;
   width: auto;
-}
-.ind-cov-tabs .ind-tab:hover:not([aria-selected='true']) {
-  background: transparent;
-  color: var(--color-foreground);
-}
-.ind-page .ind-cov-tabs .ind-tab[aria-selected='true'] {
-  background: var(--color-card);
-  box-shadow: var(--shadow-xs);
-  color: var(--color-foreground);
-  font-weight: var(--type-paragraph-medium-weight);
-}
-.ind-page .ind-cov-tabs .ind-tab[aria-selected='true'] svg {
-  color: var(--color-foreground);
 }
 .ind-cov-subbar__actions {
   display: inline-flex;

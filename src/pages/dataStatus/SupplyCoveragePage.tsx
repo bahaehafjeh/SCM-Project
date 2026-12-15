@@ -123,7 +123,6 @@ export function SupplyCoveragePage() {
 
                     <h3 className="ds-module-card__title">
                       <span>{mod.title}</span>
-                      {isPrimary && <ArrowLeft size={14} className="ds-module-card__go" aria-hidden="true" />}
                     </h3>
 
                     <span
@@ -140,6 +139,7 @@ export function SupplyCoveragePage() {
                       <Clock size={13} aria-hidden="true" />
                       {mod.lastUpdated === '—' ? 'به‌روزرسانی: گردآوری نشده' : `به‌روزرسانی: ${mod.lastUpdated}`}
                     </span>
+                    {isPrimary && <ArrowLeft size={14} className="ds-module-card__go" aria-hidden="true" />}
                   </div>
                 </button>
               </article>

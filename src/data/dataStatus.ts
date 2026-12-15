@@ -88,7 +88,7 @@ export const MODULE_HEALTH_CARDS: ModuleHealthCard[] = [
   {
     id: 'raw-materials-warehousing',
     title: 'مواد اولیه و انبار آنها',
-    description: 'صادرات و واردات محصولات پایه و مواد اولیه، موجودی انبارها و سطح ذخیره‌سازی',
+    description: 'صادرات و واردات مواد اولیه، موجودی انبارها و سطح ذخیره‌سازی',
     coverage: 38,
     state: 'active',
     stageLabels: ['مواد اولیه', 'انبار'],

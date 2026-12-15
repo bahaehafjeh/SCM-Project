@@ -1714,10 +1714,6 @@ export function StatisticalAnalysisView() {
                 مقایسه تعداد تجارت، ارزش کل و وزن کل عبوری · مرتب‌شده بر اساس بیشترین تعداد تجارت
               </p>
             </div>
-            <Link to="/trade/routes" className="ds-btn ds-btn--outline">
-              مشاهده روی نقشه مسیرها
-              <ArrowLeft size={14} aria-hidden="true" />
-            </Link>
           </header>
 
           <div className="st-cp-kpis num">
@@ -1804,9 +1800,15 @@ export function StatisticalAnalysisView() {
                 </tbody>
               </table>
             </div>
-            <p className="st-card-foot">
-              ارزش و وزن بر اساس تجارت‌های دارای هر دو مقدار محاسبه شده‌اند. هر تجارت ممکن است از چند گلوگاه عبور کند؛ بنابراین مجموع گلوگاه‌ها با تعداد کل تجارت‌ها برابر نیست.
-            </p>
+            <footer className="st-card-foot st-card-foot--split">
+              <p className="st-card-foot__note">
+                محاسبه بر مبنای تجارت‌های دارای ارزش و وزن؛ هر تجارت ممکن است از چند گلوگاه عبور کند.
+              </p>
+              <Link to="/trade/routes" className="ds-btn ds-btn--outline">
+                مشاهده روی نقشه مسیرها
+                <ArrowLeft size={14} aria-hidden="true" />
+              </Link>
+            </footer>
           </article>
 
           {/* Alternative Scenarios & Port Types Side-by-Side */}
