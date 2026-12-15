@@ -21,6 +21,8 @@ import type { GraphEdgeDef, GraphNodeDef, GraphZoneId } from '../../data/dataSta
 import { routeById } from '../../config/routes'
 import { PageHeader } from '../../components/PageHeader'
 import { AnchoredPopoverPortal, CursorTooltipPortal } from '../../components/ui/FloatingPortal'
+import { TablePager } from '../../components/ui/TablePager'
+import type { PageSize } from '../../components/ui/TablePager'
 import { formatNumber } from '../../lib/format'
 import '../routes/RoutesPage.css'
 import './DataStatusPage.css'
@@ -367,15 +369,23 @@ export function KnowledgeGraphCard({
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'graph' | 'list'>('graph')
   const [listZoneFilter, setListZoneFilter] = useState<'all' | GraphZoneId>('all')
+  const [listPage, setListPage] = useState(0)
+  const [listPageSize, setListPageSize] = useState<PageSize>(10)
   const [inspectorOpen, setInspectorOpen] = useState(true)
   const [compactLayout, setCompactLayout] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false,
   )
+  const initialFrame = compactLayout || !inspectorOpen ? COMPACT_BASE_FRAME : DESKTOP_BASE_FRAME
+  const [displayFrame, setDisplayFrame] = useState<ViewBoxFrame>(initialFrame)
 
   const svgRef = useRef<SVGSVGElement>(null)
+  const positionsRef = useRef<Record<string, Point>>(positions)
   const targetCamRef = useRef<Camera>({ zoom: 1, panX: 0, panY: 0 })
   const displayCamRef = useRef<Camera>({ zoom: 1, panX: 0, panY: 0 })
+  const targetFrameRef = useRef<ViewBoxFrame>(initialFrame)
+  const displayFrameRef = useRef<ViewBoxFrame>(initialFrame)
   const rafRef = useRef<number | null>(null)
+  const nodeAnimRafRef = useRef<number | null>(null)
   const lastFrameRef = useRef<number>(0)
 
   const nodeDragRef = useRef<{
@@ -392,10 +402,19 @@ export function KnowledgeGraphCard({
     startY: number
     origPanX: number
     origPanY: number
+    lastClientX: number
+    lastClientY: number
+    lastTime: number
+    vx: number
+    vy: number
     moved: boolean
   } | null>(null)
 
   const suppressClickRef = useRef(false)
+
+  useEffect(() => {
+    positionsRef.current = positions
+  }, [positions])
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 1023px)')
@@ -407,10 +426,11 @@ export function KnowledgeGraphCard({
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+      if (nodeAnimRafRef.current !== null) cancelAnimationFrame(nodeAnimRafRef.current)
     }
   }, [])
 
-  const baseFrame = useMemo(() => {
+  const targetBaseFrame = useMemo(() => {
     if (compactLayout || !inspectorOpen) return COMPACT_BASE_FRAME
     return DESKTOP_BASE_FRAME
   }, [compactLayout, inspectorOpen])
@@ -434,6 +454,10 @@ export function KnowledgeGraphCard({
       }
       displayCamRef.current = nextTarget
       setCamera(nextTarget)
+      if (reducedMotion) {
+        displayFrameRef.current = targetFrameRef.current
+        setDisplayFrame(targetFrameRef.current)
+      }
       return
     }
 
@@ -444,33 +468,61 @@ export function KnowledgeGraphCard({
       const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameRef.current) / 1000))
       lastFrameRef.current = now
 
-      const alpha = 1 - Math.exp(-dt * 14)
+      const alpha = 1 - Math.exp(-dt * 12.5)
       const cur = displayCamRef.current
       const tgt = targetCamRef.current
+      const curF = displayFrameRef.current
+      const tgtF = targetFrameRef.current
 
       const dz = tgt.zoom - cur.zoom
       const dx = tgt.panX - cur.panX
       const dy = tgt.panY - cur.panY
+      const dfx = tgtF.x - curF.x
+      const dfy = tgtF.y - curF.y
+      const dfw = tgtF.w - curF.w
+      const dfh = tgtF.h - curF.h
 
-      if (Math.abs(dz) < 0.0008 && Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15) {
+      const camDone = Math.abs(dz) < 0.0006 && Math.abs(dx) < 0.12 && Math.abs(dy) < 0.12
+      const frameDone =
+        Math.abs(dfx) < 0.15 && Math.abs(dfy) < 0.15 && Math.abs(dfw) < 0.25 && Math.abs(dfh) < 0.25
+
+      if (camDone && frameDone) {
         displayCamRef.current = tgt
+        displayFrameRef.current = tgtF
         setCamera(tgt)
+        setDisplayFrame(tgtF)
         rafRef.current = null
         return
       }
 
       const nextDisplay: Camera = {
-        zoom: cur.zoom + dz * alpha,
-        panX: cur.panX + dx * alpha,
-        panY: cur.panY + dy * alpha,
+        zoom: camDone ? tgt.zoom : cur.zoom + dz * alpha,
+        panX: camDone ? tgt.panX : cur.panX + dx * alpha,
+        panY: camDone ? tgt.panY : cur.panY + dy * alpha,
       }
+      const nextFrame: ViewBoxFrame = frameDone
+        ? tgtF
+        : {
+            x: curF.x + dfx * alpha,
+            y: curF.y + dfy * alpha,
+            w: curF.w + dfw * alpha,
+            h: curF.h + dfh * alpha,
+          }
+
       displayCamRef.current = nextDisplay
+      displayFrameRef.current = nextFrame
       setCamera(nextDisplay)
+      setDisplayFrame(nextFrame)
       rafRef.current = requestAnimationFrame(step)
     }
 
     rafRef.current = requestAnimationFrame(step)
   }, [])
+
+  useEffect(() => {
+    targetFrameRef.current = targetBaseFrame
+    animateCamera({})
+  }, [animateCamera, targetBaseFrame])
 
   const nodeMap = useMemo(
     () => Object.fromEntries(KNOWLEDGE_GRAPH_NODES.map((n) => [n.id, n])) as Record<string, GraphNodeDef>,
@@ -534,15 +586,23 @@ export function KnowledgeGraphCard({
     })
   }, [listZoneFilter, nodeMap, trimmedQuery])
 
+  const totalListPages = Math.max(1, Math.ceil(filteredListEdges.length / listPageSize))
+  const safeListPage = Math.min(listPage, totalListPages - 1)
+  const pagedListEdges = useMemo(
+    () => filteredListEdges.slice(safeListPage * listPageSize, (safeListPage + 1) * listPageSize),
+    [filteredListEdges, listPageSize, safeListPage],
+  )
+
   const selectNode = useCallback(
     (nodeId: string | null, panIntoView = false) => {
       setSelectedId(nodeId)
       if (nodeId) setInspectorOpen(true)
       if (nodeId && panIntoView && targetCamRef.current.zoom > 1.08) {
-        const pt = positions[nodeId]
+        const pt = positionsRef.current[nodeId]
+        const tgtF = targetFrameRef.current
         if (pt) {
-          const cx = baseFrame.x + baseFrame.w / 2
-          const cy = baseFrame.y + baseFrame.h / 2
+          const cx = tgtF.x + tgtF.w / 2
+          const cy = tgtF.y + tgtF.h / 2
           animateCamera({
             panX: cx - pt.x,
             panY: cy - pt.y,
@@ -550,14 +610,19 @@ export function KnowledgeGraphCard({
         }
       }
     },
-    [animateCamera, baseFrame.h, baseFrame.w, baseFrame.x, baseFrame.y, positions],
+    [animateCamera],
   )
 
   const handleNodePointerDown = (nodeId: string, e: ReactPointerEvent<SVGGElement>) => {
     e.stopPropagation()
     const pt = positions[nodeId]
     if (!pt) return
+    if (nodeAnimRafRef.current !== null) {
+      cancelAnimationFrame(nodeAnimRafRef.current)
+      nodeAnimRafRef.current = null
+    }
     ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    setHoverEdge(null)
     setDraggingNodeId(nodeId)
     nodeDragRef.current = {
       id: nodeId,
@@ -571,11 +636,17 @@ export function KnowledgeGraphCard({
 
   const handleCanvasPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return
+    setHoverEdge(null)
     panDragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
       origPanX: targetCamRef.current.panX,
       origPanY: targetCamRef.current.panY,
+      lastClientX: e.clientX,
+      lastClientY: e.clientY,
+      lastTime: performance.now(),
+      vx: 0,
+      vy: 0,
       moved: false,
     }
     setIsPanning(true)
@@ -585,8 +656,9 @@ export function KnowledgeGraphCard({
     if (!svgRef.current) return
     const rect = svgRef.current.getBoundingClientRect()
     const curZoom = displayCamRef.current.zoom
-    const vbW = baseFrame.w / curZoom
-    const vbH = baseFrame.h / curZoom
+    const curF = displayFrameRef.current
+    const vbW = curF.w / curZoom
+    const vbH = curF.h / curZoom
     const svgScale = Math.max(vbW / Math.max(rect.width, 1), vbH / Math.max(rect.height, 1))
 
     const nd = nodeDragRef.current
@@ -597,8 +669,8 @@ export function KnowledgeGraphCard({
       setPositions((prev) => ({
         ...prev,
         [nd.id]: {
-          x: Math.max(36, Math.min(WORLD_WIDTH - 36, Math.round(nd.origX + dx))),
-          y: Math.max(46, Math.min(WORLD_HEIGHT - 36, Math.round(nd.origY + dy))),
+          x: clamp(nd.origX + dx, 36, WORLD_WIDTH - 36),
+          y: clamp(nd.origY + dy, 46, WORLD_HEIGHT - 36),
         },
       }))
       return
@@ -606,6 +678,16 @@ export function KnowledgeGraphCard({
 
     const pd = panDragRef.current
     if (pd) {
+      const now = performance.now()
+      const dt = Math.max(4, now - pd.lastTime)
+      const stepVx = ((e.clientX - pd.lastClientX) * svgScale) / dt
+      const stepVy = ((e.clientY - pd.lastClientY) * svgScale) / dt
+      pd.vx = pd.vx * 0.55 + clamp(stepVx, -2.5, 2.5) * 0.45
+      pd.vy = pd.vy * 0.55 + clamp(stepVy, -2.5, 2.5) * 0.45
+      pd.lastClientX = e.clientX
+      pd.lastClientY = e.clientY
+      pd.lastTime = now
+
       const dx = (e.clientX - pd.startX) * svgScale
       const dy = (e.clientY - pd.startY) * svgScale
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) pd.moved = true
@@ -640,6 +722,14 @@ export function KnowledgeGraphCard({
     setIsPanning(false)
     if (pd?.moved) {
       suppressClickRef.current = true
+      const recent = performance.now() - pd.lastTime < 80
+      const speed = Math.hypot(pd.vx, pd.vy)
+      if (recent && speed > 0.08) {
+        animateCamera({
+          panX: targetCamRef.current.panX + clamp(pd.vx * 115, -140, 140),
+          panY: targetCamRef.current.panY + clamp(pd.vy * 115, -95, 95),
+        })
+      }
     }
   }
 
@@ -650,6 +740,7 @@ export function KnowledgeGraphCard({
 
     const rect = svgRef.current.getBoundingClientRect()
     const prev = targetCamRef.current
+    const tgtF = targetFrameRef.current
     const step = e.deltaY < 0 ? 0.14 : -0.14
     const nextZoom = clamp(+(prev.zoom + step).toFixed(2), MIN_ZOOM, MAX_ZOOM)
     if (nextZoom === prev.zoom) return
@@ -657,8 +748,8 @@ export function KnowledgeGraphCard({
     // Anchor zoom smoothly toward the cursor position
     const normX = (e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5
     const normY = (e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5
-    const spanDeltaW = baseFrame.w / prev.zoom - baseFrame.w / nextZoom
-    const spanDeltaH = baseFrame.h / prev.zoom - baseFrame.h / nextZoom
+    const spanDeltaW = tgtF.w / prev.zoom - tgtF.w / nextZoom
+    const spanDeltaH = tgtF.h / prev.zoom - tgtF.h / nextZoom
 
     animateCamera({
       zoom: nextZoom,
@@ -668,15 +759,65 @@ export function KnowledgeGraphCard({
   }
 
   const resetLayout = () => {
-    setPositions(cloneInitialPositions())
-    animateCamera({ zoom: 1, panX: 0, panY: 0 })
     setHoverEdge(null)
+    animateCamera({ zoom: 1, panX: 0, panY: 0 })
+
+    const reducedMotion =
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (reducedMotion) {
+      if (nodeAnimRafRef.current !== null) {
+        cancelAnimationFrame(nodeAnimRafRef.current)
+        nodeAnimRafRef.current = null
+      }
+      setPositions(cloneInitialPositions())
+      return
+    }
+
+    if (nodeAnimRafRef.current !== null) cancelAnimationFrame(nodeAnimRafRef.current)
+    let lastTime = performance.now()
+
+    const stepNodes = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastTime) / 1000))
+      lastTime = now
+      const alpha = 1 - Math.exp(-dt * 13)
+
+      let allSettled = true
+      const next: Record<string, Point> = {}
+      const curPos = positionsRef.current
+
+      for (const [id, target] of Object.entries(INITIAL_NODE_POSITIONS)) {
+        const cur = curPos[id] ?? target
+        const dx = target.x - cur.x
+        const dy = target.y - cur.y
+        if (Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) {
+          next[id] = { ...target }
+        } else {
+          allSettled = false
+          next[id] = {
+            x: cur.x + dx * alpha,
+            y: cur.y + dy * alpha,
+          }
+        }
+      }
+
+      positionsRef.current = next
+      setPositions(next)
+
+      if (allSettled) {
+        nodeAnimRafRef.current = null
+      } else {
+        nodeAnimRafRef.current = requestAnimationFrame(stepNodes)
+      }
+    }
+
+    nodeAnimRafRef.current = requestAnimationFrame(stepNodes)
   }
 
-  const vbW = baseFrame.w / camera.zoom
-  const vbH = baseFrame.h / camera.zoom
-  const vbX = baseFrame.x + (baseFrame.w - vbW) / 2 - camera.panX
-  const vbY = baseFrame.y + (baseFrame.h - vbH) / 2 - camera.panY
+  const vbW = displayFrame.w / camera.zoom
+  const vbH = displayFrame.h / camera.zoom
+  const vbX = displayFrame.x + (displayFrame.w - vbW) / 2 - camera.panX
+  const vbY = displayFrame.y + (displayFrame.h - vbH) / 2 - camera.panY
 
   const hoveredEdgeObj = hoverEdge
     ? (KNOWLEDGE_GRAPH_EDGES.find((e) => e.id === hoverEdge.id) ?? null)
@@ -697,7 +838,7 @@ export function KnowledgeGraphCard({
   const inspectorCard = (
     <aside className="kg-inspector kg-glass-card" aria-label="جزئیات موجودیت انتخاب‌شده">
       {activeNode ? (
-        <div className="kg-inspector__content">
+        <div key={activeNode.id} className="kg-inspector__content">
           <div className="kg-inspector__head">
             <span className="kg-dot" style={{ background: activeNode.color }} aria-hidden="true" />
             <div className="kg-inspector__title-col">
@@ -731,7 +872,6 @@ export function KnowledgeGraphCard({
           <div className="kg-inspector__rels">
             <div className="kg-rel-group kg-rel-group--out">
               <h4>
-                <span className="kg-rel-dir-dot kg-rel-dir-dot--out" aria-hidden="true" />
                 روابط خروجی <span className="num">({formatNumber(outgoingEdges.length)})</span>
               </h4>
               {outgoingEdges.length > 0 ? (
@@ -768,7 +908,6 @@ export function KnowledgeGraphCard({
 
             <div className="kg-rel-group kg-rel-group--in">
               <h4>
-                <span className="kg-rel-dir-dot kg-rel-dir-dot--in" aria-hidden="true" />
                 روابط ورودی <span className="num">({formatNumber(incomingEdges.length)})</span>
               </h4>
               {incomingEdges.length > 0 ? (
@@ -852,7 +991,10 @@ export function KnowledgeGraphCard({
             <input
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setListPage(0)
+              }}
               placeholder="جستجوی موجودیت یا رابطه..."
               aria-label="جستجوی گره یا رابطه در گراف دانش"
             />
@@ -860,7 +1002,10 @@ export function KnowledgeGraphCard({
               <button
                 type="button"
                 className="rfield__clear"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('')
+                  setListPage(0)
+                }}
                 aria-label="پاک کردن جستجو"
               >
                 <X size={14} aria-hidden="true" />
@@ -884,6 +1029,7 @@ export function KnowledgeGraphCard({
               onClick={() => {
                 setQuery('')
                 setSelectedId(null)
+                setListPage(0)
               }}
             >
               پاک کردن فیلترها
@@ -909,10 +1055,10 @@ export function KnowledgeGraphCard({
               onPointerDown={handleCanvasPointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={() => handlePointerUp()}
+              onPointerCancel={() => handlePointerUp()}
               onPointerLeave={() => {
                 if (panDragRef.current) {
-                  panDragRef.current = null
-                  setIsPanning(false)
+                  handlePointerUp()
                 }
               }}
               onWheel={handleWheel}
@@ -989,8 +1135,16 @@ export function KnowledgeGraphCard({
                     <g
                       key={edge.id}
                       className="kg-edge-group"
-                      onMouseEnter={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
-                      onMouseMove={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
+                      onMouseEnter={(ev) => {
+                        if (!nodeDragRef.current && !panDragRef.current) {
+                          setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })
+                        }
+                      }}
+                      onMouseMove={(ev) => {
+                        if (!nodeDragRef.current && !panDragRef.current) {
+                          setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })
+                        }
+                      }}
                       onMouseLeave={() => setHoverEdge(null)}
                       onClick={(ev) => {
                         ev.stopPropagation()
@@ -1023,8 +1177,16 @@ export function KnowledgeGraphCard({
                     <g
                       key={`${edge.id}-active`}
                       className={`kg-edge-group is-active ${dirClass}`}
-                      onMouseEnter={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
-                      onMouseMove={(ev) => setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })}
+                      onMouseEnter={(ev) => {
+                        if (!nodeDragRef.current && !panDragRef.current) {
+                          setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })
+                        }
+                      }}
+                      onMouseMove={(ev) => {
+                        if (!nodeDragRef.current && !panDragRef.current) {
+                          setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })
+                        }
+                      }}
                       onMouseLeave={() => setHoverEdge(null)}
                       onClick={(ev) => {
                         ev.stopPropagation()
@@ -1061,7 +1223,6 @@ export function KnowledgeGraphCard({
 
                   const isSelected = selectedId === node.id
                   const isHovered = hoverId === node.id
-                  const isFocused = isSelected || isHovered
                   const isConnected = focusNodeId ? connectedMap.get(focusNodeId)?.has(node.id) : true
                   const isSearchMatch = matchedIds ? matchedIds.has(node.id) : true
                   const isDragging = draggingNodeId === node.id
@@ -1085,7 +1246,10 @@ export function KnowledgeGraphCard({
                       }`}
                       onPointerDown={(e) => handleNodePointerDown(node.id, e)}
                       onPointerUp={() => handlePointerUp(node.id)}
-                      onMouseEnter={() => setHoverId(node.id)}
+                      onPointerCancel={() => handlePointerUp(node.id)}
+                      onMouseEnter={() => {
+                        if (!nodeDragRef.current && !panDragRef.current) setHoverId(node.id)
+                      }}
                       onMouseLeave={() => setHoverId(null)}
                       onClick={(e) => e.stopPropagation()}
                       role="button"
@@ -1102,23 +1266,23 @@ export function KnowledgeGraphCard({
                         }
                       }}
                     >
+                      <circle r={23} fill="transparent" className="kg-node__hit" />
                       <circle
-                        r={isSelected ? 19 : isHovered ? 17 : 13}
+                        r={16}
                         fill="none"
                         stroke={node.color}
                         strokeWidth={2}
                         className="kg-node__ring"
-                        style={{ opacity: isFocused ? (isSelected ? 0.5 : 0.3) : 0 }}
                       />
                       <circle
-                        r={isSelected ? 12.5 : isHovered ? 11.2 : 10}
+                        r={10.5}
                         fill={node.color}
                         stroke="var(--color-card)"
-                        strokeWidth={isSelected ? 2.5 : 2}
+                        strokeWidth={2}
                         className="kg-node__core"
                       />
                       <text
-                        y={isSelected ? 32 : 26}
+                        y={26}
                         textAnchor="middle"
                         className={`kg-node__fa ${isSelected ? 'is-selected' : ''}`}
                         style={isSelected ? { fill: node.color } : undefined}
@@ -1172,17 +1336,15 @@ export function KnowledgeGraphCard({
                 <div className="kg-float-side">{inspectorCard}</div>
               ) : (
                 <div className="kg-float-side-toggle">
-                  <div className="kg-zoom-vertical">
-                    <button
-                      type="button"
-                      className="kg-glass-btn"
-                      aria-label="باز کردن پنل جزئیات موجودیت"
-                      title="باز کردن پنل جزئیات موجودیت"
-                      onClick={() => setInspectorOpen(true)}
-                    >
-                      <ChevronLeft size={16} aria-hidden="true" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="kg-reopen-btn kg-glass-card"
+                    aria-label="باز کردن پنل جزئیات موجودیت"
+                    title="باز کردن پنل جزئیات موجودیت"
+                    onClick={() => setInspectorOpen(true)}
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
                 </div>
               ))}
           </div>
@@ -1197,7 +1359,10 @@ export function KnowledgeGraphCard({
               <button
                 type="button"
                 className={listZoneFilter === 'all' ? 'is-active' : ''}
-                onClick={() => setListZoneFilter('all')}
+                onClick={() => {
+                  setListZoneFilter('all')
+                  setListPage(0)
+                }}
               >
                 همه روابط <span className="num">({formatNumber(KNOWLEDGE_GRAPH_EDGES.length)})</span>
               </button>
@@ -1206,7 +1371,10 @@ export function KnowledgeGraphCard({
                   key={z.id}
                   type="button"
                   className={listZoneFilter === z.id ? 'is-active' : ''}
-                  onClick={() => setListZoneFilter(z.id)}
+                  onClick={() => {
+                    setListZoneFilter(z.id)
+                    setListPage(0)
+                  }}
                 >
                   <span className="kg-legend-swatch" style={{ background: z.dotColor }} aria-hidden="true" />
                   {z.title}
@@ -1224,11 +1392,11 @@ export function KnowledgeGraphCard({
                   <th>مبدأ رابطه</th>
                   <th>نوع ارتباط</th>
                   <th>مقصد رابطه</th>
-                  <th>شناسه فنی</th>
+                  <th className="kg-col-code">شناسه فنی</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredListEdges.map((e) => {
+                {pagedListEdges.map((e) => {
                   const fromNode = nodeMap[e.from]
                   const toNode = nodeMap[e.to]
                   return (
@@ -1260,7 +1428,7 @@ export function KnowledgeGraphCard({
                           {toNode?.labelFa}
                         </button>
                       </td>
-                      <td className="latin">{e.label}</td>
+                      <td className="latin kg-col-code">{e.label}</td>
                     </tr>
                   )
                 })}
@@ -1274,6 +1442,19 @@ export function KnowledgeGraphCard({
               </tbody>
             </table>
           </div>
+
+          <TablePager
+            page={safeListPage + 1}
+            pages={totalListPages}
+            size={listPageSize}
+            unitLabel="رابطه / صفحه"
+            disabled={filteredListEdges.length === 0}
+            onPage={(p) => setListPage(p - 1)}
+            onSize={(n) => {
+              setListPageSize(n)
+              setListPage(0)
+            }}
+          />
         </div>
       )}
 

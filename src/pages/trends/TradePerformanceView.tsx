@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ArrowDown, ArrowUp, MousePointerClick, PieChart, X } from 'lucide-react'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
+import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import type { CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd, formatWeight } from './trendsFormat'
@@ -198,7 +199,9 @@ function ClusterZoomSvg({
               role="button"
               aria-label={`${p.nameFa}: سهم ${formatShare(p.sharePct)}، رشد بازار ${p.marketGrowthPct.toLocaleString('fa-IR')} درصد؛ کلیک برای انتخاب`}
               onMouseEnter={() => onHover(p.iso3)}
+              onMouseLeave={() => onHover(null)}
               onFocus={() => onHover(p.iso3)}
+              onBlur={() => onHover(null)}
               onClick={(e) => {
                 e.stopPropagation()
                 onSelect(p.iso3)
@@ -210,6 +213,7 @@ function ClusterZoomSvg({
                 }
               }}
             >
+              <circle cx={cx} cy={cy} r={Math.max(14, r + 7)} fill="transparent" />
               {isHovered && <circle cx={cx} cy={cy} r={r + 4} fill={haloColor} opacity={0.18} />}
               <circle
                 cx={cx}
@@ -238,6 +242,7 @@ function ClusterZoomSvg({
             y={vpY}
             offsetX={12}
             offsetY={showBelow ? Math.round(activePt.r + 10) : -118}
+            zIndex={10020}
             className="trends-page"
           >
             <div className="trends-chart-tip chart-tip" role="tooltip">
@@ -303,11 +308,13 @@ function PartnerScatterCard({
   const minGrowth = Math.min(-10, ...partners.map((p) => p.marketGrowthPct)) - 3
   const maxGrowth = Math.max(15, ...partners.map((p) => p.marketGrowthPct)) + 4
 
+  const partnersKey = partners.map((p) => p.iso3).join('|')
+
   useEffect(() => {
     setCluster(null)
     setHoverClusterKey(null)
     setClusterHoverIso(null)
-  }, [country.iso3, partners])
+  }, [country.iso3, partnersKey])
 
   useEffect(() => {
     if (!cluster) return
@@ -780,7 +787,10 @@ export function TradePerformanceView({
   const wt = formatWeight(country.totalWeightTonnes)
   const yoy = country.yoyGrowthPct
 
-  const visiblePartners = showAllPartners ? country.partners : country.partners.slice(0, 8)
+  const visiblePartners = useMemo(
+    () => (showAllPartners ? country.partners : country.partners.slice(0, 8)),
+    [country.partners, showAllPartners],
+  )
   const shownShareSum = visiblePartners.reduce((s, p) => s + p.sharePct, 0)
   const othersShare = Math.max(0, 100 - shownShareSum)
   const hasOthers = !showAllPartners && othersShare > 0.1
@@ -826,13 +836,15 @@ export function TradePerformanceView({
       <div className="trends-kpi-trio">
         <div className="trends-kpi-tile">
           <span className="trends-kpi-tile__label">ارزش</span>
-          <strong className="trends-kpi-tile__val">{usd.value}</strong>
-          <span className="trends-kpi-tile__unit">{usd.unit}</span>
+          <strong className="trends-kpi-tile__val">
+            {usd.value} <span className="trends-kpi-tile__unit">{usd.unit}</span>
+          </strong>
         </div>
         <div className="trends-kpi-tile">
           <span className="trends-kpi-tile__label">وزن</span>
-          <strong className="trends-kpi-tile__val">{wt.value}</strong>
-          <span className="trends-kpi-tile__unit">{wt.unit}</span>
+          <strong className="trends-kpi-tile__val">
+            {wt.value} <span className="trends-kpi-tile__unit">{wt.unit}</span>
+          </strong>
         </div>
         <div
           className="trends-kpi-tile"
@@ -843,7 +855,10 @@ export function TradePerformanceView({
               : `تغییر ${growthCompareLabel} نامشخص`
           }
         >
-          <span className="trends-kpi-tile__label">تغییر</span>
+          <span className="trends-kpi-tile__label">
+            تغییر
+            <InfoGuideTip text={`تغییر ${growthCompareLabel}`} iconSize={12} portalClassName="trends-page" />
+          </span>
           {yoy !== null ? (
             <strong className={`trends-kpi-tile__val trends-kpi-tile__val--delta ${yoy >= 0 ? 'is-up' : 'is-down'}`} dir="ltr">
               {yoy >= 0 ? <ArrowUp size={13} strokeWidth={2.4} aria-hidden="true" /> : <ArrowDown size={13} strokeWidth={2.4} aria-hidden="true" />}
@@ -852,7 +867,6 @@ export function TradePerformanceView({
           ) : (
             <strong className="trends-kpi-tile__val">—</strong>
           )}
-          <span className="trends-kpi-tile__unit">{growthCompareLabel}</span>
         </div>
       </div>
 

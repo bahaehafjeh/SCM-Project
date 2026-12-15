@@ -34,6 +34,7 @@ export function Select({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  const [kbNav, setKbNav] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -46,6 +47,7 @@ export function Select({
   useEffect(() => {
     if (!open) return
     setQuery('')
+    setKbNav(false)
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
     const raf = requestAnimationFrame(() => {
       if (searchable) searchRef.current?.focus()
@@ -80,9 +82,11 @@ export function Select({
   const onSearchKey = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
+      setKbNav(true)
       setActive((i) => Math.min(i + 1, shown.length - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
+      setKbNav(true)
       setActive((i) => Math.max(i - 1, 0))
     } else if (e.key === 'Enter') {
       e.preventDefault()
@@ -120,7 +124,7 @@ export function Select({
         open={open}
         align="start"
         prefer="bottom"
-        offset={6}
+        offset={4}
         matchMinWidth
         minWidth={searchable ? 240 : 180}
         popRef={popRef}
@@ -171,6 +175,7 @@ export function Select({
             aria-label={label}
             tabIndex={searchable ? undefined : -1}
             onKeyDown={searchable ? undefined : onSearchKey}
+            onPointerLeave={() => setKbNav(false)}
             className="ds-select__list"
           >
             {shown.map((o, i) => (
@@ -179,12 +184,15 @@ export function Select({
                 id={`${id}-${o.value}`}
                 role="option"
                 aria-selected={o.value === value}
-                className={`ds-select__option ${i === active ? 'is-active' : ''}`}
-                onPointerEnter={() => setActive(i)}
+                className={`ds-select__option ${kbNav && i === active ? 'is-active' : ''}`}
+                onPointerEnter={() => {
+                  setKbNav(false)
+                  setActive(i)
+                }}
                 onClick={() => pick(o.value)}
               >
-                <span>{o.label}</span>
-                {o.value === value && <Check size={16} aria-hidden="true" />}
+                <span className="ds-select__opt-label">{o.label}</span>
+                {o.value === value && <Check size={14} className="ds-select__check" aria-hidden="true" />}
               </li>
             ))}
             {shown.length === 0 && <li className="ds-select__empty">موردی یافت نشد</li>}

@@ -1,17 +1,30 @@
 /* Minimal layout adjustments for ProductComparePage; filter & chart surfaces reuse RoutesPage.css, overview.css, and IndustryPage.css */
 
-.routes-page--glass .cmp-rfilters__inline-fields {
+.cmp-page > * {
+  min-width: 0;
+}
+
+.routes-page--glass .rfilters__inline-fields.cmp-rfilters__inline-fields {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.routes-page--glass .cmp-rfilters__inline-fields .rfield {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
 }
 
 @media (max-width: 1100px) {
-  .routes-page--glass .cmp-rfilters__inline-fields {
+  .routes-page--glass .rfilters__inline-fields.cmp-rfilters__inline-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
-  .routes-page--glass .cmp-rfilters__inline-fields {
+  .routes-page--glass .rfilters__inline-fields.cmp-rfilters__inline-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 }

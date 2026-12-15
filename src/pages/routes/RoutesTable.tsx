@@ -6,6 +6,7 @@ import type { TradeRoute } from '../../data/routes'
 import { LEVEL_LABEL, cpMonthly, cpRoutesCount, cpTrades, cpValue, dependencyOf, filterRoutes, keptGoods, routePeriodScale, routeValue, shareOf } from '../../lib/routes/metrics'
 import type { Filters } from '../../lib/routes/metrics'
 import { GOOD_SLUG } from '../../lib/routes/url'
+import { TablePager } from '../../components/ui/TablePager'
 import { fa, fa1 } from './format'
 
 export type TableTab = 'cps' | 'routes' | 'countries' | 'goods'
@@ -197,6 +198,7 @@ export function RoutesTable({
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState<10 | 25 | 50>(25)
   const t = useMemo(() => tableOf(tab, f, { cp: onCp, route: onRoute, country: onCountry, good: onGood }), [tab, f, onCp, onRoute, onCountry, onGood])
   const rows = useMemo(() => {
     const w = q.trim()
@@ -208,8 +210,9 @@ export function RoutesTable({
       return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'fa')) * sort.dir
     })
   }, [t, q, sort])
-  const pages = Math.max(1, Math.ceil(rows.length / 25))
-  const shown = rows.slice(page * 25, page * 25 + 25)
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize))
+  const safePage = Math.min(page, pages - 1)
+  const shown = rows.slice(safePage * pageSize, safePage * pageSize + pageSize)
   const onKey = (e: KeyboardEvent) => {
     const i = TABS.findIndex((x) => x.key === tab)
     const to = e.key === 'ArrowLeft' ? i + 1 : e.key === 'ArrowRight' ? i - 1 : null
@@ -269,19 +272,21 @@ export function RoutesTable({
         </table>
         {!shown.length && <p className="rlimit">ردیفی با این جستجو نیست.</p>}
       </div>
+      <TablePager
+        page={safePage + 1}
+        pages={pages}
+        size={pageSize}
+        sizes={[10, 25, 50] as const}
+        unitLabel="ردیف / صفحه"
+        disabled={rows.length === 0}
+        onPage={(p) => setPage(p - 1)}
+        onSize={(n) => {
+          setPageSize(n)
+          setPage(0)
+        }}
+      />
       <div className="rtable__foot">
         <span>سهم = ارزش عبوری ÷ ارزش مسیردار؛ جمع ستون ۱۰۰ نمی‌شود.</span>
-        {pages > 1 && (
-          <span className="rtable__pages">
-            <button type="button" className="ov-link" disabled={page === 0} onClick={() => setPage(page - 1)}>
-              قبلی
-            </button>
-            {fa(page + 1)} از {fa(pages)}
-            <button type="button" className="ov-link" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
-              بعدی
-            </button>
-          </span>
-        )}
       </div>
     </div>
   )

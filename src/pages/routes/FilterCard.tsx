@@ -134,8 +134,8 @@ const periodOpts: Opt[] = [
 
 /**
  * The filter bar:
- * 4 primary filters in order (کالا، کشور مبدأ، کشور مقصد، گلوگاه کاندید)
- * + a borderless collapsible icon revealing secondary filters.
+ * 5 primary filters in order (کالا، کشور مبدأ، کشور مقصد، گلوگاه کاندید، روش حمل‌ونقل)
+ * + «فیلتر بیشتر» button revealing secondary filters aligned beneath the first dropdown.
  */
 export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: Partial<RoutesState>) => void; compact: boolean }) {
   const [sheet, setSheet] = useState(false)
@@ -159,13 +159,12 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
   }
 
   const periodActive = s.month !== null || s.from !== MONTHS[0] || s.to !== LAST
-  const activeCount = s.goods.length + s.origin.length + s.dest.length + s.via.length
-  const extraCount = s.mode.length + s.lp.length + s.up.length + (s.q ? 1 : 0) + (periodActive ? 1 : 0) + s.form.length
+  const activeCount = s.goods.length + s.origin.length + s.dest.length + s.via.length + s.mode.length
+  const extraCount = s.lp.length + s.up.length + (s.q ? 1 : 0) + (periodActive ? 1 : 0) + s.form.length
   const anyActive = activeCount + extraCount > 0
 
   const moreFields = (
     <div className="rfilters__row rfilters__row--more">
-      <Field label="روش حمل‌ونقل" opts={modeOpts} value={s.mode} onChange={(mode) => set({ mode: mode as Mode[] })} />
       <Field label="بندر بارگیری" opts={ports((r) => r.from)} value={s.lp} onChange={(lp) => set({ lp })} search />
       <Field label="بندر تخلیه" opts={ports((r) => r.to)} value={s.up} onChange={(up) => set({ up })} search />
       <Field
@@ -200,12 +199,12 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
       type="button"
       className={`routes-more-icon ${moreOpen ? 'is-open' : ''} ${extraCount > 0 ? 'has-active' : ''}`}
       aria-expanded={moreOpen}
-      aria-label="فیلترهای بیشتر"
-      title="فیلترهای بیشتر"
+      aria-label="فیلتر پیشرفته"
+      title="فیلتر پیشرفته"
       onClick={() => setMoreOpen((v) => !v)}
     >
       <SlidersHorizontal size={15} aria-hidden="true" />
-      <span>بیشتر</span>
+      <span>فیلتر پیشرفته</span>
       {extraCount > 0 && <span className="routes-more-icon__count">{fa(extraCount)}</span>}
     </button>
   )
@@ -216,6 +215,7 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
       <Field label="کشور مبدأ" opts={countries((r) => r.originCountry)} value={s.origin} onChange={(origin) => set({ origin })} search />
       <Field label="کشور مقصد" opts={countries((r) => r.destCountry)} value={s.dest} onChange={(dest) => set({ dest })} search />
       <Field label="گلوگاه کاندید" opts={cpOpts} value={s.via} onChange={(via) => set({ via })} search />
+      <Field label="روش حمل‌ونقل" opts={modeOpts} value={s.mode} onChange={(mode) => set({ mode: mode as Mode[] })} />
     </>
   )
 
@@ -260,16 +260,20 @@ export function FilterCard({ s, set, compact }: { s: RoutesState; set: (patch: P
 
   return (
     <section className="rfilters rfilters--inline" aria-label="فیلترها">
-      <div className="rfilters__inline-row">
+      <div className="rfilters__inline-grid">
         <h2 className="rfilters__inline-title">
           <Filter size={15} aria-hidden="true" />
           فیلترها
         </h2>
-        <div className="rfilters__inline-fields">{primaryFields}</div>
-        {moreIconBtn}
+        <div className="rfilters__inline-stack">
+          <div className="rfilters__inline-fields">
+            {primaryFields}
+            {moreIconBtn}
+          </div>
+          {moreOpen && moreFields}
+        </div>
         <div className="rfilters__inline-clear">{clearBtn}</div>
       </div>
-      {moreOpen && moreFields}
     </section>
   )
 }

@@ -17,6 +17,7 @@ export function CursorTooltipPortal({
   interactive = false,
   offsetX = 14,
   offsetY = 12,
+  zIndex,
 }: {
   x: number
   y: number
@@ -25,6 +26,7 @@ export function CursorTooltipPortal({
   interactive?: boolean
   offsetX?: number
   offsetY?: number
+  zIndex?: number
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number }>({
@@ -35,29 +37,43 @@ export function CursorTooltipPortal({
   useLayoutEffect(() => {
     const el = boxRef.current
     if (!el || typeof window === 'undefined') return
-    const vw = window.innerWidth
-    const vh = window.innerHeight
-    const w = el.offsetWidth || 240
-    const h = el.offsetHeight || 120
-    const curStyleLeft = parseFloat(el.style.left)
-    const fixedOriginX = Number.isFinite(curStyleLeft) ? el.getBoundingClientRect().left - curStyleLeft : 0
 
-    let left = x + offsetX
-    if (left + w > vw - MARGIN) {
-      const flipped = x - w - offsetX
-      left = flipped >= MARGIN ? flipped : vw - w - MARGIN
+    const update = () => {
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const w = el.offsetWidth || 240
+      const h = el.offsetHeight || 120
+      const curStyleLeft = parseFloat(el.style.left)
+      const fixedOriginX = Number.isFinite(curStyleLeft) ? el.getBoundingClientRect().left - curStyleLeft : 0
+
+      let left = x + offsetX
+      if (offsetX >= 0 && left + w > vw - MARGIN) {
+        const flipped = x - w - offsetX
+        if (flipped >= MARGIN) left = flipped
+      }
+      left = Math.round(Math.max(MARGIN, Math.min(left, vw - w - MARGIN)) - fixedOriginX)
+
+      let top = y + offsetY
+      if (offsetY < 0) {
+        if (top < MARGIN) {
+          const below = y + 14
+          if (below + h <= vh - MARGIN) top = below
+        }
+      } else if (top + h > vh - MARGIN) {
+        const flipped = y - h - offsetY
+        if (flipped >= MARGIN) top = flipped
+      }
+      top = Math.round(Math.max(MARGIN, Math.min(top, vh - h - MARGIN)))
+
+      setPos((prev) => (prev.left === left && prev.top === top ? prev : { left, top }))
     }
-    left = Math.max(MARGIN, Math.min(left, vw - w - MARGIN)) - fixedOriginX
 
-    let top = y + offsetY
-    if (top + h > vh - MARGIN) {
-      const flipped = y - h - offsetY
-      top = flipped >= MARGIN ? flipped : vh - h - MARGIN
-    }
-    top = Math.max(MARGIN, Math.min(top, vh - h - MARGIN))
-
-    setPos({ left: Math.round(left), top: Math.round(top) })
-  }, [x, y, offsetX, offsetY, children])
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [x, y, offsetX, offsetY])
 
   if (typeof document === 'undefined') return null
 
@@ -69,6 +85,7 @@ export function CursorTooltipPortal({
       style={{
         left: pos.left,
         top: pos.top,
+        ...(zIndex !== undefined ? { zIndex } : {}),
       }}
     >
       {children}
@@ -142,7 +159,7 @@ export function AnchoredPopoverPortal({
         // RTL inline-start aligns the right edge of the popover with rect.right
         left = rect.right - w
       }
-      left = Math.max(MARGIN, Math.min(left, vw - w - MARGIN)) - fixedOriginX
+      left = Math.round(Math.max(MARGIN, Math.min(left, vw - w - MARGIN)) - fixedOriginX)
 
       const fitsBelow = rect.bottom + offset + h <= vh - MARGIN
       const fitsAbove = rect.top - offset - h >= MARGIN
@@ -152,24 +169,33 @@ export function AnchoredPopoverPortal({
       } else {
         top = fitsBelow || !fitsAbove ? rect.bottom + offset : rect.top - offset - h
       }
-      top = Math.max(MARGIN, Math.min(top, vh - h - MARGIN))
+      top = Math.round(Math.max(MARGIN, Math.min(top, vh - h - MARGIN)))
+      const minWidthCss = desiredMinW ? `${desiredMinW}px` : undefined
 
-      setStylePos({
-        left: Math.round(left),
-        top: Math.round(top),
-        minWidth: desiredMinW ? `${desiredMinW}px` : undefined,
-        visibility: 'visible',
-      })
+      setStylePos((prev) =>
+        prev.left === left && prev.top === top && prev.minWidth === minWidthCss && prev.visibility === 'visible'
+          ? prev
+          : {
+              left,
+              top,
+              minWidth: minWidthCss,
+              visibility: 'visible',
+            },
+      )
     }
 
     update()
+    const el = boxRef.current
+    const ro = el && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    if (el && ro) ro.observe(el)
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, true)
     return () => {
+      ro?.disconnect()
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
     }
-  }, [open, anchorEl, align, prefer, offset, matchMinWidth, minWidth, boxRef, children])
+  }, [open, anchorEl, align, prefer, offset, matchMinWidth, minWidth, boxRef])
 
   if (!open || !anchorEl || typeof document === 'undefined') return null
 

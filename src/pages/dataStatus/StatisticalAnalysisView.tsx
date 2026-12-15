@@ -1315,8 +1315,8 @@ function PortTypesSunburstCard() {
               return (
                 <g
                   key={item.id}
-                  style={{ cursor: 'pointer' }}
-                  onMouseEnter={(e) => {
+                  style={{ cursor: 'default' }}
+                  onMouseEnter={() => {
                     setHoverPort({
                       id: item.id,
                       label: item.label,
@@ -1324,9 +1324,9 @@ function PortTypesSunburstCard() {
                       count: item.count,
                       color: item.color,
                     })
-                    setTipPos({ x: e.clientX, y: e.clientY })
+                    setTipPos(null)
                   }}
-                  onMouseMove={(e) => setTipPos({ x: e.clientX, y: e.clientY })}
+                  onMouseLeave={() => setHoverPort(null)}
                 >
                   <rect
                     x={badgeX}
@@ -1422,6 +1422,10 @@ function AlternativeScenariosCard() {
           className="st-scen-bar"
           role="img"
           aria-label="نمودار توزیع درصدی سناریوهای مسیر جایگزین"
+          onMouseLeave={() => {
+            setHoverId(null)
+            setTipPos(null)
+          }}
         >
           {slices.map((sl, idx) => {
             const isHov = hoverId === sl.id
@@ -1452,7 +1456,11 @@ function AlternativeScenariosCard() {
           })}
         </div>
 
-        <ul className="st-scen-grid" aria-label="سهم سناریوهای مسیر جایگزین">
+        <ul
+          className="st-scen-grid"
+          aria-label="سهم سناریوهای مسیر جایگزین"
+          onMouseLeave={() => setHoverId(null)}
+        >
           {slices.map((sl) => {
             const isHov = hoverId === sl.id
             const isDim = hoverId !== null && !isHov
@@ -1460,12 +1468,11 @@ function AlternativeScenariosCard() {
               <li
                 key={sl.id}
                 className={`st-scen-item ${isHov ? 'is-hover' : ''}`}
-                style={{ opacity: isDim ? 0.55 : 1 }}
-                onMouseEnter={(e) => {
+                style={{ opacity: isDim ? 0.55 : 1, cursor: 'default' }}
+                onMouseEnter={() => {
                   setHoverId(sl.id)
-                  setTipPos({ x: e.clientX, y: e.clientY })
+                  setTipPos(null)
                 }}
-                onMouseMove={(e) => setTipPos({ x: e.clientX, y: e.clientY })}
               >
                 <span className="st-scen-item__head">
                   <span

@@ -6,6 +6,7 @@ import {
   Clock,
   Database,
   Link2,
+  X,
 } from 'lucide-react'
 import { Bar, BarChart, Cell, YAxis } from 'recharts'
 import {
@@ -42,16 +43,13 @@ function HorizontalSeverityRow({ rule }: { rule: QualityRule }) {
     <div className="rq-rule">
       <div className="rq-rule__top">
         <span className="rq-rule__title">{rule.title}</span>
-        <span className={`rq-rule__type rq-rule__type--${rule.type}`}>
-          {rule.type === 'missing' ? 'مفقود' : 'نامعتبر'}
+        <span className={`rq-rule__type rq-rule__type--${rule.type} num`}>
+          {formatPercent(rule.percent, 2)} {rule.type === 'missing' ? 'ناموجود' : 'نامعتبر'}
         </span>
       </div>
       <div className="rq-rule__meta num">
         <span className="rq-rule__ratio">
           {formatNumber(rule.failedCount)} از {formatNumber(rule.totalCount)} رکورد
-        </span>
-        <span className={`rq-rule__pct rq-rule__pct--${tone}`}>
-          {formatPercent(rule.percent, 2)}
         </span>
       </div>
       <div className="rq-rule__track" aria-hidden="true">
@@ -89,7 +87,7 @@ function MiniKpiTip({
 export function ReadinessQualityView({ initialMode = 'requirements' }: { initialMode?: ViewGroupMode }) {
   const [groupMode, setGroupMode] = useState<ViewGroupMode>(initialMode)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [selectedReqId, setSelectedReqId] = useState<number>(6)
+  const [selectedReqId, setSelectedReqId] = useState<number | null>(null)
   const [selectedDatasetId, setSelectedDatasetId] = useState<DatasetId | null>(null)
   const [expandedDatasets, setExpandedDatasets] = useState<Record<string, boolean>>({})
   const [expandedSpecs, setExpandedSpecs] = useState<Record<string, boolean>>({})
@@ -108,7 +106,9 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
   }, [statusFilter])
 
   const activeReq: RequirementItem | null =
-    filteredRequirements.find((r) => r.id === selectedReqId) ?? filteredRequirements[0] ?? null
+    selectedReqId != null
+      ? (filteredRequirements.find((r) => r.id === selectedReqId) ?? null)
+      : null
 
   const activeDataset: DatasetProfile | null =
     DATASET_PROFILES.find((d) => d.id === selectedDatasetId) ?? null
@@ -145,7 +145,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
     () => [
       { key: 'full', label: 'کامل', count: counts.full, color: 'var(--raw-emerald-500)' },
       { key: 'partial', label: 'جزئی', count: counts.partial, color: 'var(--raw-amber-500)' },
-      { key: 'missing', label: 'مفقود', count: counts.missing, color: 'var(--raw-red-500)' },
+      { key: 'missing', label: 'ناموجود', count: counts.missing, color: 'var(--raw-red-500)' },
     ],
     [counts.full, counts.missing, counts.partial],
   )
@@ -189,7 +189,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
           </p>
           <div className="rq-kpi__foot">
             <p className="rq-kpi__caption num">
-              {formatNumber(counts.full)} کامل · {formatNumber(counts.partial)} جزئی · {formatNumber(counts.missing)} مفقود
+              {formatNumber(counts.full)} کامل · {formatNumber(counts.partial)} جزئی · {formatNumber(counts.missing)} ناموجود
             </p>
             <ChartContainer
               config={{ count: { label: 'تعداد نیازمندی', color: 'var(--raw-emerald-500)' } }}
@@ -337,11 +337,15 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
         </article>
       </section>
 
-      {/* 2. Unified Workspace (External Tabs + Toolbar / Master-Detail or Full-Width Datasets) */}
-      <div className={`rq-workspace ${groupMode === 'datasets' ? 'is-datasets' : ''}`}>
+      {/* 2. Unified Workspace (External Tabs + Toolbar / List-first with animated Inspector or Full-Width Datasets) */}
+      <div
+        className={`rq-workspace ${groupMode === 'datasets' ? 'is-datasets' : ''} ${
+          groupMode === 'requirements' && activeReq ? 'has-detail' : ''
+        }`}
+      >
         <div className="rq-master-col">
           <div className="rq-master-toolbar">
-            <div className="rq-tabs" role="tablist" aria-label="نحوه نمایش نیازمندی‌ها و مجموعه‌داده‌ها">
+            <div className="rq-tabs" role="tablist" aria-label="نحوه نمایش نیازمندی‌های داده و مجموعه‌داده‌ها">
               <button
                 type="button"
                 role="tab"
@@ -349,7 +353,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 className={`rq-tab ${groupMode === 'requirements' ? 'is-active' : ''}`}
                 onClick={() => setGroupMode('requirements')}
               >
-                بر اساس نیازمندی‌ها
+                نیازمندی‌های داده
               </button>
               <button
                 type="button"
@@ -363,23 +367,26 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                   setExpandedSpecs({})
                 }}
               >
-                بر اساس مجموعه‌داده‌ها
+                مجموعه‌داده‌ها
               </button>
             </div>
 
             {groupMode === 'requirements' && (
-              <Select
-                label="وضعیت"
-                value={statusFilter}
-                onChange={(v) => setStatusFilter(v as StatusFilter)}
-                searchable={false}
-                options={[
-                  { value: 'all', label: `همه (${formatNumber(totalReqs)})` },
-                  { value: 'full', label: `کامل (${formatNumber(counts.full)})` },
-                  { value: 'partial', label: `جزئی (${formatNumber(counts.partial)})` },
-                  { value: 'missing', label: `موجود نیست (${formatNumber(counts.missing)})` },
-                ]}
-              />
+              <div className="rq-master-toolbar__actions">
+                <span className="rq-click-hint">برای مشاهده جزئیات روی هر ردیف کلیک کنید</span>
+                <Select
+                  label="وضعیت"
+                  value={statusFilter}
+                  onChange={(v) => setStatusFilter(v as StatusFilter)}
+                  searchable={false}
+                  options={[
+                    { value: 'all', label: 'همه' },
+                    { value: 'full', label: `کامل (${formatNumber(counts.full)})` },
+                    { value: 'partial', label: `جزئی (${formatNumber(counts.partial)})` },
+                    { value: 'missing', label: `موجود نیست (${formatNumber(counts.missing)})` },
+                  ]}
+                />
+              </div>
             )}
           </div>
 
@@ -402,8 +409,9 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                           type="button"
                           className="rq-req-row__hit"
                           aria-label={`انتخاب نیازمندی ${formatNumber(req.id)}: ${req.title}`}
+                          aria-expanded={isSelected}
                           aria-current={isSelected ? 'true' : undefined}
-                          onClick={() => setSelectedReqId(req.id)}
+                          onClick={() => setSelectedReqId((prev) => (prev === req.id ? null : req.id))}
                         />
                         <span className="rq-req-row__num num">{formatNumber(req.id)}</span>
                         <div className="rq-req-row__main">
@@ -583,74 +591,83 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
           </section>
         </div>
 
-        {/* Sticky Inspector Panel (Requirements Mode) */}
+        {/* Animated Sticky Inspector Panel (Requirements Mode) */}
         {groupMode === 'requirements' && (
-          <aside className="rq-inspector" aria-label="بازبینی دقیق نیازمندی انتخاب‌شده">
-            <div className="ds-panel rq-inspector__card">
-              {activeReq ? (
-                <>
-                  <header className="rq-inspector__head">
-                    <div className="rq-inspector__title-row">
-                      <h3>{activeReq.title}</h3>
+          <aside
+            className="rq-inspector"
+            aria-label="بازبینی دقیق نیازمندی انتخاب‌شده"
+            aria-hidden={!activeReq}
+          >
+            {activeReq && (
+              <div key={activeReq.id} className="ds-panel rq-inspector__card">
+                <header className="rq-inspector__head">
+                  <div className="rq-inspector__title-row">
+                    <h3>{activeReq.title}</h3>
+                    <div className="rq-inspector__head-actions">
                       <span className={`rq-status-tag ${STATUS_META[activeReq.status].className}`}>
                         {STATUS_META[activeReq.status].label}
                       </span>
+                      <button
+                        type="button"
+                        className="rq-inspector__close"
+                        aria-label="بستن پنل جزئیات"
+                        title="بستن"
+                        onClick={() => setSelectedReqId(null)}
+                      >
+                        <X size={15} aria-hidden="true" />
+                      </button>
                     </div>
-                  </header>
-
-                  <div className="rq-inspector__block">
-                    <h4>وضعیت پوشش و شکاف داده‌ای</h4>
-                    <p>{activeReq.description}</p>
                   </div>
+                </header>
 
-                  <div className="rq-inspector__block">
-                    <h4>مجموعه‌داده‌های پشتیبان و قواعد کیفیت</h4>
-                    {activeReq.datasetIds.length > 0 ? (
-                      <div className="rq-inspector__datasets">
-                        {activeReq.datasetIds.map((dsId) => {
-                          const ds = datasetMap.get(dsId)
-                          if (!ds) return null
-                          const sortedRules = [...ds.rules].sort((a, b) => b.percent - a.percent)
-                          return (
-                            <div key={ds.id} className="rq-insp-ds">
-                              <div className="rq-insp-ds__head">
-                                <strong>{ds.title}</strong>
-                                <button
-                                  type="button"
-                                  className="rq-insp-ds__btn"
-                                  title="شناخت مجموعه داده"
-                                  aria-label={`مشاهده شناخت مجموعه داده ${ds.title}`}
-                                  onClick={() => jumpToDataset(ds.id)}
-                                >
-                                  <ArrowLeft size={16} aria-hidden="true" />
-                                </button>
-                              </div>
-                              {sortedRules.length > 0 ? (
-                                <div className="rq-insp-rules">
-                                  {sortedRules.slice(0, 4).map((rule) => (
-                                    <HorizontalSeverityRow key={rule.id} rule={rule} />
-                                  ))}
-                                </div>
-                              ) : (
-                                <p className="rq-insp-note">{ds.summary}</p>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    ) : (
-                      <p className="rq-insp-empty">
-                        در حال حاضر هیچ مجموعه‌داده‌ای برای این نیازمندی به سامانه متصل نیست.
-                      </p>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="rq-inspector__empty">
-                  <p>یک نیازمندی را برای مشاهده جزئیات انتخاب کنید.</p>
+                <div className="rq-inspector__block">
+                  <h4>وضعیت پوشش و شکاف داده‌ای</h4>
+                  <p>{activeReq.description}</p>
                 </div>
-              )}
-            </div>
+
+                <div className="rq-inspector__block">
+                  <h4>منابع تأمین داده و معیارهای ارزیابی کیفیت</h4>
+                  {activeReq.datasetIds.length > 0 ? (
+                    <div className="rq-inspector__datasets">
+                      {activeReq.datasetIds.map((dsId) => {
+                        const ds = datasetMap.get(dsId)
+                        if (!ds) return null
+                        const sortedRules = [...ds.rules].sort((a, b) => b.percent - a.percent)
+                        return (
+                          <div key={ds.id} className="rq-insp-ds">
+                            <div className="rq-insp-ds__head">
+                              <strong>{ds.title}</strong>
+                              <button
+                                type="button"
+                                className="rq-insp-ds__btn"
+                                title="شناخت مجموعه داده"
+                                aria-label={`مشاهده شناخت مجموعه داده ${ds.title}`}
+                                onClick={() => jumpToDataset(ds.id)}
+                              >
+                                <ArrowLeft size={16} aria-hidden="true" />
+                              </button>
+                            </div>
+                            {sortedRules.length > 0 ? (
+                              <div className="rq-insp-rules">
+                                {sortedRules.slice(0, 4).map((rule) => (
+                                  <HorizontalSeverityRow key={rule.id} rule={rule} />
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="rq-insp-note">{ds.summary}</p>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="rq-insp-empty">
+                      در حال حاضر هیچ مجموعه‌داده‌ای برای این نیازمندی به سامانه متصل نیست.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
           </aside>
         )}
       </div>

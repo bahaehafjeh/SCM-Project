@@ -10,7 +10,8 @@ import { BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointer
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import type { CalcBasis, CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
-import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS } from '../routes/mapStyle'
+import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS, readMapBounds, selectVisibleCountryLabels } from '../routes/mapStyle'
+import type { CountryLabel, MapBoundsBox } from '../routes/mapStyle'
 import { ViewBar } from '../routes/MapControls'
 import { CHOROPLETH_STEPS, CHOROPLETH_STEPS_WEIGHT, NO_DATA_COLOR, formatShare, formatUsd, formatWeight, shareColor } from './trendsFormat'
 
@@ -18,16 +19,6 @@ maplibregl.setWorkerUrl(workerUrl)
 
 const DESKTOP_CAMERA_PADDING = { top: 48, bottom: 48, left: 24, right: 410 }
 const COMPACT_CAMERA_PADDING = { top: 56, bottom: 56, left: 20, right: 20 }
-const DEG = Math.PI / 180
-
-function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number, zoom = 1): boolean {
-  const phi1 = lat * DEG
-  const phi2 = centerLat * DEG
-  const dLambda = (lng - centerLng) * DEG
-  const cosTheta = Math.sin(phi1) * Math.sin(phi2) + Math.cos(phi1) * Math.cos(phi2) * Math.cos(dLambda)
-  const minCos = zoom < 2.2 ? 0.36 : 0.22
-  return cosTheta > minCos
-}
 
 const GLOBE_SKY: SkySpecification = {
   'sky-color': '#eef2f7',
@@ -115,9 +106,10 @@ export function TrendsMap({
   const [mapFailed, setMapFailed] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [center, setCenter] = useState<[number, number]>([GLOBE_CENTER.longitude, GLOBE_CENTER.latitude])
+  const [bounds, setBounds] = useState<MapBoundsBox | null>(null)
   const [legendOpen, setLegendOpen] = useState(false)
   const [activeStackId, setActiveStackId] = useState<'trend' | 'growth' | null>(null)
-  const [labels, setLabels] = useState<{ iso: string; name: string; lng: number; lat: number }[]>([])
+  const [labels, setLabels] = useState<CountryLabel[]>([])
   const [centroids, setCentroids] = useState<Record<string, [number, number]>>({})
   const [hover, setHover] = useState<{ x: number; y: number; iso: string; name: string; summary?: CountrySummary } | null>(null)
 
@@ -136,15 +128,37 @@ export function TrendsMap({
           cents[f.properties.iso] = [f.properties.lx, f.properties.ly]
         }
         setCentroids(cents)
-        const top = geo.features
+        const ordered = geo.features
           .map((x) => x.properties)
           .filter((x) => names[x.iso])
           .sort((a, b) => b.pop - a.pop)
-          .slice(0, 24)
-        setLabels(top.map((x) => ({ iso: x.iso, name: names[x.iso], lng: x.lx, lat: x.ly })))
+        setLabels(ordered.map((x) => ({ iso: x.iso, name: names[x.iso], lng: x.lx, lat: x.ly, pop: x.pop })))
       })
       .catch(() => setLabels([]))
   }, [])
+
+  useEffect(() => {
+    setLegendOpen(false)
+  }, [selectedCountry, view])
+
+  useEffect(() => {
+    if (!legendOpen) return
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (!target?.closest?.('.trends-legend-box')) {
+        setLegendOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLegendOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [legendOpen])
 
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -216,6 +230,7 @@ export function TrendsMap({
   }
 
   const onClick = (e: MapLayerMouseEvent) => {
+    setLegendOpen(false)
     const feat = e.features?.[0]
     if (!feat) {
       onSelectCountry(null)
@@ -310,9 +325,15 @@ export function TrendsMap({
               setLoaded(true)
               setZoom(m.getZoom())
               setCenter([c.lng, c.lat])
+              setBounds(readMapBounds(m))
             }}
-            onMove={(e) => setCenter([e.viewState.longitude, e.viewState.latitude])}
-            onZoom={(e) => setZoom(e.viewState.zoom)}
+            onMove={(e) => {
+              setCenter([e.viewState.longitude, e.viewState.latitude])
+              setZoom(e.viewState.zoom)
+              setBounds(readMapBounds(e.target))
+            }}
+            onDragStart={() => setLegendOpen(false)}
+            onWheel={() => setLegendOpen(false)}
             onError={(e) => {
               if (/webgl/i.test(String(e.error?.message ?? ''))) setMapFailed(true)
             }}
@@ -324,17 +345,14 @@ export function TrendsMap({
             <Source id="hover-outline" type="geojson" data={{ type: 'FeatureCollection', features: [] }}>
               <Layer id="hover-outline-line" type="line" paint={{ 'line-color': basis === 'weight' ? '#d93600' : '#375dd9', 'line-width': 1.5 }} />
             </Source>
-            {zoom >= (view === '3d' ? 1.05 : 1.15) &&
-              labels
-                .filter((l) => view === '2d' || isFrontHemisphere(l.lng, l.lat, center[0], center[1], zoom))
-                .map((l) => {
-                  const isDarkFill = (byIso[l.iso]?.sharePct ?? 0) >= 20
-                  return (
-                    <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" opacityWhenCovered="0" style={{ pointerEvents: 'none' }}>
-                      <span className={`rmap__country ${isDarkFill ? 'is-dark-fill' : ''}`}>{l.name}</span>
-                    </Marker>
-                  )
-                })}
+            {selectVisibleCountryLabels(labels, { view, zoom, center, bounds }).map((l) => {
+              const isDarkFill = (byIso[l.iso]?.sharePct ?? 0) >= 20
+              return (
+                <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" opacityWhenCovered={view === '3d' ? '0' : undefined} style={{ pointerEvents: 'none' }}>
+                  <span className={`rmap__country ${isDarkFill ? 'is-dark-fill' : ''}`}>{l.name}</span>
+                </Marker>
+              )
+            })}
           </Map>
         )}
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, PieChart } from 'lucide-react'
+import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import type { CalcBasis, CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
 import { formatShare, formatUsd, formatWeight, shareColor } from './trendsFormat'
@@ -70,13 +71,15 @@ export function TrendsSideCard({
         <div className="trends-kpi-trio">
           <div className="trends-kpi-tile">
             <span className="trends-kpi-tile__label">ارزش</span>
-            <strong className="trends-kpi-tile__val">{usd.value}</strong>
-            <span className="trends-kpi-tile__unit">{usd.unit}</span>
+            <strong className="trends-kpi-tile__val">
+              {usd.value} <span className="trends-kpi-tile__unit">{usd.unit}</span>
+            </strong>
           </div>
           <div className="trends-kpi-tile">
             <span className="trends-kpi-tile__label">وزن</span>
-            <strong className="trends-kpi-tile__val">{wt.value}</strong>
-            <span className="trends-kpi-tile__unit">{wt.unit}</span>
+            <strong className="trends-kpi-tile__val">
+              {wt.value} <span className="trends-kpi-tile__unit">{wt.unit}</span>
+            </strong>
           </div>
           <div
             className="trends-kpi-tile"
@@ -87,7 +90,10 @@ export function TrendsSideCard({
                 : `تغییر ${changeCompareLabel} نامشخص`
             }
           >
-            <span className="trends-kpi-tile__label">تغییر</span>
+            <span className="trends-kpi-tile__label">
+              تغییر
+              <InfoGuideTip text={`تغییر ${changeCompareLabel}`} iconSize={12} portalClassName="trends-page" />
+            </span>
             {yoy !== null ? (
               <strong className={`trends-kpi-tile__val trends-kpi-tile__val--delta ${yoy >= 0 ? 'is-up' : 'is-down'}`} dir="ltr">
                 {yoy >= 0 ? <ArrowUp size={13} strokeWidth={2.4} aria-hidden="true" /> : <ArrowDown size={13} strokeWidth={2.4} aria-hidden="true" />}
@@ -96,7 +102,6 @@ export function TrendsSideCard({
             ) : (
               <strong className="trends-kpi-tile__val">—</strong>
             )}
-            <span className="trends-kpi-tile__unit">{changeCompareLabel}</span>
           </div>
         </div>
       </aside>

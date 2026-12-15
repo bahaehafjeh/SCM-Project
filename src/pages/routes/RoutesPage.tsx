@@ -42,8 +42,15 @@ export function RoutesPage() {
   const s = useMemo(() => parseState(params.toString()), [params])
   const [hoverCp, setHoverCp] = useState<string | null>(null)
   const [tableTab, setTableTab] = useState<TableTab>('cps')
+  const [legendCloseSignal, setLegendCloseSignal] = useState(0)
   const [mapFailed, setMapFailed] = useState(() => !webgl())
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 767px)').matches)
+
+  const closeLegend = useCallback(() => setLegendCloseSignal((n) => n + 1), [])
+
+  useEffect(() => {
+    closeLegend()
+  }, [s.cp, s.route, s.view, s.iran, closeLegend])
 
   /** Selections go to history (Back returns a level); filters replace */
   const write = useCallback((next: RoutesState, push: boolean) => setParams(serializeState(next), { replace: !push }), [setParams])
@@ -273,6 +280,7 @@ export function RoutesPage() {
               onSelectRoute={onRoute}
               onSelectPort={onSelectPort}
               onClearSelection={onClearSelection}
+              onMapInteract={closeLegend}
               onMapError={() => setMapFailed(true)}
             >
               {(api) => (
@@ -294,7 +302,7 @@ export function RoutesPage() {
             </MapView>
 
             <div className="routes-legend-mobile">
-              <MapFooter layers={s.layers} onLayers={(layers) => set({ layers })} activeModes={s.mode} onToggleMode={onToggleMode} />
+              <MapFooter layers={s.layers} onLayers={(layers) => set({ layers })} activeModes={s.mode} onToggleMode={onToggleMode} closeSignal={legendCloseSignal} />
             </div>
           </div>
 
@@ -306,7 +314,7 @@ export function RoutesPage() {
             <div className="routes-bottom-stack">
               <div className="routes-bottom-controls">
                 <div className="routes-legend-desktop">
-                  <MapFooter layers={s.layers} onLayers={(layers) => set({ layers })} activeModes={s.mode} onToggleMode={onToggleMode} />
+                  <MapFooter layers={s.layers} onLayers={(layers) => set({ layers })} activeModes={s.mode} onToggleMode={onToggleMode} closeSignal={legendCloseSignal} />
                 </div>
               </div>
 

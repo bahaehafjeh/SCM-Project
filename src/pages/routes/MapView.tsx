@@ -15,21 +15,14 @@ import { LEVEL_LABEL, cpValue, dependencyOf, keptGoods, routeValue, shareOf } fr
 import type { Filters } from '../../lib/routes/metrics'
 import type { Layer as LayerKey, View } from '../../lib/routes/url'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
-import { CAMERA_PADDING, GLOBE_CENTER, MAP_COLORS, MAP_FILES, SKY, WORLD_BOUNDS, baseStyle, chokepointSize, corridorWidth, dataColors } from './mapStyle'
+import { CAMERA_PADDING, GLOBE_CENTER, MAP_COLORS, MAP_FILES, SKY, WORLD_BOUNDS, baseStyle, chokepointSize, corridorWidth, dataColors, isFrontHemisphere, readMapBounds, selectVisibleCountryLabels } from './mapStyle'
+import type { CountryLabel, MapBoundsBox } from './mapStyle'
 import { fa1, money } from './format'
 
 maplibregl.setWorkerUrl(workerUrl)
 
 const DEG = Math.PI / 180
 const RAD = 180 / Math.PI
-function isFrontHemisphere(lng: number, lat: number, centerLng: number, centerLat: number, zoom = 1): boolean {
-  const phi1 = lat * DEG
-  const phi2 = centerLat * DEG
-  const dLambda = (lng - centerLng) * DEG
-  const cosTheta = Math.sin(phi1) * Math.sin(phi2) + Math.cos(phi1) * Math.cos(phi2) * Math.cos(dLambda)
-  const minCos = zoom < 2.2 ? 0.36 : 0.22
-  return cosTheta > minCos
-}
 
 type Bounds = [[number, number], [number, number]]
 const boundsOf = (coords: Position[]): Bounds => {
@@ -328,6 +321,7 @@ export interface MapViewProps {
   onSelectRoute: (id: string) => void
   onSelectPort?: (portId: string) => void
   onClearSelection?: () => void
+  onMapInteract?: () => void
   onMapError: () => void
   metric?: 'value' | 'weight'
   /** Overlays drawn over the map (controls, time-lapse, banners) with the map's own handle */
@@ -356,7 +350,8 @@ export function MapView(p: MapViewProps) {
   const [loaded, setLoaded] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [center, setCenter] = useState<[number, number]>([GLOBE_CENTER.longitude, GLOBE_CENTER.latitude])
-  const [labels, setLabels] = useState<{ iso: string; name: string; lng: number; lat: number }[]>([])
+  const [bounds, setBounds] = useState<MapBoundsBox | null>(null)
+  const [labels, setLabels] = useState<CountryLabel[]>([])
   const [hover, setHover] = useState<{ x: number; y: number; routeId: string; amount: number } | null>(null)
   const [cpTip, setCpTip] = useState<{ cp: (typeof CHOKEPOINTS)[number]; x: number; y: number } | null>(null)
   const colors = useMemo(dataColors, [])
@@ -571,16 +566,15 @@ export function MapView(p: MapViewProps) {
     }
   }, [selected, p.cp, p.routes])
 
-  // ── Country names: the 24 most populous, in Persian, from the local base map ──
+  // ── Country names: all countries from local base map, progressively revealed on zoom ──
   useEffect(() => {
     Promise.all([fetch(MAP_FILES.countries).then((r) => r.json()), fetch(MAP_FILES.names).then((r) => r.json())])
       .then(([geo, names]: [{ features: { properties: { iso: string; pop: number; lx: number; ly: number } }[] }, Record<string, string>]) => {
-        const top = geo.features
+        const ordered = geo.features
           .map((x) => x.properties)
           .filter((x) => names[x.iso])
           .sort((a, b) => b.pop - a.pop)
-          .slice(0, 24)
-        setLabels(top.map((x) => ({ iso: x.iso, name: names[x.iso], lng: x.lx, lat: x.ly })))
+        setLabels(ordered.map((x) => ({ iso: x.iso, name: names[x.iso], lng: x.lx, lat: x.ly, pop: x.pop })))
       })
       .catch(() => setLabels([]))
   }, [])
@@ -793,6 +787,7 @@ export function MapView(p: MapViewProps) {
   }
 
   const onClick = (e: MapLayerMouseEvent) => {
+    p.onMapInteract?.()
     const features = e.features ?? []
     if (!features.length) {
       setHover(null)
@@ -858,9 +853,15 @@ export function MapView(p: MapViewProps) {
           setLoaded(true)
           setZoom(m.getZoom())
           setCenter([c.lng, c.lat])
+          setBounds(readMapBounds(m))
         }}
-        onMove={(e) => setCenter([e.viewState.longitude, e.viewState.latitude])}
-        onZoom={(e) => setZoom(e.viewState.zoom)}
+        onMove={(e) => {
+          setCenter([e.viewState.longitude, e.viewState.latitude])
+          setZoom(e.viewState.zoom)
+          setBounds(readMapBounds(e.target))
+        }}
+        onDragStart={() => p.onMapInteract?.()}
+        onWheel={() => p.onMapInteract?.()}
         onError={(e) => {
           if (/webgl/i.test(String(e.error?.message ?? ''))) p.onMapError()
         }}
@@ -1001,15 +1002,12 @@ export function MapView(p: MapViewProps) {
         </Source>
 
         {/* Country names: HTML with the app's own font */}
-        {zoom >= (p.view === '3d' ? 1.05 : 1.15) &&
-          p.layers.includes('names') &&
-          labels
-            .filter((l) => p.view === '2d' || isFrontHemisphere(l.lng, l.lat, center[0], center[1], zoom))
-            .map((l) => (
-              <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" opacityWhenCovered="0" style={{ pointerEvents: 'none' }}>
-                <span className="rmap__country">{l.name}</span>
-              </Marker>
-            ))}
+        {p.layers.includes('names') &&
+          selectVisibleCountryLabels(labels, { view: p.view, zoom, center, bounds }).map((l) => (
+            <Marker key={l.iso} longitude={l.lng} latitude={l.lat} anchor="center" opacityWhenCovered={p.view === '3d' ? '0' : undefined} style={{ pointerEvents: 'none' }}>
+              <span className="rmap__country">{l.name}</span>
+            </Marker>
+          ))}
 
         {ports
           .filter((port) => p.view === '2d' || isFrontHemisphere(port.lngLat[0], port.lngLat[1], center[0], center[1], zoom))

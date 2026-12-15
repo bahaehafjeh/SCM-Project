@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronsRight } from 'lucide-react'
 import type { Layer } from '../../lib/routes/url'
 import { MODE_LABEL } from '../../data/routes'
@@ -19,24 +19,50 @@ export function MapFooter({
   onLayers,
   activeModes = [],
   onToggleMode,
+  closeSignal = 0,
 }: {
   layers: Layer[]
   onLayers: (l: Layer[]) => void
   activeModes?: Mode[]
   onToggleMode?: (m: Mode) => void
+  closeSignal?: number
 }) {
   const [open, setOpen] = useState(false)
+  const boxRef = useRef<HTMLDivElement>(null)
   const c = dataColors()
   const toggleLayer = (key: Layer) =>
     onLayers(layers.includes(key) ? layers.filter((x) => x !== key) : [...layers, key])
 
+  useEffect(() => {
+    if (closeSignal > 0) setOpen(false)
+  }, [closeSignal])
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
   return (
-    <div className={`trends-legend-box routes-legend-box ${open ? 'is-open' : ''}`}>
+    <div ref={boxRef} className={`trends-legend-box routes-legend-box ${open ? 'is-open' : ''}`}>
       <div className="trends-legend-collapse" aria-hidden={!open}>
         <div className="trends-legend-track">
           <div className="routes-legend-panel" aria-label="لایه‌ها و راهنمای نقشه">
             <div className="routes-legend-group" role="group" aria-label="لایه‌ها">
               <span className="trends-legend__title">لایه‌ها</span>
+              <span className="routes-legend-sep" aria-hidden="true" />
               {LAYERS.map((l) => {
                 const checked = layers.includes(l.key)
                 return (
