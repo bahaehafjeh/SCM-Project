@@ -354,6 +354,39 @@ button.ind-field:focus-visible {
   inset-inline: 0 auto;
   min-width: 140px;
 }
+.ind-menu--searchable {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  gap: var(--space-6);
+  overflow: hidden;
+}
+.ind-menu--searchable .ind-cov-symdrop__sclear {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--color-muted-foreground);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.ind-menu--searchable .ind-cov-symdrop__sclear:hover {
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+.ind-menu--searchable .ind-menu__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ind-menu button:not(.ind-cov-symdrop__sclear):not(.ind-cov-fpop__clear) {
   display: flex;
   align-items: center;

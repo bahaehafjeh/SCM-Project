@@ -74,10 +74,6 @@ export function SupplyCoveragePage() {
 
       {/* Module Health Cards */}
       <section className="ds-modules-section" aria-label="حوزه‌های پایش داده">
-        <div className="ds-section-head">
-          <h2>ماژول‌های پایش داده زنجیره تأمین</h2>
-        </div>
-
         <div className="ds-module-grid">
           {MODULE_HEALTH_CARDS.map((mod) => {
             const Icon = moduleIcons[mod.id]

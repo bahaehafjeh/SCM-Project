@@ -13,7 +13,7 @@
 .sb-brand {
   display: flex;
   align-items: center;
-  padding: var(--space-12) var(--space-20) var(--space-10, 10px);
+  padding: var(--space-10, 10px) var(--space-20) var(--space-8);
   border-block-end: 1px solid var(--color-unofficial-border-1);
 }
 .logo {
@@ -38,8 +38,9 @@
 /* Navigation */
 .sb-nav {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--space-6) var(--space-12) var(--space-12);
+  padding: var(--space-4) var(--space-12) var(--space-10, 10px);
 }
 /* Section title followed by a hairline */
 .sb-section__label {
@@ -58,8 +59,9 @@
 }
 .sb-list,
 .sb-children {
+  --sb-item-gap: var(--space-8);
   display: grid;
-  gap: var(--space-2);
+  gap: var(--sb-item-gap);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -67,7 +69,7 @@
 .sb-collapse {
   display: grid;
   grid-template-rows: 1fr;
-  margin-block: var(--space-2) var(--space-4);
+  margin-block: 4px 0;
   transition:
     grid-template-rows 260ms var(--ext-ease),
     margin 260ms var(--ext-ease),
@@ -84,6 +86,8 @@
 }
 /* Tree guides: a trunk under the group icon and a rounded branch to each item */
 .sb-children {
+  --sb-item-gap: 4px;
+  --sb-child-h: 34px;
   --sb-tree: var(--color-border);
   margin-block: 0;
   margin-inline-start: 21px;
@@ -114,8 +118,8 @@
   top: 0;
   inset-inline-start: 0;
   width: 1px;
-  /* rows are 30px tall with a 2px gap; stop at the selected row's branch (its middle) */
-  height: calc(var(--sb-active) * 32px + 15px);
+  /* Stop at the vertical middle of the selected child row */
+  height: calc(var(--sb-active) * (var(--sb-child-h) + var(--sb-item-gap)) + (var(--sb-child-h) / 2));
   background: linear-gradient(to bottom, transparent, var(--color-primary));
   pointer-events: none;
 }
@@ -132,7 +136,7 @@
   content: '';
   position: absolute;
   top: 0;
-  bottom: calc(-1 * var(--space-2));
+  bottom: calc(-1 * var(--sb-item-gap));
   inset-inline-start: -14px;
   border-inline-start: 1px solid var(--sb-tree);
 }
@@ -149,13 +153,14 @@
   gap: var(--space-10, 10px);
   width: 100%;
   min-height: 34px;
-  padding: 0 var(--space-12);
-  border: 0;
+  padding: var(--space-6) var(--space-12);
+  border: 1px solid transparent;
   border-radius: var(--rounded-lg);
   background: transparent;
   color: var(--color-foreground);
   font: inherit;
   font-size: var(--type-paragraph-small-size);
+  line-height: var(--type-paragraph-small-line);
   text-align: start;
   text-decoration: none;
   cursor: pointer;
@@ -202,8 +207,8 @@
   color: var(--color-primary);
 }
 .sb-link--child {
-  min-height: 30px;
-  padding-inline: var(--space-8);
+  min-height: var(--sb-child-h);
+  padding: var(--space-6) var(--space-8);
   color: var(--color-unofficial-foreground-alt);
   font-size: var(--type-paragraph-small-size);
 }
@@ -251,7 +256,7 @@
 }
 .app--rail .sb-link {
   justify-content: center;
-  padding: 0;
+  padding: var(--space-6) 0;
 }
 .app--rail .sb-section + .sb-section {
   margin-block-start: var(--space-8);
@@ -260,4 +265,20 @@
 }
 .app--rail .sb-section:first-child {
   padding-block-start: var(--space-8);
+}
+
+/* Keep sidebar scroll-free on very short viewports without shrinking item padding */
+@media (max-height: 680px) {
+  .sb-brand {
+    padding: 8px var(--space-16) 6px;
+  }
+  .sb-list {
+    --sb-item-gap: 4px;
+  }
+  .sb-children {
+    --sb-item-gap: 2px;
+  }
+  .sb-section__label {
+    margin-block: 6px 4px;
+  }
 }

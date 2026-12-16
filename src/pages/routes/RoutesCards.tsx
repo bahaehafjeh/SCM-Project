@@ -4,9 +4,11 @@ import {
   Anchor,
   ChevronDown,
   ChevronLeft,
+  CircleDot,
   DollarSign,
   Globe,
   Info,
+  MapPin,
   Route,
   Table,
   TrendingDown,
@@ -68,10 +70,11 @@ function Breadcrumbs({
   route?: TradeRoute
   select: PanelProps['select']
 }) {
+  if (!cp && !route) return null
   const crumbs: { label: string; go?: () => void }[] = [
     {
       label: s.iran ? 'به سمت ایران' : 'همهٔ جریان‌ها',
-      go: cp || route ? () => select({ cp: null, route: null }) : undefined,
+      go: () => select({ cp: null, route: null }),
     },
   ]
   if (cp) crumbs.push({ label: cp.name, go: route ? () => select({ route: null }) : undefined })
@@ -362,10 +365,6 @@ function buildOverviewCards(p: PanelProps) {
     <>
       <section className="routes-glass-card routes-hero-card" aria-label={p.s.iran ? 'خلاصه مسیرهای ایران' : 'خلاصه جریان‌ها'}>
         <div className="routes-hero-head">
-          <div className="routes-card-top">
-            <Breadcrumbs s={p.s} select={p.select} />
-          </div>
-
           <PeriodFilterBadge
             s={p.s}
             onClear={() => p.set({ month: null, from: MONTHS[0], to: MONTHS[MONTHS.length - 1] })}
@@ -1054,10 +1053,31 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
             onClear={() => p.set({ month: null, from: MONTHS[0], to: MONTHS[MONTHS.length - 1] })}
           />
 
-          <h2 className="routes-hero-title">
-            {short(r.from.name)} <span className="routes-hero-title__country">({originName})</span> ← {short(r.to.name)}{' '}
-            <span className="routes-hero-title__country">({destName})</span>
-          </h2>
+          <div className="routes-hero-countries" aria-label={`مبدأ ${r.from.name} (${originName})، مقصد ${r.to.name} (${destName})`}>
+            <div className="routes-hero-country routes-hero-country--origin">
+              <span className="routes-hero-country__meta">
+                <CircleDot size={13} aria-hidden="true" />
+                <span className="routes-hero-country__tag">مبدأ</span>
+                <span className="routes-hero-country__arrow" aria-hidden="true">←</span>
+                <span className="routes-hero-country__name">{originName}</span>
+              </span>
+              <h2 className="routes-hero-country__port" title={r.from.name}>
+                {short(r.from.name)}
+              </h2>
+            </div>
+            <span className="routes-hero-countries__divider" aria-hidden="true" />
+            <div className="routes-hero-country routes-hero-country--dest">
+              <span className="routes-hero-country__meta">
+                <MapPin size={13} aria-hidden="true" />
+                <span className="routes-hero-country__tag">مقصد</span>
+                <span className="routes-hero-country__arrow" aria-hidden="true">←</span>
+                <span className="routes-hero-country__name">{destName}</span>
+              </span>
+              <strong className="routes-hero-country__port" title={r.to.name}>
+                {short(r.to.name)}
+              </strong>
+            </div>
+          </div>
         </div>
 
         <div className="routes-orange-banner">
@@ -1097,26 +1117,6 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
           </div>
 
           <div className="routes-specs-rows routes-specs-rows--route">
-            <div>
-              <span>کشور مبدأ</span>
-              <strong>{originName}</strong>
-            </div>
-            <div>
-              <span>کشور مقصد</span>
-              <strong>{destName}</strong>
-            </div>
-            <div>
-              <span>بندر بارگیری</span>
-              <strong>
-                {short(r.from.name)} <span dir="ltr">({r.from.code})</span>
-              </strong>
-            </div>
-            <div>
-              <span>بندر تخلیه</span>
-              <strong>
-                {short(r.to.name)} <span dir="ltr">({r.to.code})</span>
-              </strong>
-            </div>
             <div>
               <span>روش حمل</span>
               <strong>{r.modeEstimated ? `احتمالاً ${MODE_LABEL[r.mode]}` : MODE_LABEL[r.mode]}</strong>

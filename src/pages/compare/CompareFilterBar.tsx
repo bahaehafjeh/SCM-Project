@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown, Filter, Search, X } from 'lucide-react'
+import { Check, ChevronDown, Filter, Search } from 'lucide-react'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import {
   COMPARE_COUNTRIES,
@@ -30,7 +30,6 @@ function RouteStyleField({
   defaultValue,
   onChange,
   search = false,
-  clearable = false,
   popClassName,
 }: {
   label: string
@@ -39,7 +38,6 @@ function RouteStyleField({
   defaultValue: string
   onChange: (next: string) => void
   search?: boolean
-  clearable?: boolean
   popClassName?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -74,7 +72,7 @@ function RouteStyleField({
   }
 
   return (
-    <div className={`rfield ${active ? 'is-active' : ''}`} ref={root}>
+    <div className={`rfield ${active ? 'is-active' : ''} ${open ? 'is-open' : ''}`} ref={root}>
       <button
         type="button"
         className="rfield__btn"
@@ -85,20 +83,8 @@ function RouteStyleField({
       >
         <span className="rfield__label">{label}</span>
         <span className="rfield__value">{currentLabel}</span>
-      </button>
-
-      {active && clearable ? (
-        <button
-          type="button"
-          className="rfield__clear"
-          aria-label={`بازنشانی فیلتر ${label}`}
-          onClick={() => onChange(defaultValue)}
-        >
-          <X size={14} aria-hidden="true" />
-        </button>
-      ) : (
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
-      )}
+      </button>
 
       <AnchoredPopoverPortal
         anchorEl={root.current}
@@ -106,8 +92,7 @@ function RouteStyleField({
         prefer="bottom"
         align="start"
         offset={4}
-        matchMinWidth
-        minWidth={240}
+        matchWidth
         popRef={popRef}
         className="routes-page routes-page--glass"
         interactive
@@ -203,7 +188,6 @@ export function CompareFilterBar({
         defaultValue="IRN"
         onChange={onCountry}
         search
-        clearable
       />
       <RouteStyleField
         label="شاخص"

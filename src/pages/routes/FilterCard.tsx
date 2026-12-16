@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown, Filter, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronDown, Filter, Search, SlidersHorizontal } from 'lucide-react'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { CHOKEPOINTS, COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, ROUTES } from '../../data/routes'
 import type { Mode, Port } from '../../data/routes'
@@ -11,7 +11,7 @@ import { fa, persianMonth } from './format'
 type Opt = { value: string; label: string }
 const norm = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
 
-/** One filter field: label, value and a chevron; active: blue, and the X clears it */
+/** One filter field: label, value and a chevron (matching Industry dashboard MenuField) */
 function Field({
   label,
   opts,
@@ -51,32 +51,32 @@ function Field({
       document.removeEventListener('keydown', esc)
     }
   }, [open])
-  const shown = opts.filter((o) => norm(o.label).includes(norm(q.trim())))
-  const selectOpt = (v: string) => {
-    onChange(clearable && value[0] === v ? [] : [v])
+  const trimmed = norm(q.trim())
+  const showAllOpt = clearable && (!trimmed || norm(placeholder).includes(trimmed))
+  const shown = opts.filter((o) => norm(o.label).includes(trimmed))
+  const selectOpt = (v: string | null) => {
+    if (v === null) {
+      onChange([])
+    } else {
+      onChange(clearable && value[0] === v ? [] : [v])
+    }
     setOpen(false)
     setQ('')
   }
   return (
-    <div className={`rfield ${active ? 'is-active' : ''}`} ref={root}>
+    <div className={`rfield ${active ? 'is-active' : ''} ${open ? 'is-open' : ''}`} ref={root}>
       <button type="button" className="rfield__btn" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="rfield__label">{label}</span>
         <span className="rfield__value">{text}</span>
-        {!(active && clearable) && <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />}
+        <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       </button>
-      {active && clearable && (
-        <button type="button" className="rfield__clear" aria-label={`برداشتن فیلتر ${label}`} onClick={() => onChange([])}>
-          <X size={14} aria-hidden="true" />
-        </button>
-      )}
       <AnchoredPopoverPortal
         anchorEl={root.current}
         open={open}
         prefer="bottom"
         align="start"
         offset={4}
-        matchMinWidth
-        minWidth={240}
+        matchWidth
         popRef={popRef}
         className="routes-page routes-page--glass"
         interactive
@@ -89,6 +89,14 @@ function Field({
             </label>
           )}
           <ul role="listbox" aria-label={label}>
+            {showAllOpt && (
+              <li role="option" aria-selected={value.length === 0}>
+                <button type="button" onClick={() => selectOpt(null)}>
+                  <span className="rfield__opt-label">{placeholder}</span>
+                  {value.length === 0 && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
+                </button>
+              </li>
+            )}
             {shown.map((o) => {
               const selected = value.includes(o.value)
               return (
@@ -100,7 +108,7 @@ function Field({
                 </li>
               )
             })}
-            {!shown.length && <li className="rfield__none">موردی نیست</li>}
+            {!showAllOpt && !shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
       </AnchoredPopoverPortal>

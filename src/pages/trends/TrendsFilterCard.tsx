@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ChevronDown, Filter, Search, X } from 'lucide-react'
+import { Check, ChevronDown, Filter, Search } from 'lucide-react'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { GOODS, MONTHS } from '../../data/routes'
 import { RECENT_YEARS } from '../../data/tradeFlows'
@@ -42,34 +42,29 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
     }
   }, [open])
 
-  const shown = goodsOpts.filter((o) => norm(o.label).includes(norm(q.trim())))
-  const selectOne = (v: string) => {
-    onChange(selectedSlug === v ? [] : [v])
+  const trimmed = norm(q.trim())
+  const showAllOpt = !trimmed || norm('همه').includes(trimmed)
+  const shown = goodsOpts.filter((o) => norm(o.label).includes(trimmed))
+  const selectOne = (v: string | null) => {
+    onChange(v === null || selectedSlug === v ? [] : [v])
     setOpen(false)
     setQ('')
   }
 
   return (
-    <div className={`rfield ${active ? 'is-active' : ''}`} ref={root}>
+    <div className={`rfield ${active ? 'is-active' : ''} ${open ? 'is-open' : ''}`} ref={root}>
       <button type="button" className="rfield__btn" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="rfield__label">انتخاب کالا</span>
         <span className="rfield__value">{text}</span>
-      </button>
-      {active ? (
-        <button type="button" className="rfield__clear" aria-label="برداشتن فیلتر انتخاب کالا" onClick={() => onChange([])}>
-          <X size={14} aria-hidden="true" />
-        </button>
-      ) : (
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
-      )}
+      </button>
       <AnchoredPopoverPortal
         anchorEl={root.current}
         open={open}
         prefer="bottom"
         align="start"
         offset={4}
-        matchMinWidth
-        minWidth={240}
+        matchWidth
         popRef={popRef}
         className="trends-page routes-page routes-page--glass"
         interactive
@@ -80,17 +75,26 @@ function CommodityField({ value, onChange }: { value: string[]; onChange: (v: st
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی کالا…" aria-label="جستجوی کالا" />
           </label>
           <ul role="listbox" aria-label="انتخاب کالا">
+            {showAllOpt && (
+              <li role="option" aria-selected={!active}>
+                <button type="button" onClick={() => selectOne(null)}>
+                  <span className="rfield__opt-label">همه</span>
+                  {!active && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
+                </button>
+              </li>
+            )}
             {shown.map((o) => {
               const selected = selectedSlug === o.value
               return (
                 <li key={o.value} role="option" aria-selected={selected}>
                   <button type="button" onClick={() => selectOne(o.value)}>
-                    {o.label}
+                    <span className="rfield__opt-label">{o.label}</span>
+                    {selected && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
                   </button>
                 </li>
               )
             })}
-            {!shown.length && <li className="rfield__none">موردی نیست</li>}
+            {!showAllOpt && !shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
       </AnchoredPopoverPortal>
@@ -132,20 +136,19 @@ function CountryField({
   const shown = countries.filter((c) => norm(c.nameFa).includes(norm(q.trim())))
 
   return (
-    <div className="rfield is-active" ref={root}>
+    <div className={`rfield is-active ${open ? 'is-open' : ''}`} ref={root}>
       <button type="button" className="rfield__btn" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="rfield__label">کشور</span>
         <span className="rfield__value">{current?.nameFa ?? '—'}</span>
+        <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       </button>
-      <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       <AnchoredPopoverPortal
         anchorEl={root.current}
         open={open}
         prefer="bottom"
         align="start"
         offset={4}
-        matchMinWidth
-        minWidth={240}
+        matchWidth
         popRef={popRef}
         className="trends-page routes-page routes-page--glass"
         interactive
@@ -168,7 +171,8 @@ function CountryField({
                       setQ('')
                     }}
                   >
-                    {c.nameFa}
+                    <span className="rfield__opt-label">{c.nameFa}</span>
+                    {selected && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
                   </button>
                 </li>
               )
@@ -218,38 +222,37 @@ function PeriodField({
     }
   }, [open])
 
-  const pickItem = (idx: number) => {
-    onChange(selectedIdx === idx ? allIndices : [idx])
+  const pickItem = (idx: number | null) => {
+    onChange(idx === null || selectedIdx === idx ? allIndices : [idx])
     setOpen(false)
   }
 
   return (
-    <div className={`rfield ${active ? 'is-active' : ''}`} ref={root}>
+    <div className={`rfield ${active ? 'is-active' : ''} ${open ? 'is-open' : ''}`} ref={root}>
       <button type="button" className="rfield__btn" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="rfield__label">دوره</span>
         <span className="rfield__value">{text}</span>
-      </button>
-      {active ? (
-        <button type="button" className="rfield__clear" aria-label={`انتخاب ${allLabel}`} onClick={() => onChange(allIndices)}>
-          <X size={14} aria-hidden="true" />
-        </button>
-      ) : (
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
-      )}
+      </button>
       <AnchoredPopoverPortal
         anchorEl={root.current}
         open={open}
         prefer="bottom"
         align="start"
         offset={4}
-        matchMinWidth
-        minWidth={240}
+        matchWidth
         popRef={popRef}
         className="trends-page routes-page routes-page--glass"
         interactive
       >
         <div className="rfield__pop trends-period-pop" id={id}>
           <ul role="listbox" aria-label={ariaListLabel}>
+            <li role="option" aria-selected={!active}>
+              <button type="button" onClick={() => pickItem(null)}>
+                <span className="rfield__opt-label">{allLabel}</span>
+                {!active && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
+              </button>
+            </li>
             {items.map((m, idx) => {
               const selected = selectedIdx === idx
               const full = fullMonthFa(m)
@@ -261,6 +264,7 @@ function PeriodField({
                       <span>{full}</span>
                       {short !== full && m.includes('-') && <span className="trends-period-opt__num">{short}</span>}
                     </span>
+                    {selected && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
                   </button>
                 </li>
               )

@@ -63,23 +63,25 @@ export function MapFooter({
             <div className="routes-legend-group" role="group" aria-label="لایه‌ها">
               <span className="trends-legend__title">لایه‌ها</span>
               <span className="routes-legend-sep" aria-hidden="true" />
-              {LAYERS.map((l) => {
-                const checked = layers.includes(l.key)
-                return (
-                  <label key={l.key} className="rcheck">
-                    <input
-                      type="checkbox"
-                      className="rcheck__input"
-                      checked={checked}
-                      onChange={(e) => onLayers(e.target.checked ? [...layers, l.key] : layers.filter((x) => x !== l.key))}
-                    />
-                    <span className="rcheck__box" aria-hidden="true">
-                      {checked && <Check size={10} strokeWidth={3} />}
-                    </span>
-                    <span className="rcheck__lbl">{l.label}</span>
-                  </label>
-                )
-              })}
+              <div className="routes-legend-checks">
+                {LAYERS.map((l) => {
+                  const checked = layers.includes(l.key)
+                  return (
+                    <label key={l.key} className="rcheck">
+                      <input
+                        type="checkbox"
+                        className="rcheck__input"
+                        checked={checked}
+                        onChange={(e) => onLayers(e.target.checked ? [...layers, l.key] : layers.filter((x) => x !== l.key))}
+                      />
+                      <span className="rcheck__box" aria-hidden="true">
+                        {checked && <Check size={10} strokeWidth={3} />}
+                      </span>
+                      <span className="rcheck__lbl">{l.label}</span>
+                    </label>
+                  )
+                })}
+              </div>
             </div>
 
             <span className="routes-legend-sep" aria-hidden="true" />

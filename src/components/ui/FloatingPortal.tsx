@@ -104,6 +104,7 @@ export function AnchoredPopoverPortal({
   align = 'start',
   prefer = 'bottom',
   offset = 6,
+  matchWidth = false,
   matchMinWidth = false,
   minWidth,
   className = '',
@@ -118,6 +119,7 @@ export function AnchoredPopoverPortal({
   align?: 'start' | 'end' | 'center'
   prefer?: 'bottom' | 'top'
   offset?: number
+  matchWidth?: boolean
   matchMinWidth?: boolean
   minWidth?: number
   className?: string
@@ -144,8 +146,9 @@ export function AnchoredPopoverPortal({
       const rect = anchorEl.getBoundingClientRect()
       const vw = window.innerWidth
       const vh = window.innerHeight
-      const desiredMinW = matchMinWidth ? Math.max(minWidth ?? 0, Math.ceil(rect.width)) : minWidth
-      const w = Math.max(el.offsetWidth || 0, desiredMinW ?? 0) || 220
+      const exactW = matchWidth ? Math.ceil(rect.width) : undefined
+      const desiredMinW = !matchWidth && matchMinWidth ? Math.max(minWidth ?? 0, Math.ceil(rect.width)) : !matchWidth ? minWidth : undefined
+      const w = exactW ?? (Math.max(el.offsetWidth || 0, desiredMinW ?? 0) || 220)
       const h = el.offsetHeight || 140
       const curStyleLeft = parseFloat(el.style.left)
       const fixedOriginX = Number.isFinite(curStyleLeft) ? el.getBoundingClientRect().left - curStyleLeft : 0
@@ -170,14 +173,20 @@ export function AnchoredPopoverPortal({
         top = fitsBelow || !fitsAbove ? rect.bottom + offset : rect.top - offset - h
       }
       top = Math.round(Math.max(MARGIN, Math.min(top, vh - h - MARGIN)))
+      const widthCss = exactW ? `${exactW}px` : undefined
       const minWidthCss = desiredMinW ? `${desiredMinW}px` : undefined
 
       setStylePos((prev) =>
-        prev.left === left && prev.top === top && prev.minWidth === minWidthCss && prev.visibility === 'visible'
+        prev.left === left &&
+        prev.top === top &&
+        prev.width === widthCss &&
+        prev.minWidth === minWidthCss &&
+        prev.visibility === 'visible'
           ? prev
           : {
               left,
               top,
+              width: widthCss,
               minWidth: minWidthCss,
               visibility: 'visible',
             },
@@ -195,7 +204,7 @@ export function AnchoredPopoverPortal({
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
     }
-  }, [open, anchorEl, align, prefer, offset, matchMinWidth, minWidth, boxRef])
+  }, [open, anchorEl, align, prefer, offset, matchWidth, matchMinWidth, minWidth, boxRef])
 
   if (!open || !anchorEl || typeof document === 'undefined') return null
 

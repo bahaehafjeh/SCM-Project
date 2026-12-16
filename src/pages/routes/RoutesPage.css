@@ -175,7 +175,7 @@
   padding-block-start: var(--s10);
   border-block-start: 1px solid var(--color-border);
 }
-/* A field: label, value, chevron; active blue with ✕ */
+/* A field: label, value, chevron (matching Industry dashboard .ind-field) */
 .rfield {
   position: relative;
   display: flex;
@@ -184,10 +184,27 @@
   height: 42px;
   border-radius: 10px;
   background: var(--color-muted);
+  transition:
+    background-color 160ms var(--ext-ease, ease),
+    box-shadow 160ms var(--ext-ease, ease);
+}
+.rfield:hover {
+  background: color-mix(in srgb, var(--brand-neutrals-200) 24%, var(--color-muted));
+  box-shadow: inset 0 0 0 1px var(--color-unofficial-border-1, var(--brand-neutrals-200));
 }
 .rfield.is-active {
-  background: var(--brand-shades-100);
-  box-shadow: inset 0 0 0 1px var(--brand-shades-200);
+  background: var(--color-muted);
+  box-shadow: none;
+}
+.rfield.is-active:hover {
+  background: color-mix(in srgb, var(--brand-neutrals-200) 24%, var(--color-muted));
+  box-shadow: inset 0 0 0 1px var(--color-unofficial-border-1, var(--brand-neutrals-200));
+}
+.rfield.is-open,
+.rfield:has(.rfield__btn:focus-visible) {
+  box-shadow:
+    inset 0 0 0 1px var(--brand-shades-400),
+    0 0 0 3px color-mix(in srgb, var(--brand-shades-600) 7%, transparent);
 }
 .rswitch-field {
   display: flex;
@@ -253,6 +270,9 @@
   text-align: start;
   cursor: pointer;
 }
+.rfield__btn:focus-visible {
+  outline: none;
+}
 .rfield__label {
   flex: none;
   font-size: 12.5px;
@@ -271,15 +291,20 @@
   color: var(--color-foreground);
 }
 .rfield.is-active .rfield__value {
-  color: var(--brand-shades-600);
-  font-weight: 600;
+  color: var(--ext-primary-strong);
+  font-weight: 500;
 }
 .rfield__chev {
   flex: none;
   margin-inline-start: auto;
   color: var(--color-muted-foreground);
   pointer-events: none;
-  transition: color 140ms ease;
+  transition:
+    transform 200ms var(--ext-ease, ease),
+    color 140ms ease;
+}
+.rfield.is-open .rfield__chev {
+  transform: rotate(180deg);
 }
 .rfield > .rfield__chev {
   margin-inline-end: var(--space-10, 10px);
@@ -306,9 +331,11 @@
   inset-block-start: calc(100% + var(--space-4));
   inset-inline-start: 0;
   z-index: 50;
-  width: max(100%, 240px);
+  width: 100%;
+  min-width: 0;
   max-height: 320px;
   padding: var(--space-6);
+  overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--rounded-xl);
@@ -1116,7 +1143,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   height: 24px;
   color: var(--color-foreground);
   line-height: 1;
@@ -1179,9 +1206,9 @@
   gap: var(--space-6);
 }
 .rkey--btn {
-  padding: 2px 6px;
+  padding: 4px 8px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -2008,14 +2035,19 @@
 .routes-page--glass .rfilters--inline .rfield__value {
   font-size: 11.5px;
 }
-.routes-page--glass .rfilters--inline .rfield__clear {
-  width: 24px;
-  height: 24px;
-  margin-inline-end: 4px;
-}
 .routes-page--glass .rfield.is-active {
-  background: var(--brand-shades-50, var(--brand-shades-100));
-  box-shadow: inset 0 0 0 1px var(--brand-shades-200);
+  background: var(--color-muted);
+  box-shadow: none;
+}
+.routes-page--glass .rfield.is-active:hover {
+  background: color-mix(in srgb, var(--brand-neutrals-200) 24%, var(--color-muted));
+  box-shadow: inset 0 0 0 1px var(--color-unofficial-border-1, var(--brand-neutrals-200));
+}
+.routes-page--glass .rfield.is-open,
+.routes-page--glass .rfield:has(.rfield__btn:focus-visible) {
+  box-shadow:
+    inset 0 0 0 1px var(--brand-shades-400),
+    0 0 0 3px color-mix(in srgb, var(--brand-shades-600) 7%, transparent);
 }
 .routes-page--glass .rfilters__row--with-more {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2573,6 +2605,11 @@
   font-size: 11px;
   line-height: 1;
 }
+.routes-page--glass .routes-legend-checks {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+}
 .routes-page--glass .routes-legend-sep {
   flex-shrink: 0;
   width: 1px;
@@ -2727,6 +2764,78 @@
   font-size: 11px;
   font-weight: 400;
   color: var(--color-muted-foreground);
+}
+.routes-page--glass .routes-hero-countries {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  margin-block-start: 2px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-muted) 72%, var(--color-card));
+  font-size: 12px;
+}
+.routes-page--glass .routes-hero-country {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.routes-page--glass .routes-hero-country__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1.25;
+}
+.routes-page--glass .routes-hero-country__tag {
+  flex: none;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.routes-page--glass .routes-hero-country__arrow {
+  flex: none;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+}
+.routes-page--glass .routes-hero-country__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-unofficial-foreground-alt);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.routes-page--glass .routes-hero-country__port {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--brand-neutrals-800);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.routes-page--glass .routes-hero-country--origin svg {
+  flex: none;
+  color: var(--brand-shades-600);
+}
+.routes-page--glass .routes-hero-country--dest svg {
+  flex: none;
+  color: var(--raw-emerald-600, #059669);
+}
+.routes-page--glass .routes-hero-countries__divider {
+  width: 1px;
+  align-self: stretch;
+  margin-block: 2px;
+  background: var(--color-border);
 }
 .routes-page--glass .routes-cp-header {
   position: relative;

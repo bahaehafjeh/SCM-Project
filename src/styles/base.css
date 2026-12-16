@@ -58,6 +58,16 @@ p {
   margin: 0;
 }
 
+h1 {
+  color: var(--color-foreground);
+}
+
+h2,
+h3,
+h4 {
+  color: var(--brand-neutrals-800);
+}
+
 a {
   color: var(--ext-primary-strong);
 }

@@ -125,8 +125,7 @@ export function Select({
         align="start"
         prefer="bottom"
         offset={4}
-        matchMinWidth
-        minWidth={searchable ? 240 : 180}
+        matchWidth
         popRef={popRef}
         className="ds-select-portal"
       >

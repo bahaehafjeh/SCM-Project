@@ -137,8 +137,8 @@ export interface AppRoute {
 
 const planning = (
   [
-    ['planning-scenarios', '/planning/scenarios', 'سناریوسازی', Split],
     ['planning-forecasting', '/planning/forecasting', 'مدلسازی و پیش‌بینی', LineChart],
+    ['planning-scenarios', '/planning/scenarios', 'سناریوسازی', Split],
     ['planning-optimization', '/planning/optimization', 'بهینه‌سازی', Settings2],
   ] as const
 ).map(([id, path, label, icon]): AppRoute => ({
@@ -531,8 +531,8 @@ export const navTree: NavSectionDef[] = [
   {
     label: 'برنامه‌ریزی و اقدام',
     items: [
-      { kind: 'route', route: 'planning-scenarios' },
       { kind: 'route', route: 'planning-forecasting' },
+      { kind: 'route', route: 'planning-scenarios' },
       // «بهینه‌سازی» is off the menu for now (owner); the page stays reachable through search
       // /planning/actions/ACT-… keeps «اقدام‌ها» active
       { kind: 'route', route: 'planning-actions', matchPrefix: '/planning/actions' },

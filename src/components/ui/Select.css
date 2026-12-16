@@ -58,9 +58,9 @@
   top: calc(100% + var(--space-4));
   inset-inline-end: 0;
   z-index: 30;
-  min-width: 100%;
-  width: max-content;
-  max-width: 280px;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
   padding: var(--space-6);
   border: 1px solid var(--color-border);
   border-radius: var(--rounded-xl);
@@ -68,9 +68,6 @@
   box-shadow: var(--shadow-lg);
   transform-origin: top;
   animation: ds-pop 170ms var(--ext-ease);
-}
-.ds-select__pop:has(.ds-select__search) {
-  min-width: max(100%, 240px);
 }
 @keyframes ds-pop {
   from {

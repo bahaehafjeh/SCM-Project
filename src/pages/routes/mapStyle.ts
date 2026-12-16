@@ -128,6 +128,43 @@ export function readMapBounds(map: { getBounds?: () => { getWest(): number; getS
   }
 }
 
+/** Minimum country population required to even attempt labeling at a given zoom level. */
+function minPopulationForZoom(zoom: number): number {
+  if (zoom < 1.55) return 32_000_000
+  if (zoom < 2.25) return 9_000_000
+  if (zoom < 3.2) return 2_500_000
+  if (zoom < 4.5) return 500_000
+  if (zoom < 5.7) return 100_000
+  return 0
+}
+
+/** Approximate screen-space pixel coordinates for collision detection at the current zoom. */
+function projectLabelPx(
+  lng: number,
+  lat: number,
+  zoom: number,
+  view: '2d' | '3d',
+  center: [number, number],
+): [number, number] {
+  const worldPx = 512 * Math.pow(2, zoom)
+  const clampedLat = Math.max(-84, Math.min(84, lat))
+  if (view === '3d') {
+    const scale = worldPx / (2 * Math.PI)
+    const phi = clampedLat * DEG_TO_RAD
+    const phi0 = center[1] * DEG_TO_RAD
+    let dLambda = (lng - center[0]) * DEG_TO_RAD
+    while (dLambda > Math.PI) dLambda -= 2 * Math.PI
+    while (dLambda < -Math.PI) dLambda += 2 * Math.PI
+    const x = Math.cos(phi) * Math.sin(dLambda) * scale
+    const y = -(Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(dLambda)) * scale
+    return [x, y]
+  }
+  const px = ((lng + 180) / 360) * worldPx
+  const sinLat = Math.sin(clampedLat * DEG_TO_RAD)
+  const py = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * worldPx
+  return [px, py]
+}
+
 export function selectVisibleCountryLabels(
   labels: CountryLabel[],
   opts: {
@@ -141,28 +178,53 @@ export function selectVisibleCountryLabels(
   const minZoom = view === '3d' ? 1.05 : 1.15
   if (zoom < minZoom) return []
 
-  const limit = zoom < 1.45 ? 24 : zoom < 2.05 ? 64 : zoom < 2.75 ? 130 : labels.length
+  const minPop = minPopulationForZoom(zoom)
+  const worldPx = 512 * Math.pow(2, zoom)
+  // Extra breathing room at lower zoom so labels stay airy; tightens slightly on deep zoom
+  const padX = zoom < 3 ? 18 : zoom < 5 ? 14 : 10
+  const boxH = zoom < 3 ? 24 : zoom < 5 ? 21 : 18
 
-  const filtered = labels.filter((l) => {
+  const placed: { x: number; y: number; halfW: number; halfH: number }[] = []
+  const visible: CountryLabel[] = []
+
+  for (const l of labels) {
+    if (l.pop < minPop) continue
+
     if (view === '3d' && !isFrontHemisphere(l.lng, l.lat, center[0], center[1], zoom)) {
-      return false
+      continue
     }
-    if (bounds && zoom >= 1.75) {
-      const padLng = 12
-      const padLat = 9
-      if (l.lat < bounds.south - padLat || l.lat > bounds.north + padLat) return false
+
+    if (bounds && zoom >= 1.6) {
+      const padLng = Math.max(4, 14 / zoom)
+      const padLat = Math.max(3, 10 / zoom)
+      if (l.lat < bounds.south - padLat || l.lat > bounds.north + padLat) continue
       const span = bounds.east - bounds.west
       if (span > 0 && span < 330) {
         const w = bounds.west - padLng
         const e = bounds.east + padLng
-        if (w >= -180 && e <= 180) {
-          if (l.lng < w || l.lng > e) return false
-        }
+        if (w >= -180 && e <= 180 && (l.lng < w || l.lng > e)) continue
       }
     }
-    return true
-  })
 
-  return filtered.slice(0, limit)
+    const [x, y] = projectLabelPx(l.lng, l.lat, zoom, view, center)
+    const halfW = Math.max(34, l.name.length * 6.8 + padX) * 0.5
+    const halfH = boxH * 0.5
+
+    let overlaps = false
+    for (const box of placed) {
+      let dx = Math.abs(x - box.x)
+      if (view === '2d' && dx > worldPx * 0.5) dx = worldPx - dx
+      if (dx < halfW + box.halfW && Math.abs(y - box.y) < halfH + box.halfH) {
+        overlaps = true
+        break
+      }
+    }
+    if (overlaps) continue
+
+    placed.push({ x, y, halfW, halfH })
+    visible.push(l)
+  }
+
+  return visible
 }
 

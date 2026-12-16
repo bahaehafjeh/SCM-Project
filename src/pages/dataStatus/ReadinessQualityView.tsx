@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
   ChevronDown,
-  ChevronUp,
   Clock,
   Database,
-  Link2,
+  Eye,
+  Lightbulb,
   X,
 } from 'lucide-react'
 import { Bar, BarChart, Cell, YAxis } from 'recharts'
@@ -62,21 +63,24 @@ function HorizontalSeverityRow({ rule }: { rule: QualityRule }) {
 function MiniKpiTip({
   active,
   title,
+  metricLabel,
   color,
   value,
 }: {
   active?: boolean
   title?: string
+  metricLabel: string
   color: string
   value?: string
 }) {
   if (!active || !title || !value) return null
   return (
-    <div className="chart-tip rq-mini-tip" dir="rtl">
+    <div className="chart-tip" dir="rtl">
       <p className="chart-tip__label">{title}</p>
       <ul className="chart-tip__list">
         <li>
           <span className="chart-tip__ind chart-tip__ind--dot" style={{ background: color }} aria-hidden="true" />
+          <span className="chart-tip__name">{metricLabel}</span>
           <span className="chart-tip__value num">{value}</span>
         </li>
       </ul>
@@ -88,9 +92,10 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
   const [groupMode, setGroupMode] = useState<ViewGroupMode>(initialMode)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [selectedReqId, setSelectedReqId] = useState<number | null>(null)
-  const [selectedDatasetId, setSelectedDatasetId] = useState<DatasetId | null>(null)
-  const [expandedDatasets, setExpandedDatasets] = useState<Record<string, boolean>>({})
   const [expandedSpecs, setExpandedSpecs] = useState<Record<string, boolean>>({})
+  const [openInspDatasetKey, setOpenInspDatasetKey] = useState<string | null>(null)
+  const [modalDatasetId, setModalDatasetId] = useState<DatasetId | null>(null)
+  const modalSpecsRef = useRef<HTMLDivElement>(null)
 
   const datasetMap = useMemo(() => {
     const map = new Map<DatasetId, DatasetProfile>()
@@ -110,32 +115,150 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
       ? (filteredRequirements.find((r) => r.id === selectedReqId) ?? null)
       : null
 
-  const activeDataset: DatasetProfile | null =
-    DATASET_PROFILES.find((d) => d.id === selectedDatasetId) ?? null
+  const modalDataset: DatasetProfile | null =
+    modalDatasetId ? (datasetMap.get(modalDatasetId) ?? null) : null
 
-  const toggleDatasetCard = (id: DatasetId) => {
-    setExpandedDatasets((prev) => {
-      const closing = Boolean(prev[id])
-      setSelectedDatasetId(closing ? null : id)
-      return closing ? {} : { [id]: true }
-    })
-  }
+  useEffect(() => {
+    if (!modalDatasetId) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModalDatasetId(null)
+    }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [modalDatasetId])
 
   const toggleSpecs = (id: string) => {
     setExpandedSpecs((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
+  const isModalSpecsOpen = modalDatasetId ? Boolean(expandedSpecs[`modal:${modalDatasetId}`]) : false
+  useEffect(() => {
+    if (!isModalSpecsOpen) return
+    modalSpecsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [isModalSpecsOpen, modalDatasetId])
+
+  const toggleInspDataset = (key: string) => {
+    setOpenInspDatasetKey((prev) => (prev === key ? null : key))
+  }
+
   const jumpToDataset = (id: DatasetId) => {
     setGroupMode('datasets')
-    setSelectedDatasetId(id)
-    setExpandedDatasets({ [id]: true })
-    setExpandedSpecs((prev) => ({ ...prev, [id]: true }))
+    setModalDatasetId(id)
+    setExpandedSpecs((prev) => ({ ...prev, [`modal:${id}`]: true }))
   }
 
   const jumpToReq = (id: number) => {
+    setModalDatasetId(null)
     setGroupMode('requirements')
     setStatusFilter('all')
     setSelectedReqId(id)
+  }
+
+  const renderDatasetDetails = (ds: DatasetProfile, specsKey: string) => {
+    const specsOpen = Boolean(expandedSpecs[specsKey])
+    const linkedReqs = RAW_MATERIALS_REQUIREMENTS.filter((r) => r.datasetIds.includes(ds.id))
+    return (
+      <>
+        <div className="rq-ds-split">
+          <div className="rq-ds-split__main">
+            {ds.rules.length > 0 && (
+              <div className="rq-ds-card__rules">
+                <h4 className="rq-subhead">
+                  قواعد کنترل کیفیت ({formatNumber(ds.rules.length)} شاخص به ترتیب شدت)
+                </h4>
+                <div className="rq-rules-stack">
+                  {[...ds.rules]
+                    .sort((a, b) => b.percent - a.percent)
+                    .map((rule) => (
+                      <HorizontalSeverityRow key={rule.id} rule={rule} />
+                    ))}
+                </div>
+                {ds.coOccurringNote && (
+                  <div className="rq-corules-note">
+                    <Lightbulb size={16} className="rq-corules-note__icon" aria-hidden="true" />
+                    <p>
+                      <strong>علت مشترک خطاها: </strong>
+                      {ds.coOccurringNote}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="rq-ds-split__aside">
+            <div className="rq-ds-aside__head">
+              <div className="rq-inspector__title-main">
+                <h4>فیلدهای کلیدی و ساختار ردیف</h4>
+                <InfoGuideTip
+                  iconSize={15}
+                  prefer="bottom"
+                  align="start"
+                  portalClassName="ds-page"
+                  text={
+                    <>
+                      <strong className="rq-tip-title">فیلدهای کلیدی و ساختار ردیف</strong>
+                      <span className="rq-tip-body">{ds.importantFields}</span>
+                    </>
+                  }
+                />
+              </div>
+              <p className="rq-ds-aside__fields">{ds.importantFields}</p>
+            </div>
+
+            <div className="rq-ds-aside__reqs">
+              <h4>نیازمندی‌های وابسته به این مجموعه‌داده</h4>
+              <ul className="rq-linked-reqs">
+                {linkedReqs.map((r) => (
+                  <li key={r.id}>
+                    <button type="button" onClick={() => jumpToReq(r.id)}>
+                      <span className="rq-linked-reqs__num num">{formatNumber(r.id)}</span>
+                      <span>{r.title}</span>
+                      <span className={`rq-status-tag ${STATUS_META[r.status].className}`}>
+                        {STATUS_META[r.status].label}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div className="rq-ds-card__footer">
+          <button
+            type="button"
+            className={`rq-accordion-btn ${specsOpen ? 'is-open' : ''}`}
+            aria-expanded={specsOpen}
+            onClick={() => toggleSpecs(specsKey)}
+          >
+            <span>شناخت مجموعه داده</span>
+            <ChevronDown size={15} className="rq-accordion-btn__chev" aria-hidden="true" />
+          </button>
+        </div>
+
+        {specsOpen && (
+          <div
+            ref={specsKey.startsWith('modal:') ? modalSpecsRef : undefined}
+            className="rq-specs-drawer"
+          >
+            <dl className="rq-specs-grid">
+              {ds.specs.map((sp) => (
+                <div key={sp.label} className="rq-spec-item">
+                  <dt>{sp.label}</dt>
+                  <dd className="num">{sp.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </>
+    )
   }
 
   const { counts } = RAW_MATERIALS_SUMMARY
@@ -200,7 +323,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 <YAxis hide domain={[0, 'dataMax']} />
                 <ChartTooltip
                   cursor={false}
-                  position={{ y: -74 }}
+                  position={{ y: -84 }}
                   allowEscapeViewBox={{ x: true, y: true }}
                   wrapperStyle={{ zIndex: 95 }}
                   content={({ active, payload }) => {
@@ -208,7 +331,8 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                     return (
                       <MiniKpiTip
                         active={active}
-                        title={row?.label}
+                        title={row ? `وضعیت ${row.label}` : undefined}
+                        metricLabel="تعداد نیازمندی"
                         color={row?.color ?? 'var(--raw-emerald-500)'}
                         value={row ? `${formatNumber(row.count)} نیازمندی` : undefined}
                       />
@@ -246,7 +370,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 <YAxis hide domain={[0, 100]} />
                 <ChartTooltip
                   cursor={false}
-                  position={{ y: -74 }}
+                  position={{ y: -84 }}
                   allowEscapeViewBox={{ x: true, y: true }}
                   wrapperStyle={{ zIndex: 95 }}
                   content={({ active, payload }) => {
@@ -255,8 +379,9 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                       <MiniKpiTip
                         active={active}
                         title={row?.label}
+                        metricLabel="بیشترین خطا"
                         color={row?.warn ? 'var(--raw-red-600)' : 'var(--raw-amber-500)'}
-                        value={row ? `${formatPercent(row.pct, 1)} خطا` : undefined}
+                        value={row ? `${formatPercent(row.pct, 1)}` : undefined}
                       />
                     )
                   }}
@@ -294,7 +419,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 <YAxis hide domain={[0, 'dataMax']} />
                 <ChartTooltip
                   cursor={false}
-                  position={{ y: -74 }}
+                  position={{ y: -84 }}
                   allowEscapeViewBox={{ x: true, y: true }}
                   wrapperStyle={{ zIndex: 95 }}
                   content={({ active, payload }) => {
@@ -303,6 +428,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                       <MiniKpiTip
                         active={active}
                         title={row?.label}
+                        metricLabel="رکورد ماهانه"
                         color="var(--ext-metric-count)"
                         value={row ? `${formatNumber(row.trades)} رکورد` : undefined}
                       />
@@ -357,9 +483,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
               className={`rq-tab ${groupMode === 'datasets' ? 'is-active' : ''}`}
               onClick={() => {
                 setGroupMode('datasets')
-                setSelectedDatasetId(null)
-                setExpandedDatasets({})
-                setExpandedSpecs({})
+                setModalDatasetId(null)
               }}
             >
               مجموعه‌داده‌ها
@@ -439,152 +563,51 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 </div>
               )
             ) : (
-              <div className="rq-ds-list">
-                {DATASET_PROFILES.map((ds) => {
-                  const isSelected = activeDataset?.id === ds.id
-                  const cardOpen = Boolean(expandedDatasets[ds.id])
-                  const specsOpen = Boolean(expandedSpecs[ds.id])
-                  const linkedReqs = RAW_MATERIALS_REQUIREMENTS.filter((r) =>
-                    r.datasetIds.includes(ds.id),
-                  )
-
-                  return (
-                    <article
-                      key={ds.id}
-                      className={`rq-ds-card ${isSelected ? 'is-selected' : ''} ${cardOpen ? 'is-open' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        className="rq-ds-card__head-btn"
-                        aria-expanded={cardOpen}
-                        onClick={() => toggleDatasetCard(ds.id)}
-                      >
-                        <div className="rq-ds-card__title-line">
-                          <h3>{ds.title}</h3>
-                          <div className="rq-ds-card__head-end">
-                            <div className="rq-ds-card__meta num">
-                              <span className="rq-ds-card__meta-item">
-                                <Database size={13} aria-hidden="true" />
-                                {formatNumber(ds.recordCount)} رکورد
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span className="rq-ds-card__meta-item">
-                                <Clock size={13} aria-hidden="true" />
-                                به‌روزرسانی: {ds.lastUpdated} ({formatNumber(ds.daysAgo)} روز پیش)
-                              </span>
-                            </div>
-                            <ChevronDown
-                              size={16}
-                              className="rq-ds-card__chevron"
-                              aria-hidden="true"
-                            />
+              <div className="rq-ds-table-wrap">
+                <table className="rq-ds-table" aria-label="جدول مجموعه‌داده‌ها">
+                  <thead>
+                    <tr>
+                      <th scope="col">مجموعه‌داده</th>
+                      <th scope="col">رکورد</th>
+                      <th scope="col">به‌روزرسانی</th>
+                      <th scope="col" className="rq-ds-table__action-col">
+                        <span className="visually-hidden">عملیات</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {DATASET_PROFILES.map((ds) => (
+                      <tr key={ds.id}>
+                        <td>
+                          <div className="rq-ds-table__name">
+                            <strong>{ds.title}</strong>
+                            <span>{ds.summary}</span>
                           </div>
-                        </div>
-                        <p className="rq-ds-card__summary">{ds.summary}</p>
-                      </button>
-
-                      {cardOpen && (
-                        <div className="rq-ds-card__body">
-                          <div className="rq-ds-split">
-                            <div className="rq-ds-split__main">
-                              {ds.rules.length > 0 && (
-                                <div className="rq-ds-card__rules">
-                                  <h4 className="rq-subhead">
-                                    قواعد کنترل کیفیت ({formatNumber(ds.rules.length)} شاخص به ترتیب شدت)
-                                  </h4>
-                                  <div className="rq-rules-stack">
-                                    {[...ds.rules]
-                                      .sort((a, b) => b.percent - a.percent)
-                                      .map((rule) => (
-                                        <HorizontalSeverityRow key={rule.id} rule={rule} />
-                                      ))}
-                                  </div>
-                                  {ds.coOccurringNote && (
-                                    <div className="rq-corules-note">
-                                      <Link2 size={15} className="rq-corules-note__icon" aria-hidden="true" />
-                                      <p>
-                                        <strong>قواعد هم‌ریشه: </strong>
-                                        {ds.coOccurringNote}
-                                      </p>
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="rq-ds-split__aside">
-                              <div className="rq-ds-aside__head">
-                                <span className="rq-inspector__kicker">شناخت مجموعه داده</span>
-                                <div className="rq-inspector__title-main">
-                                  <InfoGuideTip
-                                    iconSize={15}
-                                    prefer="bottom"
-                                    align="start"
-                                    portalClassName="ds-page"
-                                    text={
-                                      <>
-                                        <strong className="rq-tip-title">فیلدهای کلیدی و ساختار ردیف</strong>
-                                        <span className="rq-tip-body">{ds.importantFields}</span>
-                                      </>
-                                    }
-                                  />
-                                  <h4>فیلدهای کلیدی و ساختار ردیف</h4>
-                                </div>
-                                <p className="rq-ds-aside__fields">{ds.importantFields}</p>
-                              </div>
-
-                              <div className="rq-ds-aside__reqs">
-                                <h4>نیازمندی‌های وابسته به این مجموعه‌داده</h4>
-                                <ul className="rq-linked-reqs">
-                                  {linkedReqs.map((r) => (
-                                    <li key={r.id}>
-                                      <button type="button" onClick={() => jumpToReq(r.id)}>
-                                        <span className="rq-linked-reqs__num num">{formatNumber(r.id)}</span>
-                                        <span>{r.title}</span>
-                                        <span className={`rq-status-tag ${STATUS_META[r.status].className}`}>
-                                          {STATUS_META[r.status].label}
-                                        </span>
-                                      </button>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            </div>
+                        </td>
+                        <td className="num rq-ds-table__nowrap">
+                          <span className="rq-ds-table__count">{formatNumber(ds.recordCount)}</span>
+                        </td>
+                        <td className="num rq-ds-table__nowrap">
+                          <div className="rq-ds-table__date-col">
+                            <span className="rq-ds-table__date">{ds.lastUpdated}</span>
+                            <span className="rq-ds-table__ago">{formatNumber(ds.daysAgo)} روز پیش</span>
                           </div>
-
-                          <div className="rq-ds-card__footer">
-                            <button
-                              type="button"
-                              className="rq-accordion-btn"
-                              aria-expanded={specsOpen}
-                              onClick={() => toggleSpecs(ds.id)}
-                            >
-                              <span>شناخت مجموعه داده</span>
-                              {specsOpen ? (
-                                <ChevronUp size={15} aria-hidden="true" />
-                              ) : (
-                                <ChevronDown size={15} aria-hidden="true" />
-                              )}
-                            </button>
-                          </div>
-
-                          {specsOpen && (
-                            <div className="rq-specs-drawer">
-                              <dl className="rq-specs-grid">
-                                {ds.specs.map((sp) => (
-                                  <div key={sp.label} className="rq-spec-item">
-                                    <dt>{sp.label}</dt>
-                                    <dd className="num">{sp.value}</dd>
-                                  </div>
-                                ))}
-                              </dl>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </article>
-                  )
-                })}
+                        </td>
+                        <td className="rq-ds-table__action-col">
+                          <button
+                            type="button"
+                            className="rq-ds-table__view-btn"
+                            aria-label={`مشاهده جزئیات ${ds.title}`}
+                            onClick={() => setModalDatasetId(ds.id)}
+                          >
+                            <Eye size={14} aria-hidden="true" />
+                            <span>مشاهده</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
             </div>
@@ -632,28 +655,45 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                         const ds = datasetMap.get(dsId)
                         if (!ds) return null
                         const sortedRules = [...ds.rules].sort((a, b) => b.percent - a.percent)
+                        const inspKey = `${activeReq.id}:${ds.id}`
+                        const isOpen = openInspDatasetKey === inspKey
                         return (
-                          <div key={ds.id} className="rq-insp-ds">
-                            <div className="rq-insp-ds__head">
+                          <div key={ds.id} className={`rq-insp-ds ${isOpen ? 'is-open' : ''}`}>
+                            <button
+                              type="button"
+                              className="rq-insp-ds__trigger"
+                              aria-expanded={isOpen}
+                              onClick={() => toggleInspDataset(inspKey)}
+                            >
                               <strong>{ds.title}</strong>
-                              <button
-                                type="button"
-                                className="rq-insp-ds__btn"
-                                title="شناخت مجموعه داده"
-                                aria-label={`مشاهده شناخت مجموعه داده ${ds.title}`}
-                                onClick={() => jumpToDataset(ds.id)}
-                              >
-                                <ArrowLeft size={16} aria-hidden="true" />
-                              </button>
-                            </div>
-                            {sortedRules.length > 0 ? (
-                              <div className="rq-insp-rules">
-                                {sortedRules.slice(0, 4).map((rule) => (
-                                  <HorizontalSeverityRow key={rule.id} rule={rule} />
-                                ))}
+                              <ChevronDown
+                                size={16}
+                                className="rq-insp-ds__chev"
+                                aria-hidden="true"
+                              />
+                            </button>
+                            {isOpen && (
+                              <div className="rq-insp-ds__body">
+                                {sortedRules.length > 0 ? (
+                                  <div className="rq-insp-rules">
+                                    {sortedRules.slice(0, 4).map((rule) => (
+                                      <HorizontalSeverityRow key={rule.id} rule={rule} />
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="rq-insp-note">{ds.summary}</p>
+                                )}
+                                <div className="rq-insp-ds__foot">
+                                  <button
+                                    type="button"
+                                    className="rq-insp-ds__view-btn"
+                                    onClick={() => jumpToDataset(ds.id)}
+                                  >
+                                    <span>مشاهده</span>
+                                    <ArrowLeft size={14} aria-hidden="true" />
+                                  </button>
+                                </div>
                               </div>
-                            ) : (
-                              <p className="rq-insp-note">{ds.summary}</p>
                             )}
                           </div>
                         )
@@ -671,6 +711,57 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
         )}
         </div>
       </div>
+
+      {modalDataset &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="rq-modal-backdrop"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setModalDatasetId(null)
+            }}
+          >
+            <div
+              className="rq-modal ds-page"
+              dir="rtl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="rq-ds-modal-title"
+            >
+              <header className="rq-modal__head">
+                <div className="rq-modal__head-main">
+                  <h3 id="rq-ds-modal-title">{modalDataset.title}</h3>
+                  <p className="rq-ds-card__summary">{modalDataset.summary}</p>
+                  <div className="rq-ds-card__meta num">
+                    <span className="rq-ds-card__meta-item">
+                      <Database size={13} aria-hidden="true" />
+                      {formatNumber(modalDataset.recordCount)} رکورد
+                    </span>
+                    <span className="rq-ds-card__meta-sep" aria-hidden="true" />
+                    <span className="rq-ds-card__meta-item">
+                      <Clock size={13} aria-hidden="true" />
+                      به‌روزرسانی: {modalDataset.lastUpdated} ({formatNumber(modalDataset.daysAgo)} روز پیش)
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="rq-inspector__close"
+                  aria-label="بستن جزئیات مجموعه‌داده"
+                  title="بستن"
+                  onClick={() => setModalDatasetId(null)}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </header>
+              <div className="rq-modal__body">
+                {renderDatasetDetails(modalDataset, `modal:${modalDataset.id}`)}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

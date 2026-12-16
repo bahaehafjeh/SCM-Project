@@ -113,13 +113,6 @@
   font-size: 11.5px;
 }
 
-.trends-page .trends-filter-good .rfield__clear,
-.trends-page .trends-perf-field .rfield__clear {
-  width: 24px;
-  height: 24px;
-  margin-inline-end: 4px;
-}
-
 .trends-filter-segs {
   display: flex;
   flex-wrap: wrap;

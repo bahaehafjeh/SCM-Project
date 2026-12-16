@@ -34,26 +34,7 @@
 }
 
 .cmp-rfield-pop--wide {
-  width: max(100%, 280px);
-}
-
-.cmp-page .routes-page--glass .rfield.is-active {
-  background: var(--color-muted);
-  box-shadow: none;
-}
-
-.cmp-page .routes-page--glass .rfield.is-active .rfield__value {
-  color: var(--color-foreground);
-  font-weight: 500;
-}
-
-.cmp-page .routes-page--glass .rfield__clear {
-  color: var(--color-muted-foreground);
-}
-
-.cmp-page .routes-page--glass .rfield__clear:hover {
-  background: color-mix(in srgb, var(--color-foreground) 8%, transparent);
-  color: var(--color-foreground);
+  width: 100%;
 }
 
 .cmp-actions {

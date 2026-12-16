@@ -176,11 +176,11 @@ const segKey = (a: Position, b: Position) => {
 }
 
 /**
- * Assign each active route a small screen-space lateral offset (px) when it shares sea/road
- * waypoints with other active routes, so overlapping routes fan cleanly side-by-side and every
- * single route can be seen, hovered, and clicked directly without a confusing corridor menu.
+ * Assign each active route a balanced integer lane slot (0, +1, -1, +2, -2, ...) when it shares
+ * sea/road waypoints with other active routes, so overlapping routes separate cleanly across shared
+ * channels while tapering smoothly back to the exact single port dot at both endpoints.
  */
-function computeRouteOffsets(routes: TradeRoute[], valueOf: (r: TradeRoute) => number): globalThis.Map<string, number> {
+function computeRouteSlots(routes: TradeRoute[], valueOf: (r: TradeRoute) => number): globalThis.Map<string, number> {
   const segOwners = new globalThis.Map<string, string[]>()
   for (const r of routes) {
     const c = r.geometry.coordinates
@@ -220,15 +220,69 @@ function computeRouteOffsets(routes: TradeRoute[], valueOf: (r: TradeRoute) => n
     }
     let k = 0
     while (used.has(slotAt(k))) k++
-    slots.set(r.id, slotAt(k))
+    slots.set(r.id, Math.max(-3, Math.min(3, slotAt(k))))
   }
 
-  const offsets = new globalThis.Map<string, number>()
-  for (const [id, slot] of slots.entries()) {
-    // Keep spread compact so parallel routes never wander off sea channels
-    offsets.set(id, Math.max(-7.5, Math.min(7.5, slot * 2.6)))
+  return slots
+}
+
+const smooth01 = (x: number) => {
+  const c = Math.max(0, Math.min(1, x))
+  return c * c * (3 - 2 * c)
+}
+
+/**
+ * Shift interior vertices perpendicularly by a lane slot while tapering smoothly to 0 at both
+ * start and end ports so all routes sharing a port converge onto one single endpoint dot.
+ */
+function applyTaperedOffset(coords: Position[], slot: number): Position[] {
+  const n = coords.length
+  if (slot === 0 || n < 3) return coords
+
+  const cum: number[] = [0]
+  let total = 0
+  for (let i = 1; i < n; i++) {
+    const midLat = (coords[i][1] + coords[i - 1][1]) * 0.5
+    const cosLat = Math.max(0.25, Math.cos(midLat * DEG))
+    const dx = (coords[i][0] - coords[i - 1][0]) * cosLat
+    const dy = coords[i][1] - coords[i - 1][1]
+    total += Math.hypot(dx, dy)
+    cum.push(total)
   }
-  return offsets
+  if (total < 1e-4) return coords
+
+  const overallDx = coords[n - 1][0] - coords[0][0]
+  const overallDy = coords[n - 1][1] - coords[0][1]
+  const flip = (Math.abs(overallDx) >= Math.abs(overallDy) ? overallDx < 0 : overallDy < 0) ? -1 : 1
+  const baseAmp = Math.min(0.45, Math.max(0.1, total * 0.02)) * slot * flip
+  const ramp = Math.min(total * 0.25, 7.5)
+
+  const out: Position[] = [coords[0]]
+  for (let i = 1; i < n - 1; i++) {
+    const dStart = cum[i]
+    const dEnd = total - cum[i]
+    const taper = smooth01(dStart / ramp) * smooth01(dEnd / ramp)
+    if (taper <= 1e-4) {
+      out.push(coords[i])
+      continue
+    }
+    const cosLat = Math.max(0.25, Math.cos(coords[i][1] * DEG))
+    const tx = (coords[i + 1][0] - coords[i - 1][0]) * cosLat
+    const ty = coords[i + 1][1] - coords[i - 1][1]
+    const len = Math.hypot(tx, ty)
+    if (len < 1e-6) {
+      out.push(coords[i])
+      continue
+    }
+    const nx = -ty / len
+    const ny = tx / len
+    const amp = baseAmp * taper
+    const lng = coords[i][0] + (nx * amp) / cosLat
+    const lat = Math.max(-85, Math.min(85, coords[i][1] + ny * amp))
+    out.push([lng, lat])
+  }
+  out.push(coords[n - 1])
+  return out
 }
 
 function computeBearing(a: [number, number], b: [number, number]): number {
@@ -335,7 +389,6 @@ interface RouteFeatureProps {
   w: number
   color: string
   auraColor: string
-  offset: number
   mainGood: string
 }
 
@@ -383,9 +436,9 @@ export function MapView(p: MapViewProps) {
   const metric = p.metric ?? 'value'
   const amountOf = (r: TradeRoute) => (metric === 'weight' ? (r.value > 0 ? (routeValue(r, p.f) / r.value) * r.tonnes : 0) : routeValue(r, p.f))
 
-  const routeOffsets = useMemo(() => {
+  const routeSlots = useMemo(() => {
     const active = p.routes.filter((r) => amountOf(r) > 0)
-    return computeRouteOffsets(active, amountOf)
+    return computeRouteSlots(active, amountOf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.routes, p.f, metric])
 
@@ -402,7 +455,7 @@ export function MapView(p: MapViewProps) {
       const color = colors.mode[mode]
       const auraColor =
         mode === 'mixed' ? '#f59e0b' : mode === 'road' ? '#10b981' : mode === 'unknown' ? '#94a3b8' : '#6387ff'
-      const curved = smoothCoords(r.geometry.coordinates)
+      const curved = applyTaperedOffset(smoothCoords(r.geometry.coordinates), routeSlots.get(r.id) ?? 0)
       const geometry = p.view === '2d' ? splitAntimeridian(curved) : { type: 'LineString' as const, coordinates: curved }
       const activeGoods = keptGoods(r, p.f)
       const mainGood = [...(activeGoods.length ? activeGoods : r.goods)].sort((a, b) => b.value - a.value)[0]?.name ?? ''
@@ -417,14 +470,13 @@ export function MapView(p: MapViewProps) {
           w: corridorWidth(val, max),
           color,
           auraColor,
-          offset: routeOffsets.get(r.id) ?? 0,
           mainGood,
         },
       }
     })
     return { type: 'FeatureCollection', features }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.routes, p.f, metric, p.view, routeOffsets, colors])
+  }, [p.routes, p.f, metric, p.view, routeSlots, colors])
 
   const visibleChokepoints = useMemo(
     () => CHOKEPOINTS.filter((c) => cpValue(c, p.f) > 0 || p.cp === c.id),
@@ -464,8 +516,8 @@ export function MapView(p: MapViewProps) {
   }, [selected, p.routes, p.layers, p.view, p.f, metric])
 
   const selectedCurved = useMemo(
-    () => (selected ? smoothCoords(selected.geometry.coordinates) : null),
-    [selected],
+    () => (selected ? applyTaperedOffset(smoothCoords(selected.geometry.coordinates), routeSlots.get(selected.id) ?? 0) : null),
+    [selected, routeSlots],
   )
 
   const selectedTrack = useMemo(
@@ -885,7 +937,6 @@ export function MapView(p: MapViewProps) {
             paint={{
               'line-color': '#000000',
               'line-width': ['+', ['get', 'w'], 8],
-              'line-offset': ['get', 'offset'],
               'line-opacity': 0.01,
             }}
           />
@@ -895,7 +946,6 @@ export function MapView(p: MapViewProps) {
             layout={{ 'line-cap': 'round', 'line-join': 'round', visibility: p.layers.includes('main') ? 'visible' : 'none' }}
             paint={{
               'line-color': '#ffffff',
-              'line-offset': ['get', 'offset'],
               'line-width': [
                 'case',
                 ['boolean', ['feature-state', 'hover'], false],
@@ -920,7 +970,6 @@ export function MapView(p: MapViewProps) {
             filter={selected ? ['!=', ['get', 'routeId'], selected.id] : ['literal', true]}
             paint={{
               'line-color': ['get', 'color'],
-              'line-offset': ['get', 'offset'],
               'line-width': [
                 'case',
                 ['boolean', ['feature-state', 'hover'], false],

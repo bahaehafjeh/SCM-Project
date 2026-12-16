@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Funnel, Info } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Funnel, Info, Search, X } from 'lucide-react'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { DEFAULT_RANGE, PRESETS, UNIT_LABEL, presetOf } from '../../lib/industry/derive'
 import type { Dataset, Range, Unit } from '../../lib/industry/derive'
@@ -49,36 +49,124 @@ export function withSep(text: string) {
   )
 }
 
+const norm = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
+
 /** A field that opens a list (نماد, بازه زمانی) */
-function MenuField<T extends string>({ label, value, options, onPick, extra }: { label: string; value: string; options: { id: T; label: string; meta?: string; on: boolean }[]; onPick: (id: T) => void; extra?: { label: string; on: boolean; onPick: () => void } }) {
+function MenuField<T extends string>({
+  label,
+  value,
+  options,
+  onPick,
+  extra,
+  searchable = false,
+  searchPlaceholder,
+}: {
+  label: string
+  value: string
+  options: { id: T; label: string; meta?: string; on: boolean }[]
+  onPick: (id: T) => void
+  extra?: { label: string; on: boolean; onPick: () => void }
+  searchable?: boolean
+  searchPlaceholder?: string
+}) {
   const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
-  useDismiss(open, () => setOpen(false), root, btn, pop)
+  const close = () => {
+    setOpen(false)
+    setQ('')
+  }
+  useDismiss(open, close, root, btn, pop)
   const pick = (f: () => void) => () => {
     f()
-    setOpen(false)
+    close()
     btn.current?.focus()
   }
+  const allItems = [
+    ...options.map((o) => ({ key: o.id as string, label: o.label, meta: o.meta, on: o.on, onPick: () => onPick(o.id) })),
+    ...(extra ? [{ key: '__extra', label: extra.label, meta: undefined, on: extra.on, onPick: extra.onPick }] : []),
+  ]
+  const trimmed = norm(q.trim())
+  const shown = searchable && trimmed
+    ? allItems.filter((o) => norm(o.label).includes(trimmed) || (o.meta ? norm(o.meta).includes(trimmed) : false))
+    : allItems
+
   return (
     <div ref={root} className="ind-pos">
-      <button ref={btn} type="button" title={`${label}: ${value}`} className={`ind-field ${open ? 'is-open' : ''}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button
+        ref={btn}
+        type="button"
+        title={`${label}: ${value}`}
+        className={`ind-field ${open ? 'is-open' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => (open ? close() : setOpen(true))}
+      >
         <span className="ind-field__label">{label}</span>
         <span className="ind-field__value">{withSep(value)}</span>
         <ChevronDown size={16} className="ind-field__icon" aria-hidden="true" />
       </button>
-      <AnchoredPopoverPortal anchorEl={btn.current} open={open} align="start" prefer="bottom" offset={6} matchMinWidth popRef={pop} className="ind-page">
-        <ul className="ind-menu" role="listbox" aria-label={label}>
-          {[...options.map((o) => ({ key: o.id as string, label: o.label, meta: o.meta, on: o.on, onPick: () => onPick(o.id) })), ...(extra ? [{ key: '__extra', label: extra.label, meta: undefined, on: extra.on, onPick: extra.onPick }] : [])].map((o) => (
-            <li key={o.key} role="option" aria-selected={o.on}>
-              <button type="button" className={o.on ? 'is-on' : ''} onClick={pick(o.onPick)}>
-                <span className="ind-menu__name">{withSep(o.label)}</span>
-                {o.meta && <span className="ind-menu__meta n">{o.meta}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+      <AnchoredPopoverPortal
+        anchorEl={btn.current}
+        open={open}
+        align="start"
+        prefer="bottom"
+        offset={6}
+        matchWidth={searchable}
+        matchMinWidth={!searchable}
+        popRef={pop}
+        className="ind-page"
+      >
+        {searchable ? (
+          <div className="ind-menu ind-menu--searchable">
+            <div className="ind-cov-symdrop__search">
+              <Search size={14} className="ind-cov-symdrop__sicon" aria-hidden="true" />
+              <input
+                autoFocus
+                type="text"
+                className="ind-cov-symdrop__sinput"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={searchPlaceholder ?? `جستجوی ${label}…`}
+                aria-label={searchPlaceholder ?? `جستجوی ${label}`}
+              />
+              {q && (
+                <button
+                  type="button"
+                  className="ind-cov-symdrop__sclear"
+                  aria-label="پاک کردن جستجو"
+                  onClick={() => setQ('')}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <ul className="ind-cov-symdrop__list" role="listbox" aria-label={label}>
+              {shown.map((o) => (
+                <li key={o.key} role="option" aria-selected={o.on}>
+                  <button type="button" className={o.on ? 'is-on' : ''} onClick={pick(o.onPick)}>
+                    <span className="ind-menu__name">{withSep(o.label)}</span>
+                    {o.meta && <span className="ind-menu__meta n">{o.meta}</span>}
+                  </button>
+                </li>
+              ))}
+              {!shown.length && <li className="ind-cov-symdrop__empty">موردی یافت نشد</li>}
+            </ul>
+          </div>
+        ) : (
+          <ul className="ind-menu" role="listbox" aria-label={label}>
+            {shown.map((o) => (
+              <li key={o.key} role="option" aria-selected={o.on}>
+                <button type="button" className={o.on ? 'is-on' : ''} onClick={pick(o.onPick)}>
+                  <span className="ind-menu__name">{withSep(o.label)}</span>
+                  {o.meta && <span className="ind-menu__meta n">{o.meta}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </AnchoredPopoverPortal>
     </div>
   )
@@ -130,7 +218,14 @@ export function FilterBar({
         </h2>
 
         <div className="ind-field--sym">
-          <MenuField label="نماد" value={symbol} options={SYMBOLS.map((s) => ({ id: s, label: s, on: s === symbol }))} onPick={onSymbol} />
+          <MenuField
+            label="نماد"
+            value={symbol}
+            options={SYMBOLS.map((s) => ({ id: s, label: s, on: s === symbol }))}
+            onPick={onSymbol}
+            searchable
+            searchPlaceholder="جستجوی نماد یا شرکت..."
+          />
         </div>
 
         <div className="ind-field-wrap--pre">

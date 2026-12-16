@@ -131,7 +131,8 @@ function cloneInitialPositions(): Record<string, Point> {
   return out
 }
 
-const norm = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
+const norm = (s: string) =>
+  s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').replace(/\s+/g, ' ').toLowerCase()
 const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val))
 
 interface ComputedEdge {
@@ -279,14 +280,16 @@ function FocusField({
     ? nodes.filter((n) => norm(n.labelFa).includes(trimmed) || norm(n.labelEn).includes(trimmed))
     : nodes
 
-  const pickNode = (nodeId: string) => {
-    onChange(value === nodeId ? null : nodeId)
+  const showAllOpt = !trimmed || norm('همه').includes(trimmed)
+
+  const pickNode = (nodeId: string | null) => {
+    onChange(nodeId === null || value === nodeId ? null : nodeId)
     setOpen(false)
     setQ('')
   }
 
   return (
-    <div className={`rfield ${active ? 'is-active' : ''}`} ref={root}>
+    <div className={`rfield ${active ? 'is-active' : ''} ${open ? 'is-open' : ''}`} ref={root}>
       <button
         type="button"
         className="rfield__btn"
@@ -297,27 +300,15 @@ function FocusField({
       >
         <span className="rfield__label">تمرکز</span>
         <span className="rfield__value">{activeNode ? activeNode.labelFa : 'همه'}</span>
-      </button>
-      {active ? (
-        <button
-          type="button"
-          className="rfield__clear"
-          aria-label="برداشتن فیلتر تمرکز"
-          onClick={() => onChange(null)}
-        >
-          <X size={14} aria-hidden="true" />
-        </button>
-      ) : (
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
-      )}
+      </button>
       <AnchoredPopoverPortal
         anchorEl={root.current}
         open={open}
         prefer="bottom"
         align="start"
         offset={4}
-        matchMinWidth
-        minWidth={240}
+        matchWidth
         popRef={popRef}
         className="routes-page routes-page--glass"
         interactive
@@ -334,6 +325,14 @@ function FocusField({
             />
           </label>
           <ul role="listbox" aria-label="تمرکز روی موجودیت">
+            {showAllOpt && (
+              <li role="option" aria-selected={!active}>
+                <button type="button" onClick={() => pickNode(null)}>
+                  <span className="rfield__opt-label">همه</span>
+                  {!active && <Check size={14} className="rfield__opt-check" aria-hidden="true" />}
+                </button>
+              </li>
+            )}
             {shown.map((n) => {
               const selected = value === n.id
               return (
@@ -345,7 +344,7 @@ function FocusField({
                 </li>
               )
             })}
-            {!shown.length && <li className="rfield__none">موردی نیست</li>}
+            {!showAllOpt && !shown.length && <li className="rfield__none">موردی نیست</li>}
           </ul>
         </div>
       </AnchoredPopoverPortal>
@@ -422,6 +421,13 @@ export function KnowledgeGraphCard({
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
+
+  useEffect(() => {
+    if (viewMode !== 'graph') {
+      setHoverEdge(null)
+      setHoverId(null)
+    }
+  }, [viewMode])
 
   useEffect(() => {
     return () => {
@@ -532,9 +538,9 @@ export function KnowledgeGraphCard({
   const focusNodeId = hoverId ?? selectedId
   const trimmedQuery = norm(query.trim())
 
-  const matchedIds = useMemo(() => {
-    if (!trimmedQuery) return null
-    return new Set(
+  const { matchedIds, matchedEdgeIds } = useMemo(() => {
+    if (!trimmedQuery) return { matchedIds: null, matchedEdgeIds: null }
+    const directNodes = new Set(
       KNOWLEDGE_GRAPH_NODES.filter(
         (n) =>
           norm(n.labelFa).includes(trimmedQuery) ||
@@ -542,6 +548,20 @@ export function KnowledgeGraphCard({
           norm(n.description).includes(trimmedQuery),
       ).map((n) => n.id),
     )
+    const edges = new Set<string>()
+    const nodes = new Set<string>(directNodes)
+    KNOWLEDGE_GRAPH_EDGES.forEach((e) => {
+      const edgeTextMatches =
+        norm(e.labelFa).includes(trimmedQuery) || norm(e.label).includes(trimmedQuery)
+      if (edgeTextMatches) {
+        edges.add(e.id)
+        nodes.add(e.from)
+        nodes.add(e.to)
+      } else if (directNodes.has(e.from) || directNodes.has(e.to)) {
+        edges.add(e.id)
+      }
+    })
+    return { matchedIds: nodes, matchedEdgeIds: edges }
   }, [trimmedQuery])
 
   const connectedMap = useMemo(() => {
@@ -840,9 +860,11 @@ export function KnowledgeGraphCard({
       {activeNode ? (
         <div key={activeNode.id} className="kg-inspector__content">
           <div className="kg-inspector__head">
-            <span className="kg-dot" style={{ background: activeNode.color }} aria-hidden="true" />
             <div className="kg-inspector__title-col">
-              <h3>{activeNode.labelFa}</h3>
+              <div className="kg-inspector__title-row">
+                <span className="kg-dot kg-dot--head" style={{ background: activeNode.color }} aria-hidden="true" />
+                <h3>{activeNode.labelFa}</h3>
+              </div>
               <div className="kg-inspector__subrow">
                 <span className="latin kg-inspector__en">{activeNode.labelEn}</span>
                 <span className="kg-inspector__sep">·</span>
@@ -1052,14 +1074,28 @@ export function KnowledgeGraphCard({
               className={`kg-svg ${isPanning ? 'is-panning' : ''}`}
               role="img"
               aria-label="نمودار سه حوزه‌ای گراف دانش زنجیره تأمین با ۱۲ موجودیت و ۲۵ رابطه"
-              onPointerDown={handleCanvasPointerDown}
+              onPointerDown={(e) => {
+                setHoverEdge(null)
+                handleCanvasPointerDown(e)
+              }}
               onPointerMove={handlePointerMove}
+              onMouseMove={(e) => {
+                if (hoverEdge && !(e.target as Element | null)?.closest?.('.kg-edge-group')) {
+                  setHoverEdge(null)
+                }
+              }}
               onPointerUp={() => handlePointerUp()}
               onPointerCancel={() => handlePointerUp()}
               onPointerLeave={() => {
+                setHoverEdge(null)
+                setHoverId(null)
                 if (panDragRef.current) {
                   handlePointerUp()
                 }
+              }}
+              onMouseLeave={() => {
+                setHoverEdge(null)
+                setHoverId(null)
               }}
               onWheel={handleWheel}
               onClick={() => {
@@ -1125,11 +1161,14 @@ export function KnowledgeGraphCard({
               <g className="kg-edges-base">
                 {computedEdges.map(({ edge, d }) => {
                   const isHoverThisEdge = hoverEdge?.id === edge.id
+                  const isSearchEdge = matchedEdgeIds !== null && matchedEdgeIds.has(edge.id)
                   const isNodeEdge =
-                    focusNodeId !== null && (edge.from === focusNodeId || edge.to === focusNodeId)
-                  if (isHoverThisEdge || isNodeEdge) return null
+                    matchedEdgeIds === null &&
+                    focusNodeId !== null &&
+                    (edge.from === focusNodeId || edge.to === focusNodeId)
+                  if (isHoverThisEdge || isSearchEdge || isNodeEdge) return null
 
-                  const isDim = focusNodeId !== null
+                  const isDim = matchedEdgeIds !== null || focusNodeId !== null
 
                   return (
                     <g
@@ -1166,11 +1205,18 @@ export function KnowledgeGraphCard({
               <g className="kg-edges-active">
                 {computedEdges.map(({ edge, d, mid }) => {
                   const isHoverThisEdge = hoverEdge?.id === edge.id
+                  const isSearchEdge = matchedEdgeIds !== null && matchedEdgeIds.has(edge.id)
                   const isNodeEdge =
-                    focusNodeId !== null && (edge.from === focusNodeId || edge.to === focusNodeId)
-                  if (!isHoverThisEdge && !isNodeEdge) return null
+                    matchedEdgeIds === null &&
+                    focusNodeId !== null &&
+                    (edge.from === focusNodeId || edge.to === focusNodeId)
+                  if (!isHoverThisEdge && !isSearchEdge && !isNodeEdge) return null
 
-                  const isIncoming = focusNodeId !== null && edge.to === focusNodeId && edge.from !== focusNodeId
+                  const isIncoming =
+                    matchedEdgeIds === null &&
+                    focusNodeId !== null &&
+                    edge.to === focusNodeId &&
+                    edge.from !== focusNodeId
                   const dirClass = isIncoming ? 'is-in' : 'is-out'
 
                   return (
@@ -1228,8 +1274,9 @@ export function KnowledgeGraphCard({
                   const isDragging = draggingNodeId === node.id
 
                   const isDimmed =
-                    (focusNodeId !== null && !isConnected) ||
-                    (matchedIds !== null && !isSearchMatch)
+                    matchedIds !== null
+                      ? !isSearchMatch && !isHovered
+                      : focusNodeId !== null && !isConnected
 
                   const hoveredEdgeTouchesNode =
                     hoveredEdgeObj !== null &&
@@ -1248,6 +1295,7 @@ export function KnowledgeGraphCard({
                       onPointerUp={() => handlePointerUp(node.id)}
                       onPointerCancel={() => handlePointerUp(node.id)}
                       onMouseEnter={() => {
+                        setHoverEdge(null)
                         if (!nodeDragRef.current && !panDragRef.current) setHoverId(node.id)
                       }}
                       onMouseLeave={() => setHoverId(null)}
@@ -1296,7 +1344,13 @@ export function KnowledgeGraphCard({
             </svg>
 
             {/* Top-left (RTL end): View Switcher + Vertical Zoom Controls (matching RoutesPage) */}
-            <div className="kg-float-left-stack">
+            <div
+              className="kg-float-left-stack"
+              onMouseEnter={() => {
+                setHoverEdge(null)
+                setHoverId(null)
+              }}
+            >
               <ViewModeSwitch viewMode={viewMode} onChange={setViewMode} />
 
               <div className="kg-zoom-vertical" role="group" aria-label="بزرگ‌نمایی">
@@ -1333,9 +1387,23 @@ export function KnowledgeGraphCard({
             {/* Desktop Floating Right Inspector Card / Same-corner Reopen Button */}
             {!compactLayout &&
               (inspectorOpen ? (
-                <div className="kg-float-side">{inspectorCard}</div>
+                <div
+                  className="kg-float-side"
+                  onMouseEnter={() => {
+                    setHoverEdge(null)
+                    setHoverId(null)
+                  }}
+                >
+                  {inspectorCard}
+                </div>
               ) : (
-                <div className="kg-float-side-toggle">
+                <div
+                  className="kg-float-side-toggle"
+                  onMouseEnter={() => {
+                    setHoverEdge(null)
+                    setHoverId(null)
+                  }}
+                >
                   <button
                     type="button"
                     className="kg-reopen-btn kg-glass-card"
@@ -1458,7 +1526,7 @@ export function KnowledgeGraphCard({
         </div>
       )}
 
-      {hoveredEdgeObj && hoverEdge && hoverEdge.x > 0 && (
+      {viewMode === 'graph' && hoveredEdgeObj && hoverEdge && hoverEdge.x > 0 && (
         <CursorTooltipPortal x={hoverEdge.x} y={hoverEdge.y}>
           <div className="kg-edge-tooltip">
             <div className="kg-edge-tooltip__title">{hoveredEdgeObj.labelFa}</div>
