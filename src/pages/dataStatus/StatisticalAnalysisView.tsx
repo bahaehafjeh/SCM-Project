@@ -419,56 +419,64 @@ function CommoditiesSemiDonutCard({
   const [selectedId, setSelectedId] = useState<string>('coffee')
   const [hoverId, setHoverId] = useState<string | null>(null)
 
-  const cx = 324
-  const cy = 286
-  const rIn = 84
-  const rOut = 142
-  const rOutHover = 149
+  const cx = 415
+  const cy = 274
+  const rIn = 108
+  const rOut = 218
+  const rOutHover = 226
 
   const ordered = useMemo(() => {
-    return [...slices].sort((a, b) => b.share - a.share)
+    const desc = [...slices].sort((a, b) => b.share - a.share)
+    const leftGroup: typeof desc = []
+    const rightGroup: typeof desc = []
+    desc.forEach((sl, idx) => {
+      if (idx % 2 === 0) leftGroup.push(sl)
+      else rightGroup.push(sl)
+    })
+    return [...leftGroup, ...rightGroup.reverse()]
   }, [slices])
 
   const arcs = useMemo(() => {
     const total = ordered.reduce((sum, s) => sum + s.share, 0) || 100
     let cursor = -180
-    const raw = ordered.map((sl) => {
+    const raw = ordered.map((sl, idx) => {
       const span = (sl.share / total) * 180
-      const startDeg = cursor + 0.35
-      const endDeg = cursor + span - 0.35
+      const startDeg = cursor + 0.3
+      const endDeg = cursor + span - 0.3
       const midDeg = (startDeg + endDeg) / 2
       cursor += span
-      return { slice: sl, startDeg, endDeg, midDeg }
+      return { slice: sl, startDeg, endDeg, midDeg, idx }
     })
 
-    const leftItems = raw.filter((a) => a.midDeg < -90)
-    const rightItems = raw.filter((a) => a.midDeg >= -90)
+    const splitIdx = Math.ceil(raw.length / 2)
+    const leftItems = raw.slice(0, splitIdx).reverse()
+    const rightItems = raw.slice(splitIdx)
 
-    // De-collide left side gently from top (-90) down toward -180
-    const leftTopFirst = [...leftItems].reverse()
-    let prevLeftY = 20
-    const leftComputed = leftTopFirst.map((item) => {
-      const p0 = polarPt(cx, cy, rOut + 2, item.midDeg)
-      const p1 = polarPt(cx, cy, rOut + 8, item.midDeg)
-      const labelY = Math.max(prevLeftY + 34, Math.min(cy - 10, p1.y))
-      prevLeftY = labelY
-      const labelX = Math.min(p1.x - 8, cx - rOut - 10)
-      return { item, p0, p1, labelX, labelY, side: 'left' as const }
-    })
+    const rHalo = rOut + 22
+    const yStart = cy - rHalo + 6
+    const yEnd = cy - 12
 
-    // Even vertical column following the right arch contour (zero crowding/overlap)
-    const rightCount = Math.max(1, rightItems.length)
-    const yStart = 18
-    const yEnd = cy - 4
-    const rightComputed = rightItems.map((item, idx) => {
-      const p0 = polarPt(cx, cy, rOut + 2, item.midDeg)
-      const p1 = polarPt(cx, cy, rOut + 8, item.midDeg)
-      const labelY =
-        rightCount === 1 ? (yStart + yEnd) / 2 : yStart + (idx / (rightCount - 1)) * (yEnd - yStart)
+    const leftCount = Math.max(1, leftItems.length)
+    const leftComputed = leftItems.map((item, idx) => {
+      const t = leftCount === 1 ? 0.5 : idx / (leftCount - 1)
+      const labelY = yStart + t * (yEnd - yStart)
       const dy = Math.min(0, labelY - cy)
-      const archEdgeX = Math.abs(dy) < rOut ? cx + Math.sqrt(rOut * rOut - dy * dy) : cx
-      const labelX = Math.max(p1.x + 8, archEdgeX + 12)
-      return { item, p0, p1, labelX, labelY, side: 'right' as const }
+      const archX = cx - Math.sqrt(Math.max(0, rHalo * rHalo - dy * dy))
+      // Guarantee slight horizontal separation for top-most crown spoke
+      const labelX = Math.min(archX, cx - 22 - idx * 8)
+      const p0 = polarPt(cx, cy, rOut + 4, item.midDeg)
+      return { item, p0, labelX, labelY, side: 'left' as const }
+    })
+
+    const rightCount = Math.max(1, rightItems.length)
+    const rightComputed = rightItems.map((item, idx) => {
+      const t = rightCount === 1 ? 0.5 : idx / (rightCount - 1)
+      const labelY = yStart + t * (yEnd - yStart)
+      const dy = Math.min(0, labelY - cy)
+      const archX = cx + Math.sqrt(Math.max(0, rHalo * rHalo - dy * dy))
+      const labelX = Math.max(archX, cx + 22 + (rightCount - 1 - idx) * 8)
+      const p0 = polarPt(cx, cy, rOut + 4, item.midDeg)
+      return { item, p0, labelX, labelY, side: 'right' as const }
     })
 
     const computedMap = new Map(
@@ -480,7 +488,6 @@ function CommoditiesSemiDonutCard({
       return {
         ...a,
         p0: meta.p0,
-        p1: meta.p1,
         labelX: meta.labelX,
         labelY: meta.labelY,
         side: meta.side,
@@ -516,14 +523,14 @@ function CommoditiesSemiDonutCard({
       <div className="st-semi-stage">
         <div className="st-semi-svg-wrap">
           <svg
-            viewBox="0 0 618 302"
+            viewBox="0 0 800 290"
             className="st-semi-svg"
             role="img"
             aria-label="نمودار نیم‌دایره سهم ۱۴ کالای اساسی"
           >
             {/* Subtle inner decorative baseline & architectural arch */}
             <path
-              d={`M ${cx - 72} ${cy} A 72 72 0 0 1 ${cx + 72} ${cy}`}
+              d={`M ${cx - 96} ${cy} A 96 96 0 0 1 ${cx + 96} ${cy}`}
               fill="none"
               stroke="var(--color-unofficial-border-2, var(--color-border))"
               strokeWidth="1"
@@ -549,7 +556,7 @@ function CommoditiesSemiDonutCard({
                   key={slice.id}
                   d={describeRingSlice(cx, cy, rIn, isHov ? rOutHover : rOut, startDeg, endDeg)}
                   fill={slice.color}
-                  opacity={isDim ? 0.36 : 1}
+                  opacity={isDim ? 0.34 : 1}
                   style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
                   onMouseEnter={() => setHoverId(slice.id)}
                   onClick={() => setSelectedId(slice.id)}
@@ -557,28 +564,28 @@ function CommoditiesSemiDonutCard({
               )
             })}
 
-            {/* Elbow Leader Lines + Callout Labels */}
-            {arcs.map(({ slice, p0, p1, labelX, labelY, side }) => {
+            {/* Clean Sunburst Radial Spokes + Callout Labels */}
+            {arcs.map(({ slice, p0, labelX, labelY, side }) => {
               const isHov = hoverId === slice.id
               const isDim = hoverId !== null && !isHov
-              const tickX = side === 'left' ? labelX + 5 : labelX - 5
-              const kneeX = side === 'left' ? labelX + 10 : labelX - 10
-              const dLine = `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L ${kneeX.toFixed(1)} ${labelY.toFixed(1)} L ${tickX.toFixed(1)} ${labelY.toFixed(1)}`
               return (
                 <g
                   key={slice.id}
-                  opacity={isDim ? 0.36 : 1}
+                  opacity={isDim ? 0.34 : 1}
                   style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
                   onMouseEnter={() => setHoverId(slice.id)}
                   onClick={() => setSelectedId(slice.id)}
                 >
-                  <path
-                    d={dLine}
-                    fill="none"
-                    stroke={isHov ? slice.color : 'var(--color-unofficial-border-3)'}
-                    strokeWidth={isHov ? 1.8 : 1}
+                  <line
+                    x1={p0.x.toFixed(1)}
+                    y1={p0.y.toFixed(1)}
+                    x2={labelX.toFixed(1)}
+                    y2={labelY.toFixed(1)}
+                    stroke={isHov ? slice.color : 'var(--color-border)'}
+                    strokeWidth={isHov ? 1.8 : 1.1}
+                    strokeLinecap="round"
                   />
-                  <circle cx={labelX} cy={labelY} r={isHov ? 4.4 : 3.4} fill={slice.color} />
+                  <circle cx={labelX} cy={labelY} r={isHov ? 4.4 : 3.5} fill={slice.color} />
                   {side === 'left' ? (
                     <>
                       <text
@@ -590,7 +597,7 @@ function CommoditiesSemiDonutCard({
                         {formatPercent(slice.share)}
                       </text>
                       <text
-                        x={labelX - 49}
+                        x={labelX - 48}
                         y={labelY + 4.5}
                         textAnchor="end"
                         className={`st-semi-lbl ${isHov ? 'is-active' : ''}`}
@@ -609,7 +616,7 @@ function CommoditiesSemiDonutCard({
                         {formatPercent(slice.share)}
                       </text>
                       <text
-                        x={labelX + 49}
+                        x={labelX + 48}
                         y={labelY + 4.5}
                         textAnchor="start"
                         className={`st-semi-lbl ${isHov ? 'is-active' : ''}`}
@@ -627,14 +634,14 @@ function CommoditiesSemiDonutCard({
               <g pointerEvents="none">
                 <text
                   x={cx}
-                  y={cy - 44}
+                  y={cy - 48}
                   textAnchor="middle"
                   fill={hoverArc.slice.color}
                   className="st-semi-center-pct num"
                 >
                   {formatPercent(hoverArc.slice.share)}
                 </text>
-                <text x={cx} y={cy - 22} textAnchor="middle" className="st-semi-center-name">
+                <text x={cx} y={cy - 24} textAnchor="middle" className="st-semi-center-name">
                   {hoverArc.slice.label}
                 </text>
                 <text x={cx} y={cy - 5} textAnchor="middle" className="st-semi-center-sub num">
@@ -643,10 +650,10 @@ function CommoditiesSemiDonutCard({
               </g>
             ) : (
               <g pointerEvents="none">
-                <text x={cx} y={cy - 28} textAnchor="middle" className="st-semi-center-val num">
+                <text x={cx} y={cy - 30} textAnchor="middle" className="st-semi-center-val num">
                   {formatNumber(totalCount)}
                 </text>
-                <text x={cx} y={cy - 7} textAnchor="middle" className="st-semi-center-sub">
+                <text x={cx} y={cy - 8} textAnchor="middle" className="st-semi-center-sub">
                   تجارت معتبر ثبت‌شده
                 </text>
               </g>
@@ -841,12 +848,12 @@ function CommodityGroupsBubbleCard({
   return (
     <section
       className="ds-panel st-bubble-card"
-      aria-label="سهم هر گروه کالاهای اساسی از کل تجارت‌های جهانی ثبت‌شده"
+      aria-label="سهم گروه‌های کالا از تجارت جهانی"
     >
       <header className="st-card-head">
         <div>
           <h3 className="st-card-title">
-            سهم هر گروه کالاهای اساسی از کل تجارت‌های جهانی ثبت‌شده
+            سهم گروه‌های کالا از تجارت جهانی
             <InfoGuideTip
               text="موقعیت هر حباب بیانگر مجموع وزن (محور افقی) و مجموع ارزش تجارت (محور عمودی) است و مساحت هر حباب متناسب با تعداد تجارت‌هاست."
               iconSize={14}
@@ -1411,13 +1418,18 @@ function AlternativeScenariosCard() {
           </h3>
           <p className="st-card-sub">توزیع مسیرها بر اساس سناریوهای جایگزین</p>
         </div>
-        <div className="st-scen-total">
-          <strong className="num">{formatNumber(ALTERNATIVE_SCENARIOS.totalScenarios)}</strong>
-          <span>مسیر ارزیابی‌شده</span>
-        </div>
       </header>
 
       <div className="st-scen-body">
+        <div className="st-cp-kpi">
+          <div className="st-cp-kpi__info">
+            <span className="st-cp-kpi__label">مسیر ارزیابی‌شده</span>
+          </div>
+          <strong className="st-cp-kpi__val num">
+            {formatNumber(ALTERNATIVE_SCENARIOS.totalScenarios)}
+          </strong>
+        </div>
+
         <div
           className="st-scen-bar"
           role="img"

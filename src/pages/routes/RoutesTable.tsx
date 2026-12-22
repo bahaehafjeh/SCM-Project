@@ -51,8 +51,8 @@ export function tableOf(
     }
   if (tab === 'routes')
     return {
-      caption: 'مسیرهای نمونه: بندر به بندر، کالای اصلی، روش حمل، ارزش، تجارت، گلوگاه‌های سر راه و ماه‌های فعال',
-      cols: ['مسیر', 'کالای اصلی', 'روش حمل', 'ارزش (م‌د)', 'تجارت', 'گلوگاه‌های سر راه', 'ماه فعال'],
+      caption: 'مسیرهای نمونه: بندر به بندر، کالای اصلی، روش حمل، ارزش، تجارت و گلوگاه‌های سر راه',
+      cols: ['مسیر', 'کالای اصلی', 'روش حمل', 'ارزش (م‌د)', 'تجارت', 'گلوگاه‌های سر راه'],
       rows: [...routes]
         .sort((a, b) => routeValue(b, f) - routeValue(a, f))
         .map((r: TradeRoute) => {
@@ -70,7 +70,6 @@ export function tableOf(
               { text: fa1(Math.round(val * 100) / 100), sort: val },
               { text: fa(trades), sort: trades },
               { text: r.chokepoints.map((x) => chokepointById(x)!.short).join('، ') || '—', sort: r.chokepoints.length },
-              { text: `${fa(r.activeMonths)} از ${fa(MONTHS.length)}`, sort: r.activeMonths },
             ],
           }
         }),

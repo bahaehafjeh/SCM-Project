@@ -310,7 +310,7 @@ export const DATASET_PROFILES: DatasetProfile[] = [
     rules: [
       {
         id: 'ports-no-traffic',
-        title: 'بندرهای فاقد داده ترافیک دریایی',
+        title: 'فاقد اطلاعات ترافیک دریایی',
         type: 'missing',
         failedCount: 17456,
         totalCount: 17506,
@@ -328,7 +328,7 @@ export const DATASET_PROFILES: DatasetProfile[] = [
       },
       {
         id: 'ports-unknown-country',
-        title: 'کشورهای نامشخص',
+        title: 'کشور نامشخص',
         type: 'invalid',
         failedCount: 24,
         totalCount: 17506,
@@ -340,7 +340,6 @@ export const DATASET_PROFILES: DatasetProfile[] = [
       { label: 'تعداد کشورهای متمایز', value: '۲۳۱ کشور' },
       { label: 'ناحیه متمایز بنادر', value: '۲۱ ناحیه' },
       { label: 'بندرهای دارای ترافیک دریایی', value: '۵۰ بندر' },
-      { label: 'تاریخ آخرین به‌روزرسانی داده', value: '۱۴۰۵/۰۳/۱۷' },
     ],
     deepLink: { label: 'مشاهده بنادر در نقشه مسیرها', to: '/trade/routes' },
   },
@@ -405,7 +404,7 @@ export const DATASET_PROFILES: DatasetProfile[] = [
       {
         id: 't1y-distance',
         title: 'تجارت‌های فاقد مسافت معتبر در مسیر شناسایی‌شده',
-        type: 'missing',
+        type: 'invalid',
         failedCount: 2231,
         totalCount: 165536,
         percent: 1.35,
@@ -414,7 +413,7 @@ export const DATASET_PROFILES: DatasetProfile[] = [
       {
         id: 't1y-weight',
         title: 'تجارت‌های فاقد وزن محموله',
-        type: 'missing',
+        type: 'invalid',
         failedCount: 3257,
         totalCount: 281701,
         percent: 1.16,
@@ -434,7 +433,6 @@ export const DATASET_PROFILES: DatasetProfile[] = [
       { label: 'انواع رده شناور پیش‌بینی‌شده', value: 'رده کشتی فله‌بر · رده نفتکش' },
       { label: 'انواع محموله پیش‌بینی‌شده', value: 'کیسه‌ای یا کانتینری · فله خشک · فله مایع' },
       { label: 'طبقه‌بندی مسیر بدون نگاشت', value: 'احتمالاً دریایی · دریایی + جاده‌ای · احتمالاً جاده‌ای' },
-      { label: 'تاریخ آخرین به‌روزرسانی داده', value: '۱۴۰۵/۰۳/۱۶' },
     ],
     deepLink: { label: 'بررسی در نقشه مسیرها', to: '/trade/routes' },
   },
@@ -488,7 +486,6 @@ export const DATASET_PROFILES: DatasetProfile[] = [
       { label: 'سطح طبقه‌بندی کالا', value: 'کد تعرفه گمرکی شش رقمی (HS6)' },
       { label: 'نسخه کد تعرفه گمرکی', value: 'HS 2017 · HS 2022' },
       { label: 'انواع جریان تجارت', value: 'صادرات · واردات' },
-      { label: 'تاریخ آخرین به‌روزرسانی داده', value: '۱۴۰۵/۰۶/۰۶' },
     ],
     deepLink: { label: 'تحلیل سری زمانی در جریان تجارت', to: '/trade/trends' },
   },

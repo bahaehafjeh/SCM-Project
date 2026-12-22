@@ -179,20 +179,18 @@ export function SplitCard({ ctx }: { ctx: CardCtx }) {
                 <ReferenceLine y={0} stroke="var(--color-border)" />
                 <ChartTooltip
                   cursor={{ fill: 'var(--color-muted)', opacity: 0.6 }}
-                  position={{ y: 0 }}
+                  offset={12}
                   allowEscapeViewBox={{ x: true, y: true }}
                   wrapperStyle={{ zIndex: 40, pointerEvents: 'none' }}
                   content={({ active, label, payload }) => {
                     const row = payload?.[0]?.payload as SplitRow | undefined
                     return (
-                      <div className="ind-tip-above">
-                        <Tip
-                          active={active}
-                          label={tipLabel(label)}
-                          items={items(row)}
-                          summary={mode === 'amount' && row && !row.hatched ? { label: 'جمع کل', value: fmt((row.imp ?? 0) + Math.abs(row.dom ?? 0)) } : undefined}
-                        />
-                      </div>
+                      <Tip
+                        active={active}
+                        label={tipLabel(label)}
+                        items={items(row)}
+                        summary={mode === 'amount' && row && !row.hatched ? { label: 'جمع کل', value: fmt((row.imp ?? 0) + Math.abs(row.dom ?? 0)) } : undefined}
+                      />
                     )
                   }}
                 />

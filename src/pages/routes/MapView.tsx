@@ -17,7 +17,7 @@ import type { Layer as LayerKey, View } from '../../lib/routes/url'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import { CAMERA_PADDING, GLOBE_CENTER, MAP_COLORS, MAP_FILES, SKY, WORLD_BOUNDS, baseStyle, chokepointSize, corridorWidth, dataColors, isFrontHemisphere, readMapBounds, selectVisibleCountryLabels } from './mapStyle'
 import type { CountryLabel, MapBoundsBox } from './mapStyle'
-import { fa1, money } from './format'
+import { fa, fa1, money } from './format'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -1097,8 +1097,8 @@ export function MapView(p: MapViewProps) {
             <Marker key={c.id} longitude={c.lngLat[0]} latitude={c.lngLat[1]} anchor="center" opacityWhenCovered="0">
               <button
                 type="button"
-                className={`rcp rcp--${d.level} ${on ? 'is-on' : ''} ${p.hoverCp === c.id ? 'is-hover' : ''} ${dim ? 'is-dim' : ''}`}
-                style={{ width: size, height: size, ['--lvl' as string]: colors.level[d.level] }}
+                className={`rcp rcp--${d.level} ${on ? 'is-on' : ''} ${n >= 0 ? 'is-ordered' : ''} ${p.hoverCp === c.id ? 'is-hover' : ''} ${dim ? 'is-dim' : ''}`}
+                style={{ width: n >= 0 ? 22 : size, height: n >= 0 ? 22 : size, ['--lvl' as string]: colors.level[d.level] }}
                 aria-label={`${c.name}، سهم ${fa1(share)} درصد، وابستگی ${LEVEL_LABEL[d.level]}`}
                 aria-pressed={on}
                 onMouseEnter={() => {
@@ -1137,11 +1137,12 @@ export function MapView(p: MapViewProps) {
                   p.onSelectCp(c.id)
                 }}
               >
-                <span className="rcp__dot" aria-hidden="true" />
-                {n >= 0 && (
+                {n >= 0 ? (
                   <span className="rcp__n" aria-hidden="true">
                     {fa1(n + 1)}
                   </span>
+                ) : (
+                  <span className="rcp__dot" aria-hidden="true" />
                 )}
               </button>
             </Marker>
@@ -1165,9 +1166,13 @@ export function MapView(p: MapViewProps) {
                 <span className="chart-tip__value">{money(cpValue(cpTip.cp, p.f))}</span>
               </li>
               <li>
-                <span className="chart-tip__name">سهم و مواجهه</span>
+                <span className="chart-tip__name">سهم از ارزش عبوری</span>
+                <span className="chart-tip__value">{fa1(shareOf(cpTip.cp, p.f))}٪</span>
+              </li>
+              <li>
+                <span className="chart-tip__name">امتیاز مواجهه</span>
                 <span className="chart-tip__value">
-                  {fa1(shareOf(cpTip.cp, p.f))}٪ · {LEVEL_LABEL[dependencyOf(cpTip.cp).level]}
+                  {fa(dependencyOf(cpTip.cp).score)}٪ · {LEVEL_LABEL[dependencyOf(cpTip.cp).level]}
                 </span>
               </li>
             </ul>

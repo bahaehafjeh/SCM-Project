@@ -327,6 +327,7 @@ button.ind-field:focus-visible {
 }
 .ind-page .ind-filter__row > .seg button[aria-pressed='true'] {
   background: var(--color-card);
+  color: var(--ext-primary-strong);
   box-shadow: none;
 }
 .ind-menu {
@@ -529,6 +530,9 @@ button.ind-field:focus-visible {
   display: grid;
 }
 .ind-symfacts__title {
+  margin-block-end: var(--space-8);
+  padding-block-end: var(--space-8);
+  border-block-end: 1px solid var(--color-unofficial-border-1);
   font-size: var(--type-paragraph-small-size);
   font-weight: var(--type-paragraph-semibold-weight);
 }
@@ -2125,12 +2129,12 @@ button.ind-field:focus-visible {
   max-height: 320px;
   overflow-y: auto;
 }
-/* From 1440px on fields stay capped at 360px without leaving an awkward gap */
+/* From 1440px on fields stay capped at 300px without leaving an awkward gap */
 @media (min-width: 1440px) {
   .ind-filter__row > .ind-field--sym,
   .ind-filter__row > .ind-field-wrap--pre,
   .ind-filter__row > .ind-field-wrap--rng {
-    max-width: 360px;
+    max-width: 300px;
   }
 }
 
@@ -2340,10 +2344,6 @@ button.ind-field:focus-visible {
 .ind-srows {
   max-height: calc(6 * 39px);
   overflow-y: auto;
-}
-/* A tooltip lifted entirely above its chart (month popovers) */
-.ind-tip-above {
-  transform: translateY(calc(-100% - var(--space-8)));
 }
 
 /* ── «مقایسه سال‌ها»: the year list on the right, the chart beside it ── */
@@ -4765,17 +4765,17 @@ button.ind-field:focus-visible {
 .ind-cov-mdetail__foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding-block-start: var(--space-4);
+  justify-content: center;
+  padding-block-start: var(--space-6);
 }
 .ind-cov-jumplink {
   padding-inline: var(--space-16);
-  border-color: transparent;
+  border: 1px solid color-mix(in srgb, var(--ext-primary-strong) 28%, transparent);
   background: var(--brand-shades-50);
   color: var(--ext-primary-strong);
 }
 .ind-cov-jumplink:hover:not(:disabled) {
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--ext-primary-strong) 45%, transparent);
   background: var(--brand-shades-100);
 }
 
@@ -5963,20 +5963,20 @@ button.ind-field:focus-visible {
 .ind-cov-morebtn {
   display: inline-flex;
   align-items: center;
-  padding: 2px 0;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
+  border-radius: var(--rounded-md);
   background: transparent;
   color: var(--ext-primary-strong);
   font: inherit;
-  font-size: var(--type-paragraph-mini-size);
-  font-weight: var(--type-paragraph-medium-weight);
-  white-space: nowrap;
-  text-decoration: none;
   cursor: pointer;
-  transition: opacity 140ms var(--ext-ease);
+  transition: background-color 140ms var(--ext-ease), opacity 140ms var(--ext-ease);
 }
 .ind-cov-morebtn:hover {
-  opacity: 0.78;
+  background: var(--brand-shades-50);
 }
 .ind-cov-morebtn:focus-visible {
   outline: 2px solid var(--ext-focus-ring);

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ChevronDown,
   Clock,
-  Database,
   Eye,
   Lightbulb,
   X,
@@ -31,30 +30,29 @@ const STATUS_META: Record<CoverageStatus, { label: string; className: string }> 
   missing: { label: 'داده موجود نیست', className: 'is-missing' },
 }
 
-function ruleSeverityTone(percent: number): 'critical' | 'high' | 'low' {
-  if (percent >= 25) return 'critical'
-  if (percent >= 8) return 'high'
-  return 'low'
-}
-
-function HorizontalSeverityRow({ rule }: { rule: QualityRule }) {
-  const tone = ruleSeverityTone(rule.percent)
+function HorizontalSeverityRow({ rule, showTotal = false }: { rule: QualityRule; showTotal?: boolean }) {
   const barWidth = Math.max(2, Math.min(100, rule.percent))
   return (
     <div className="rq-rule">
       <div className="rq-rule__top">
         <span className="rq-rule__title">{rule.title}</span>
-        <span className={`rq-rule__type rq-rule__type--${rule.type} num`}>
-          {formatPercent(rule.percent, 2)} {rule.type === 'missing' ? 'ناموجود' : 'نامعتبر'}
-        </span>
-      </div>
-      <div className="rq-rule__meta num">
-        <span className="rq-rule__ratio">
-          {formatNumber(rule.failedCount)} از {formatNumber(rule.totalCount)} رکورد
+        <span className={`rq-rule__pct rq-rule__pct--${rule.type} num`}>
+          {formatPercent(rule.percent, 1)}
         </span>
       </div>
       <div className="rq-rule__track" aria-hidden="true">
-        <span className={`rq-rule__fill rq-rule__fill--${tone}`} style={{ width: `${barWidth}%` }} />
+        <span className={`rq-rule__fill rq-rule__fill--${rule.type}`} style={{ width: `${barWidth}%` }} />
+      </div>
+      <div className="rq-rule__meta">
+        <span className="rq-rule__ratio">
+          <strong className="num">{formatNumber(rule.failedCount)}</strong>
+          {showTotal && (
+            <>
+              {' '}از <span className="num">{formatNumber(rule.totalCount)}</span>
+            </>
+          )}{' '}
+          رکورد دارای مشکل
+        </span>
       </div>
     </div>
   )
@@ -168,9 +166,16 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
           <div className="rq-ds-split__main">
             {ds.rules.length > 0 && (
               <div className="rq-ds-card__rules">
-                <h4 className="rq-subhead">
-                  قواعد کنترل کیفیت ({formatNumber(ds.rules.length)} شاخص به ترتیب شدت)
-                </h4>
+                <div className="rq-quality-head">
+                  <h4 className="rq-subhead">شاخص‌های کیفیت داده</h4>
+                </div>
+                <div className="rq-quality-total">
+                  <span className="rq-quality-total__label">تعداد کل رکوردهای بررسی‌شده</span>
+                  <div className="rq-quality-total__val">
+                    <strong className="num">{formatNumber(ds.recordCount)}</strong>
+                    <span>رکورد</span>
+                  </div>
+                </div>
                 <div className="rq-rules-stack">
                   {[...ds.rules]
                     .sort((a, b) => b.percent - a.percent)
@@ -193,26 +198,12 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
 
           <div className="rq-ds-split__aside">
             <div className="rq-ds-aside__head">
-              <div className="rq-inspector__title-main">
-                <h4>فیلدهای کلیدی و ساختار ردیف</h4>
-                <InfoGuideTip
-                  iconSize={15}
-                  prefer="bottom"
-                  align="start"
-                  portalClassName="ds-page"
-                  text={
-                    <>
-                      <strong className="rq-tip-title">فیلدهای کلیدی و ساختار ردیف</strong>
-                      <span className="rq-tip-body">{ds.importantFields}</span>
-                    </>
-                  }
-                />
-              </div>
+              <h4>فیلدهای کلیدی و ساختار ردیف</h4>
               <p className="rq-ds-aside__fields">{ds.importantFields}</p>
             </div>
 
             <div className="rq-ds-aside__reqs">
-              <h4>نیازمندی‌های وابسته به این مجموعه‌داده</h4>
+              <h4>نیازمندی‌های وابسته</h4>
               <ul className="rq-linked-reqs">
                 {linkedReqs.map((r) => (
                   <li key={r.id}>
@@ -492,7 +483,6 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
 
           {groupMode === 'requirements' && (
             <div className="rq-master-toolbar__actions">
-              <span className="rq-click-hint">برای مشاهده جزئیات روی هر ردیف کلیک کنید</span>
               <Select
                 label="وضعیت"
                 value={statusFilter}
@@ -540,7 +530,10 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                         <span className="rq-req-row__num num">{formatNumber(req.id)}</span>
                         <div className="rq-req-row__main">
                           <div className="rq-req-row__title-line">
-                            <h3>{req.title}</h3>
+                            <span className="rq-req-row__title-wrap">
+                              <h3>{req.title}</h3>
+                              <ArrowLeft size={14} className="rq-req-row__arrow" aria-hidden="true" />
+                            </span>
                             <span className={`rq-status-tag ${meta.className}`}>
                               {meta.label}
                             </span>
@@ -677,7 +670,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                                 {sortedRules.length > 0 ? (
                                   <div className="rq-insp-rules">
                                     {sortedRules.slice(0, 4).map((rule) => (
-                                      <HorizontalSeverityRow key={rule.id} rule={rule} />
+                                      <HorizontalSeverityRow key={rule.id} rule={rule} showTotal />
                                     ))}
                                   </div>
                                 ) : (
@@ -734,11 +727,6 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                   <h3 id="rq-ds-modal-title">{modalDataset.title}</h3>
                   <p className="rq-ds-card__summary">{modalDataset.summary}</p>
                   <div className="rq-ds-card__meta num">
-                    <span className="rq-ds-card__meta-item">
-                      <Database size={13} aria-hidden="true" />
-                      {formatNumber(modalDataset.recordCount)} رکورد
-                    </span>
-                    <span className="rq-ds-card__meta-sep" aria-hidden="true" />
                     <span className="rq-ds-card__meta-item">
                       <Clock size={13} aria-hidden="true" />
                       به‌روزرسانی: {modalDataset.lastUpdated} ({formatNumber(modalDataset.daysAgo)} روز پیش)

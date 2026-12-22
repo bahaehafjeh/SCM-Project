@@ -247,16 +247,12 @@ export function FxBalanceCard({ ctx, records }: { ctx: CardCtx; records: FxRecor
                 <YAxis domain={[0, yearAxis.max]} ticks={yearAxis.ticks} tickFormatter={(v: number) => fa(v, 0)} tickLine={false} axisLine={false} width={52} fontSize={10} />
                 <ChartTooltip
                   cursor={{ fill: 'var(--color-muted)', opacity: 0.6 }}
-                  position={{ y: 0 }}
+                  offset={12}
                   allowEscapeViewBox={{ x: true, y: true }}
                   wrapperStyle={{ zIndex: 40, pointerEvents: 'none' }}
                   content={({ active, label, payload }) => {
                     const row = payload?.[0]?.payload as FxBalanceRow | undefined
-                    return (
-                      <div className="ind-tip-above">
-                        <Tip active={active} label={tipLabel(label)} items={tipItems(row)} summary={tipSummary(row)} />
-                      </div>
-                    )
+                    return <Tip active={active} label={tipLabel(label)} items={tipItems(row)} summary={tipSummary(row)} />
                   }}
                 />
                 <Bar dataKey="sources" stackId="src" maxBarSize={14} shape={baseSegmentBar(COLOR_SRC, 'deficit', 3, opacityFor('sources'))} isAnimationActive={false} />

@@ -4,43 +4,11 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { navTree, routeById } from '../../config/routes'
 import type { NavNode } from '../../config/routes'
-import { Badge, RouteStatusBadge } from '../Badge'
-import { useAlertBuckets } from '../../lib/alertCounts'
-import { useAlertState } from '../../lib/alertStore'
-import { currentUser } from '../../lib/access'
-import { turnOf } from '../../lib/actionRules'
-import { formatNumber } from '../../lib/format'
+import { RouteStatusBadge } from '../Badge'
 import { Logo } from './Logo'
 import './Sidebar.css'
 
 const activeFor = (pathname: string, path: string, prefix?: string) => pathname === path || (!!prefix && (pathname === prefix || pathname.startsWith(prefix + '/')))
-
-/** «هشدارها»: how many alerts wait for review (nothing when none) */
-function AlertsCount() {
-  const n = useAlertBuckets().review
-  if (!n) return null
-  return (
-    <Badge tone="danger" title={`${formatNumber(n)} هشدار نیازمند بررسی`}>
-      <span aria-hidden="true">{formatNumber(n)}</span>
-      <span className="visually-hidden">{`${formatNumber(n)} هشدار نیازمند بررسی`}</span>
-    </Badge>
-  )
-}
-
-/** «اقدام‌ها»: how many wait for the current user (§8) */
-function ActionsCount() {
-  const st = useAlertState()
-  const me = currentUser()
-  const now = Date.now()
-  const n = Object.values(st.actions).filter((a) => turnOf(a, me, now) === 'mine').length
-  if (!n) return null
-  return (
-    <Badge tone="info" title={`${formatNumber(n)} اقدام منتظر شما`}>
-      <span aria-hidden="true">{formatNumber(n)}</span>
-      <span className="visually-hidden">{`${formatNumber(n)} اقدام منتظر شما`}</span>
-    </Badge>
-  )
-}
 
 function RouteItem({ id, prefix, child = false }: { id: string; prefix?: string; child?: boolean }) {
   const { pathname } = useLocation()
@@ -53,8 +21,6 @@ function RouteItem({ id, prefix, child = false }: { id: string; prefix?: string;
         <Icon size={child ? 15 : 18} strokeWidth={1.75} aria-hidden="true" className="sb-link__icon" />
         <span className="sb-link__label">{r.label}</span>
         {r.status === 'in-development' && <RouteStatusBadge status={r.status} />}
-        {id === 'alerts' && <AlertsCount />}
-        {id === 'planning-actions' && <ActionsCount />}
       </NavLink>
     </li>
   )

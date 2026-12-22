@@ -1,5 +1,5 @@
-import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, BarChart3, ShieldCheck } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { BarChart3, ShieldCheck } from 'lucide-react'
 import { PageHeader } from '../../components/PageHeader'
 import { routeById } from '../../config/routes'
 import { ReadinessQualityView } from './ReadinessQualityView'
@@ -26,12 +26,6 @@ export function DataModulePage({ activeView }: { activeView: ModuleViewKind }) {
         title="مواد اولیه و انبار آنها"
         description="صادرات و واردات محصولات پایه و مواد اولیه، کیفیت مجموعه‌داده‌ها، شکاف‌های انبار و تحلیل‌های آماری"
         crumbs={[{ label: 'پایش وضعیت داده‌ها', to: '/supply-chain' }]}
-        meta={
-          <Link to="/supply-chain" className="ds-btn ds-btn--ghost">
-            همه حوزه‌های زنجیره تأمین
-            <ArrowLeft size={15} aria-hidden="true" />
-          </Link>
-        }
       />
 
       <div className="ds-view-switch" role="tablist" aria-label="نمای پایش ماژول مواد اولیه و انبار">

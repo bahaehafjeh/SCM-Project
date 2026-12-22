@@ -184,17 +184,13 @@ export function CompositionCard({ ctx }: { ctx: CardCtx }) {
                 <YAxis domain={[0, yearAxis.max]} ticks={yearAxis.ticks} tickFormatter={(v: number) => (mode === 'share' ? `${fa(v, 0)}٪` : fa(v, 0))} tickLine={false} axisLine={false} width={mode === 'share' ? 38 : 54} fontSize={10} />
                 <ChartTooltip
                   cursor={{ fill: 'var(--color-muted)', opacity: 0.6 }}
-                  position={{ y: 0 }}
+                  offset={12}
                   allowEscapeViewBox={{ x: true, y: true }}
                   wrapperStyle={{ zIndex: 40, pointerEvents: 'none' }}
                   content={({ active, label, payload }) => {
                     const row = payload?.[0]?.payload as ChartRow | undefined
                     const total = tipTotal(row)
-                    return (
-                      <div className="ind-tip-above">
-                        <Tip active={active} label={tipLabel(label)} items={tipItems(row)} summary={mode === 'amount' && total > 0 ? { label: 'جمع', value: fmt(total) } : undefined} />
-                      </div>
-                    )
+                    return <Tip active={active} label={tipLabel(label)} items={tipItems(row)} summary={mode === 'amount' && total > 0 ? { label: 'جمع', value: fmt(total) } : undefined} />
                   }}
                 />
                 {COMPOSITION_GROUPS.map((g) => (

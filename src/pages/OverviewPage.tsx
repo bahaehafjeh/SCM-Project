@@ -1,7 +1,6 @@
 import { Clock } from 'lucide-react'
 import { routeById } from '../config/routes'
 import { LAST_COMPUTED } from '../data/overview'
-import { DailySummary } from '../components/overview/DailySummary'
 import { PageHeader } from '../components/PageHeader'
 import { KpiStrip } from '../components/overview/KpiStrip'
 import { HealthGauge } from '../components/overview/HealthGauge'
@@ -25,8 +24,6 @@ export function OverviewPage() {
         description="وضعیت امروز تأمین، موجودی و حمل، و هشدارهایی که اقدام می‌خواهند"
         meta={
           <span className="ov-meta">
-            {/* RTL: first is on the right, so the summary sits to the right of «آخرین محاسبه» */}
-            <DailySummary />
             <span className="ov-computed">
               <Clock size={14} aria-hidden="true" />
               <span>آخرین محاسبه</span>

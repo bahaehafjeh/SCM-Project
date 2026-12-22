@@ -109,7 +109,7 @@ button {
 /* Portaled tooltips, dropdowns, popovers & dialogs: always above every card, sticky bar, map overlay & scroll area */
 body > .floating-portal-wrap {
   position: fixed !important;
-  z-index: 9999;
+  z-index: 10100;
   pointer-events: none;
 }
 body > .floating-portal-wrap.is-interactive {

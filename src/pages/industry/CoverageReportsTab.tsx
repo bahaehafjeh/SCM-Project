@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, MoreHorizontal, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Panel } from '../../components/overview/Panel'
 import type { CoverageModel } from '../../lib/industry/coverage'
 import { buildCoverageReportsModel } from '../../lib/industry/coverageReports'
@@ -1350,12 +1350,14 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                     <button
                       type="button"
                       className="ind-cov-morebtn"
+                      aria-label="جزئیات"
+                      title="جزئیات"
                       onClick={(e) => {
                         chkModalTriggerRef.current = e.currentTarget
                         setActiveCheckRow(r)
                       }}
                     >
-                      جزئیات
+                      <MoreHorizontal size={16} aria-hidden="true" />
                     </button>
                   </td>
                 </tr>

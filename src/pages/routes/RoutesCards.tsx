@@ -11,7 +11,6 @@ import {
   MapPin,
   Route,
   Table,
-  TrendingDown,
   TrendingUp,
   X,
 } from 'lucide-react'
@@ -139,7 +138,7 @@ function ExposureTag({ level }: { level: Level }) {
   return (
     <span className={`routes-risk-tag ${cls}`}>
       {level === 'high' && <AlertTriangle size={12} aria-hidden="true" />}
-      ریسک مواجهه {LEVEL_LABEL[level]}
+      {LEVEL_LABEL[level]}
     </span>
   )
 }
@@ -313,8 +312,8 @@ function HeroInsightsDropdown({
         <div className="routes-insights-body">
           {iran && big && big.share > 60 && (
             <div className="routes-alert-box">
-              <span className="rinsights__icon is-info" aria-hidden="true">
-                <AlertTriangle size={14} />
+              <span className="rinsights__icon" aria-hidden="true">
+                <Info size={14} />
               </span>
               <span className="routes-alert-box__text">
                 {pct(big.share)} واردات دریایی به بنادر ایران از {big.cp.short === 'هرمز' ? 'تنگهٔ هرمز' : big.cp.name} می‌گذرد.
@@ -326,8 +325,8 @@ function HeroInsightsDropdown({
             <ul className="routes-insight-list">
               {notes.map((n) => (
                 <li key={n.kind} className="routes-insight-item">
-                  <span className={`rinsights__icon is-${n.tone}`} aria-hidden="true">
-                    {n.tone === 'up' ? <TrendingUp size={14} /> : n.tone === 'down' ? <TrendingDown size={14} /> : <Info size={14} />}
+                  <span className="rinsights__icon" aria-hidden="true">
+                    <Info size={14} />
                   </span>
                   <div className="routes-insight-item__body">
                     <strong>{n.main}</strong>
@@ -610,7 +609,7 @@ function ChokepointSideStack({
               {remainingRoutes > 0 && (
                 <button type="button" className="routes-more-table-btn" onClick={onTable}>
                   <Table size={13} aria-hidden="true" />
-                  <span>مشاهده {fa(remainingRoutes)} مسیر دیگر در جدول</span>
+                  <span>مشاهده در جدول</span>
                   <ChevronLeft size={13} aria-hidden="true" />
                 </button>
               )}
@@ -769,7 +768,6 @@ function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
               <h2 className="routes-hero-title">{cp.name}</h2>
               <ChokepointSpecsButton tradesN={tradesN} />
             </div>
-            <ExposureTag level={d.level} />
           </div>
         </div>
 
@@ -794,9 +792,12 @@ function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
 
           <div className="trends-kpi-tile">
             <span className="trends-kpi-tile__label">امتیاز مواجهه</span>
-            <strong className="trends-kpi-tile__val routes-kpi-val--sm">
-              {fa(d.score)} <span className="routes-kpi-inline-unit">از ۱۰۰</span>
-            </strong>
+            <div className="routes-kpi-score-row">
+              <strong className="trends-kpi-tile__val routes-kpi-val--sm">
+                {fa(d.score)} <span className="routes-kpi-inline-unit">از ۱۰۰</span>
+              </strong>
+              <ExposureTag level={d.level} />
+            </div>
           </div>
 
           <div className="trends-kpi-tile">
@@ -1056,7 +1057,7 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
           <div className="routes-hero-countries" aria-label={`مبدأ ${r.from.name} (${originName})، مقصد ${r.to.name} (${destName})`}>
             <div className="routes-hero-country routes-hero-country--origin">
               <span className="routes-hero-country__meta">
-                <CircleDot size={13} aria-hidden="true" />
+                <CircleDot size={13} strokeWidth={1.9} aria-hidden="true" />
                 <span className="routes-hero-country__tag">مبدأ</span>
                 <span className="routes-hero-country__arrow" aria-hidden="true">←</span>
                 <span className="routes-hero-country__name">{originName}</span>
@@ -1068,7 +1069,7 @@ function buildRouteCards(p: PanelProps, r: TradeRoute, cp?: Chokepoint) {
             <span className="routes-hero-countries__divider" aria-hidden="true" />
             <div className="routes-hero-country routes-hero-country--dest">
               <span className="routes-hero-country__meta">
-                <MapPin size={13} aria-hidden="true" />
+                <MapPin size={13} strokeWidth={1.9} aria-hidden="true" />
                 <span className="routes-hero-country__tag">مقصد</span>
                 <span className="routes-hero-country__arrow" aria-hidden="true">←</span>
                 <span className="routes-hero-country__name">{destName}</span>
