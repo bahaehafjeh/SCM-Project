@@ -189,7 +189,7 @@
   padding: var(--space-14, 14px);
   border: 1px solid var(--color-unofficial-border-1);
   border-radius: var(--rounded-xl);
-  background: var(--color-popover, var(--color-card));
+  background: var(--color-card);
   box-shadow: var(--shadow-lg);
 }
 .amore__grid {

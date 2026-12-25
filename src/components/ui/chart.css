@@ -22,6 +22,12 @@
 }
 .chart .recharts-tooltip-cursor {
   stroke: var(--color-border);
+  transition: opacity 220ms var(--ext-ease), fill-opacity 220ms var(--ext-ease);
+}
+.chart .recharts-tooltip-wrapper {
+  z-index: 38;
+  pointer-events: none;
+  transition: transform 240ms var(--ext-ease), opacity 220ms var(--ext-ease);
 }
 .chart :focus {
   outline: none;
@@ -43,7 +49,7 @@
   font-family: var(--font-sans);
   font-size: 11.5px;
   line-height: 1.45;
-  animation: tb-pop 140ms var(--ext-ease);
+  animation: tb-pop 280ms var(--ext-ease);
 }
 .chart-tip__label {
   margin: 0;

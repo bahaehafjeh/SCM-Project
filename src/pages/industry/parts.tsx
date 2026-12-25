@@ -32,7 +32,8 @@ export function Card({
   subtitle,
   guide,
   actions,
-  emptyText: rangeEmpty = 'برای این بازه داده‌ای ثبت نشده است',
+  emptyText: rangeEmpty = 'داده‌ای در این بازه زمانی نیست',
+  emptyHint: rangeHint = 'بازه زمانی دیگری انتخاب کنید تا روند و جزئیات نمایش داده شوند.',
   className,
   children,
 }: {
@@ -43,6 +44,7 @@ export function Card({
   guide?: ReactNode
   actions?: ReactNode
   emptyText?: string
+  emptyHint?: string
   className?: string
   children: ReactNode
 }) {
@@ -53,7 +55,9 @@ export function Card({
       guide={guide}
       actions={actions}
       state={state}
-      emptyText={ctx.noSymbolData ? 'برای این نماد داده‌ای ثبت نشده است' : rangeEmpty}
+      emptyVariant={ctx.noSymbolData ? 'symbol' : 'range'}
+      emptyText={ctx.noSymbolData ? 'گزارشی برای این نماد ثبت نشده' : rangeEmpty}
+      emptyHint={ctx.noSymbolData ? 'پس از انتشار یا بارگذاری داده‌های این نماد در کدال، آمار اینجا نمایش داده می‌شود.' : rangeHint}
       onRetry={ctx.onRetry}
       className={`ind-card ${className ?? ''}`}
       emptyAction={

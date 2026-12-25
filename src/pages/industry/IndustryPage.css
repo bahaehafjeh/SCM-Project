@@ -183,11 +183,12 @@
   align-items: center;
   justify-content: space-between;
 }
-/* Header controls: the system select at the height of the switches beside other titles */
+/* Header controls: match the standard card/chart select size */
 .ind-card .ov-panel__actions .ds-select__trigger {
-  min-width: 0;
+  min-width: 180px;
+  max-width: 100%;
   height: 32px;
-  padding-inline: var(--s10);
+  padding-inline: var(--space-12);
   border-radius: var(--rounded-lg);
   font-size: var(--type-paragraph-mini-size);
 }
@@ -233,24 +234,13 @@
     flex-wrap: wrap;
   }
 }
-/* Up to a 1440px screen the fields share the free width smoothly in one row */
-.ind-field--sym {
-  flex: 1 1 150px;
-  max-width: 280px;
-}
-.ind-field-wrap--pre {
-  flex: 1 1 140px;
-  max-width: 260px;
-}
-.ind-field-wrap--rng {
-  flex: 1.25 1 160px;
-  max-width: 280px;
-}
-/* Fields shrink (their value cut with «…») before the row wraps; each stays at least 120px */
+/* Up to 1920px fields scale proportionally down from 260px max-width */
 .ind-field--sym,
 .ind-field-wrap--pre,
 .ind-field-wrap--rng {
+  flex: 1 1 120px;
   min-width: 120px;
+  max-width: clamp(148px, 13.5417vw, 260px);
 }
 .ind-filter__row .ind-field {
   width: 100%;
@@ -505,7 +495,7 @@ button.ind-field:focus-visible {
   inset-inline-start: 0;
   z-index: 60;
   display: none;
-  gap: var(--space-10, 10px);
+  gap: 10px;
   width: min(300px, calc(100vw - 32px));
   padding: var(--space-14, 14px) var(--space-16);
   border: 1px solid var(--color-unofficial-border-1, var(--color-border));
@@ -530,7 +520,8 @@ button.ind-field:focus-visible {
   display: grid;
 }
 .ind-symfacts__title {
-  margin-block-end: var(--space-8);
+  display: block;
+  margin: 0;
   padding-block-end: var(--space-8);
   border-block-end: 1px solid var(--color-unofficial-border-1);
   font-size: var(--type-paragraph-small-size);
@@ -603,6 +594,7 @@ button.ind-field:focus-visible {
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  transition: background-color 220ms var(--ext-ease), border-color 220ms var(--ext-ease), color 220ms var(--ext-ease);
 }
 .ind-chip:hover:not(:disabled):not(.is-on) {
   background: var(--color-muted);
@@ -670,15 +662,22 @@ button.ind-field:focus-visible {
 .ind-year button {
   display: grid;
   place-items: center;
+  flex: none;
   width: 24px;
   height: 24px;
+  padding: 0;
   border: 0;
   border-radius: var(--rounded-md);
   background: transparent;
   box-shadow: none;
   color: var(--color-unofficial-foreground-alt);
+  line-height: 0;
   cursor: pointer;
   transition: background-color 130ms var(--ext-ease), color 130ms var(--ext-ease);
+}
+.ind-year button svg {
+  display: block;
+  flex: none;
 }
 .ind-year button:hover:not(:disabled) {
   background: var(--color-card);
@@ -858,13 +857,13 @@ button.ind-field:focus-visible {
 }
 .ind-chart {
   position: relative;
-  z-index: 4;
   direction: ltr;
   margin-block-start: var(--space-8);
 }
 .ind-page .recharts-tooltip-wrapper {
-  z-index: 95 !important;
+  z-index: 38 !important;
   pointer-events: none;
+  transition: transform 240ms var(--ext-ease), opacity 220ms var(--ext-ease);
 }
 .ind-chart .recharts-cartesian-grid line {
   stroke: var(--color-unofficial-border-1, var(--color-border));
@@ -1372,22 +1371,55 @@ button.ind-field:focus-visible {
   inset-inline-end: 0;
   z-index: 25;
   display: grid;
-  gap: var(--space-12);
-  width: min(420px, calc(100vw - 32px));
+  gap: var(--space-14, 14px);
+  width: min(460px, calc(100vw - 32px));
   padding: var(--space-16);
   border: 1px solid var(--color-border);
   border-radius: var(--rounded-xl);
   background: var(--color-card);
   box-shadow: var(--shadow-lg);
+  transform-origin: top;
+  animation: ds-pop 240ms var(--ext-ease);
+}
+.ind-pop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
 }
 .ind-pop__title {
   margin: 0;
-  font-size: var(--type-paragraph-mini-size);
+  color: var(--color-foreground);
+  font-size: var(--type-paragraph-small-size);
   font-weight: 600;
+}
+.ind-pop__span {
+  color: var(--color-muted-foreground);
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 .ind-pop__foot {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10, 10px);
+  padding-block-start: var(--space-12);
+  border-block-start: 1px solid var(--color-unofficial-border-1);
+}
+.ind-pop__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--color-muted-foreground);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.ind-pop__actions {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-8);
+  margin-inline-start: auto;
 }
 .ind-defs {
   display: grid;
@@ -1477,6 +1509,11 @@ button.ind-field:focus-visible {
 }
 .ind-tree__row--head > :not(:first-child) {
   text-align: start;
+}
+.ind-tree__th-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 /* The breakdown table reads from the right too */
 .ind-tree .ind-num {
@@ -1749,6 +1786,25 @@ button.ind-field:focus-visible {
   align-items: center;
   gap: var(--space-8);
 }
+.ind-year-trigger {
+  justify-content: flex-start;
+  min-width: 180px;
+  max-width: 100%;
+  height: 32px;
+  padding-inline: var(--space-12);
+  gap: var(--space-8);
+  border-radius: var(--rounded-lg);
+  font-size: var(--type-paragraph-mini-size);
+}
+.ind-year-trigger__chev {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--color-muted-foreground);
+  transition: transform 220ms var(--ext-ease);
+}
+.ind-year-trigger.is-open .ind-year-trigger__chev {
+  transform: rotate(180deg);
+}
 .ind-btn.is-open {
   border-color: var(--brand-shades-600);
 }
@@ -1777,10 +1833,13 @@ button.ind-field:focus-visible {
 }
 .ind-empty {
   margin: var(--space-12) 0 0;
-  padding: 36px 0;
-  border: 1px dashed var(--color-border);
+  padding: var(--space-32) var(--space-16);
+  border: 0;
   border-radius: var(--rounded-xl);
+  background: color-mix(in srgb, var(--color-unofficial-accent-0, var(--color-muted)) 58%, transparent);
   color: var(--color-muted-foreground);
+  font-size: var(--type-paragraph-small-size);
+  line-height: 1.6;
   text-align: center;
 }
 .ind-pg {
@@ -2129,12 +2188,12 @@ button.ind-field:focus-visible {
   max-height: 320px;
   overflow-y: auto;
 }
-/* From 1440px on fields stay capped at 300px without leaving an awkward gap */
-@media (min-width: 1440px) {
+/* From 1920px on fields stay capped at 260px to match ProductComparePage */
+@media (min-width: 1920px) {
   .ind-filter__row > .ind-field--sym,
   .ind-filter__row > .ind-field-wrap--pre,
   .ind-filter__row > .ind-field-wrap--rng {
-    max-width: 300px;
+    max-width: 260px;
   }
 }
 
@@ -2149,7 +2208,8 @@ button.ind-field:focus-visible {
 .ind-ypop {
   position: absolute;
   inset-block-start: var(--space-8);
-  z-index: 20;
+  z-index: 36;
+  direction: rtl;
   padding: var(--space-16);
   border: 1px solid var(--color-unofficial-border-1, var(--color-border));
   border-radius: var(--rounded-xl);
@@ -2169,17 +2229,26 @@ button.ind-field:focus-visible {
 .ind-ypop__close {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: 0;
   border-radius: var(--rounded-md);
-  background: none;
+  background: transparent;
   color: var(--color-muted-foreground);
   cursor: pointer;
+  transition:
+    background-color 220ms var(--ext-ease),
+    color 220ms var(--ext-ease);
 }
 .ind-ypop__close:hover {
   background: var(--color-muted);
   color: var(--color-foreground);
+}
+.ind-ypop__close:focus-visible {
+  outline: 2px solid var(--ext-focus-ring);
+  outline-offset: 1px;
 }
 .ind-ypop__chart {
   direction: ltr;
@@ -2315,18 +2384,37 @@ button.ind-field:focus-visible {
   background: currentColor;
 }
 
-/* Comparison months: two pickers side by side, the same width */
+/* Comparison months: two pickers side by side at the standard card select size */
 .ind-pop__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-8);
+  gap: var(--space-12);
+}
+.ind-pop__field {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.ind-pop__field-label {
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
 }
 .ind-pop__pair .ds-select__trigger {
   width: 100%;
-  min-width: 0;
+  min-width: 180px;
   height: 32px;
-  padding-inline: var(--s10);
+  padding-inline: var(--space-12);
+  gap: var(--space-8);
   font-size: var(--type-paragraph-mini-size);
+}
+@media (max-width: 480px) {
+  .ind-pop__pair {
+    grid-template-columns: 1fr;
+  }
+  .ind-pop__pair .ds-select__trigger {
+    min-width: 0;
+  }
 }
 /* The breakdown's month button: roomier */
 /* The breakdown's month button: even padding all round, the two months joined by a short rule */
@@ -2480,7 +2568,6 @@ button.ind-field:focus-visible {
 /* Dual-zone stacked charts (positive upper + dedicated negative lower) */
 .ind-ms-split {
   position: relative;
-  z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -2861,7 +2948,7 @@ button.ind-field:focus-visible {
 }
 .ind-ps-tip {
   position: absolute;
-  z-index: 25;
+  z-index: 38;
   pointer-events: none;
 }
 .ind-ps-legend {
@@ -2935,11 +3022,17 @@ button.ind-field:focus-visible {
   background: transparent;
   color: var(--color-muted-foreground);
   cursor: pointer;
-  transition: background-color 150ms var(--ext-ease), color 150ms var(--ext-ease);
+  transition:
+    background-color 220ms var(--ext-ease),
+    color 220ms var(--ext-ease);
 }
 .ind-dq-close:hover {
   background: var(--color-muted);
   color: var(--color-foreground);
+}
+.ind-dq-close:focus-visible {
+  outline: 2px solid var(--ext-focus-ring);
+  outline-offset: 1px;
 }
 .ind-dq-drawer__body {
   flex: 1;
@@ -5438,6 +5531,7 @@ button.ind-field:focus-visible {
 }
 .ind-cov-mxblock__head h4 {
   margin: 0;
+  color: var(--ext-primary-strong);
   font-size: var(--type-paragraph-mini-size);
   font-weight: var(--type-paragraph-semibold-weight);
 }
@@ -5618,7 +5712,9 @@ button.ind-field:focus-visible {
   background: transparent;
   color: var(--color-muted-foreground);
   cursor: pointer;
-  transition: background-color 140ms var(--ext-ease), color 140ms var(--ext-ease);
+  transition:
+    background-color 220ms var(--ext-ease),
+    color 220ms var(--ext-ease);
 }
 .ind-cov-mxcard__close:hover {
   background: var(--color-muted);
@@ -5629,12 +5725,18 @@ button.ind-field:focus-visible {
   outline-offset: 1px;
 }
 .ind-cov-mxcard__status {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: var(--space-12);
   font-size: 12.5px;
   font-weight: var(--type-paragraph-medium-weight);
   line-height: 1.4;
+}
+.ind-cov-mxcard__status-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .ind-cov-mxcard__desc {
   margin: 0;
@@ -5964,14 +6066,17 @@ button.ind-field:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
+  gap: 5px;
   height: 28px;
-  padding: 0;
+  padding: 0 var(--space-8);
   border: 0;
   border-radius: var(--rounded-md);
   background: transparent;
   color: var(--ext-primary-strong);
   font: inherit;
+  font-size: var(--type-paragraph-mini-size);
+  font-weight: var(--type-paragraph-medium-weight);
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms var(--ext-ease), opacity 140ms var(--ext-ease);
 }
@@ -6487,12 +6592,16 @@ button.ind-field:focus-visible {
   color: var(--color-muted-foreground);
   cursor: pointer;
   transition:
-    background-color 140ms var(--ext-ease),
-    color 140ms var(--ext-ease);
+    background-color 220ms var(--ext-ease),
+    color 220ms var(--ext-ease);
 }
 .ind-cov-fpop__close:hover {
   background: var(--color-muted);
   color: var(--color-foreground);
+}
+.ind-cov-fpop__close:focus-visible {
+  outline: 2px solid var(--ext-focus-ring);
+  outline-offset: 1px;
 }
 .ind-cov-fpop__grid {
   display: grid;
@@ -6793,7 +6902,7 @@ button.ind-field:focus-visible {
   padding: var(--space-16);
   border: 1px solid var(--color-border);
   border-radius: var(--rounded-lg);
-  background: var(--color-popover, var(--color-card));
+  background: var(--color-card);
   box-shadow: 0 12px 28px -8px rgb(15 23 42 / 0.18);
   color: var(--color-foreground);
   font-size: 11.5px;

@@ -170,11 +170,10 @@ function performanceMapStyle(view: '2d' | '3d'): StyleSpecification {
         paint: { 'line-color': '#cbd5e1', 'line-width': 0.6 },
       },
       {
-        id: 'countries-selected',
+        id: 'coast',
         type: 'line',
-        source: 'countries',
-        filter: ['==', ['get', 'iso'], ''],
-        paint: { 'line-color': '#912400', 'line-width': 2.2 },
+        source: 'land',
+        paint: { 'line-color': '#b7c7d6', 'line-width': 0.65 },
       },
       {
         id: 'countries-partner-hover',
@@ -184,10 +183,11 @@ function performanceMapStyle(view: '2d' | '3d'): StyleSpecification {
         paint: { 'line-color': '#1d3173', 'line-width': 1.8 },
       },
       {
-        id: 'coast',
+        id: 'countries-selected',
         type: 'line',
-        source: 'land',
-        paint: { 'line-color': '#b7c7d6', 'line-width': 0.65 },
+        source: 'countries',
+        filter: ['==', ['get', 'iso'], ''],
+        paint: { 'line-color': '#912400', 'line-width': 2.2 },
       },
     ],
   }
@@ -217,7 +217,7 @@ export function PerformanceMap({
   visiblePartners: CountrySummary['partners']
   hoverPartner: string | null
   onHoverPartner: (iso3: string | null) => void
-  onSelectCountry: (iso3: string) => void
+  onSelectCountry: (iso3: string, switchFlow?: boolean) => void
   side?: ReactNode
   trendCard?: ReactNode
   scatterCard?: ReactNode
@@ -424,39 +424,69 @@ export function PerformanceMap({
     else m.fitBounds(WORLD_BOUNDS, { padding: getPad(), duration: 600 })
   }
 
+  const resolveCountryIso = (e: MapLayerMouseEvent): { iso: string; name?: string } | null => {
+    const score = (iso: string) => {
+      if (!iso) return 0
+      if (iso === country.iso3) return 3
+      if (partnerMap[iso]) return 4
+      if (byIso[iso]) return 2
+      return 0
+    }
+    const pickBest = (feats: readonly { properties?: Record<string, unknown> | null }[]) => {
+      let best: { iso: string; name?: string; s: number } | null = null
+      for (const f of feats) {
+        const iso = String((f.properties as { iso?: string } | null)?.iso ?? '')
+        const s = score(iso)
+        if (s > 0 && (!best || s > best.s)) {
+          best = { iso, name: (f.properties as { name?: string } | null)?.name, s }
+        }
+      }
+      return best ? { iso: best.iso, name: best.name } : null
+    }
+    const direct = e.features ? pickBest(e.features) : null
+    if (direct) return direct
+    const m = mapRef.current?.getMap()
+    if (!m || !m.getLayer('countries-fill')) return null
+    const pad = 4
+    const hits = m.queryRenderedFeatures(
+      [
+        [e.point.x - pad, e.point.y - pad],
+        [e.point.x + pad, e.point.y + pad],
+      ],
+      { layers: ['countries-fill'] },
+    )
+    return pickBest(hits)
+  }
+
   const onMove = (e: MapLayerMouseEvent) => {
-    const feat = e.features?.[0]
-    if (!feat) {
+    const resolved = resolveCountryIso(e)
+    if (!resolved) {
       setHoverTip(null)
       onHoverPartner(null)
       return
     }
-    const iso = String((feat.properties as { iso?: string })?.iso ?? '')
-    if (!iso) {
-      setHoverTip(null)
-      onHoverPartner(null)
-      return
-    }
-    const partner = partnerMap[iso]
-    const isFocus = iso === country.iso3
-    const globalSummary = byIso[iso]
+    const partner = partnerMap[resolved.iso]
+    const isFocus = resolved.iso === country.iso3
+    const globalSummary = byIso[resolved.iso]
     if (!isFocus && !partner && !globalSummary) {
       setHoverTip(null)
       onHoverPartner(null)
       return
     }
-    const faName = partner?.nameFa ?? globalSummary?.nameFa ?? COUNTRY_META[iso] ?? String((feat.properties as { name?: string })?.name ?? iso)
-    onHoverPartner(partner ? iso : null)
-    setHoverTip({ x: e.point.x, y: e.point.y, iso, name: faName, isFocus, partner, globalSummary })
+    const faName =
+      partner?.nameFa ?? globalSummary?.nameFa ?? COUNTRY_META[resolved.iso] ?? String(resolved.name ?? resolved.iso)
+    onHoverPartner(partner ? resolved.iso : null)
+    setHoverTip({ x: e.point.x, y: e.point.y, iso: resolved.iso, name: faName, isFocus, partner, globalSummary })
   }
 
   const onClick = (e: MapLayerMouseEvent) => {
     setLegendOpen(false)
-    const feat = e.features?.[0]
-    if (!feat) return
-    const iso = String((feat.properties as { iso?: string })?.iso ?? '')
-    if (iso && iso !== country.iso3 && byIso[iso]) {
-      onSelectCountry(iso)
+    const resolved = resolveCountryIso(e)
+    if (!resolved || resolved.iso === country.iso3) return
+    if (byIso[resolved.iso]) {
+      onSelectCountry(resolved.iso)
+    } else if (partnerMap[resolved.iso]) {
+      onSelectCountry(resolved.iso, true)
     }
   }
 

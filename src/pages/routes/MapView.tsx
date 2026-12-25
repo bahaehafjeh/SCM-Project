@@ -1187,13 +1187,15 @@ export function MapView(p: MapViewProps) {
       {hover && hoveredRoute && !cpTip && (
         <CursorTooltipPortal x={hover.x} y={hover.y} className="routes-page routes-page--glass">
           <div className="rtip chart-tip" role="tooltip">
-            <p className="chart-tip__label">
-              {hoveredRoute.from.name.replace(/^بندر\s/, '')} ← {hoveredRoute.to.name.replace(/^بندر\s/, '')}
-            </p>
-            <p className="rtip__route-sub">
-              از {COUNTRY_FA[hoveredRoute.originCountry] ?? hoveredRoute.originCountry} به{' '}
-              {COUNTRY_FA[hoveredRoute.destCountry] ?? hoveredRoute.destCountry}
-            </p>
+            <div className="rtip__head">
+              <p className="chart-tip__label">
+                {hoveredRoute.from.name.replace(/^بندر\s/, '')} ← {hoveredRoute.to.name.replace(/^بندر\s/, '')}
+              </p>
+              <p className="rtip__route-sub">
+                از {COUNTRY_FA[hoveredRoute.originCountry] ?? hoveredRoute.originCountry} به{' '}
+                {COUNTRY_FA[hoveredRoute.destCountry] ?? hoveredRoute.destCountry}
+              </p>
+            </div>
             <ul className="chart-tip__list">
               <li>
                 <span className="chart-tip__name">{metric === 'weight' ? 'حجم مسیر' : 'ارزش مسیر'}</span>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { AlertTriangle, Download, Search, ShieldCheck } from 'lucide-react'
 import { CHOKEPOINTS, COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, chokepointById } from '../../data/routes'
 import type { TradeRoute } from '../../data/routes'
 import { LEVEL_LABEL, cpMonthly, cpRoutesCount, cpTrades, cpValue, dependencyOf, filterRoutes, keptGoods, routePeriodScale, routeValue, shareOf } from '../../lib/routes/metrics'
@@ -43,7 +43,16 @@ export function tableOf(
               { text: `${fa1(shareOf(c, f))}٪`, sort: shareOf(c, f) },
               { text: fa(trades), sort: trades },
               { text: fa(rCount), sort: rCount },
-              { text: `${LEVEL_LABEL[d.level]} ${fa(d.score)}`, sort: d.score, node: <span className={`rchip rchip--${d.level}`}>{`${LEVEL_LABEL[d.level]} · ${fa(d.score)}`}</span> },
+              {
+                text: `${LEVEL_LABEL[d.level]} ${fa(d.score)}`,
+                sort: d.score,
+                node: (
+                  <span className={`rchip rchip--${d.level}`}>
+                    {d.level === 'low' ? <ShieldCheck size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />}
+                    {`${LEVEL_LABEL[d.level]} · ${fa(d.score)}`}
+                  </span>
+                ),
+              },
               { text: monthly.map((x) => x.toFixed(1)).join(' '), sort: monthly[MONTHS.length - 2], node: <Spark values={monthly} /> },
             ],
           }
@@ -166,39 +175,22 @@ function Spark({ values }: { values: number[] }) {
   )
 }
 
-const TABS: { key: TableTab; label: (f: Filters) => string }[] = [
-  { key: 'cps', label: (f) => `گلوگاه‌ها (${fa(CHOKEPOINTS.filter((c) => cpValue(c, f) > 0).length)})` },
-  { key: 'routes', label: (f) => `مسیرها (${fa(filterRoutes(f).length)})` },
-  { key: 'countries', label: () => 'کشورها' },
-  { key: 'goods', label: () => 'کالاها' },
-]
-
 /**
- * The table view (routes-map-prompt §11): the map's full equivalent for screen readers. Sorting by a
- * header, search, 25 rows a page, and a CSV of exactly this view. A row selects; the view stays.
+ * The routes-only table rendered inside the modal (or inline fallback when WebGL is unavailable).
+ * Sorting by header, search, paging, and CSV export of the current view.
  */
 export function RoutesTable({
   f,
-  tab,
-  onTab,
-  onCp,
   onRoute,
-  onCountry,
-  onGood,
 }: {
   f: Filters
-  tab: TableTab
-  onTab: (t: TableTab) => void
-  onCp: (id: string) => void
   onRoute: (id: string) => void
-  onCountry?: (iso: string, role: 'origin' | 'dest') => void
-  onGood?: (slug: string) => void
 }) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null)
   const [page, setPage] = useState(0)
-  const [pageSize, setPageSize] = useState<10 | 25 | 50>(25)
-  const t = useMemo(() => tableOf(tab, f, { cp: onCp, route: onRoute, country: onCountry, good: onGood }), [tab, f, onCp, onRoute, onCountry, onGood])
+  const pageSize = 10
+  const t = useMemo(() => tableOf('routes', f, { cp: () => {}, route: onRoute }), [f, onRoute])
   const rows = useMemo(() => {
     const w = q.trim()
     const filtered = w ? t.rows.filter((r) => r.cells.some((c) => c.text.includes(w))) : t.rows
@@ -212,31 +204,19 @@ export function RoutesTable({
   const pages = Math.max(1, Math.ceil(rows.length / pageSize))
   const safePage = Math.min(page, pages - 1)
   const shown = rows.slice(safePage * pageSize, safePage * pageSize + pageSize)
-  const onKey = (e: KeyboardEvent) => {
-    const i = TABS.findIndex((x) => x.key === tab)
-    const to = e.key === 'ArrowLeft' ? i + 1 : e.key === 'ArrowRight' ? i - 1 : null
-    if (to === null) return
-    e.preventDefault()
-    onTab(TABS[(to + TABS.length) % TABS.length].key)
-  }
   return (
     <div className="rtable">
       <div className="rtable__bar">
-        <div className="rtabs" role="tablist" aria-label="جدول" onKeyDown={onKey}>
-          {TABS.map((x) => (
-            <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} tabIndex={tab === x.key ? 0 : -1} onClick={() => (onTab(x.key), setPage(0), setSort(null))}>
-              {x.label(f)}
-            </button>
-          ))}
-        </div>
         <label className="rsearch">
           <Search size={14} aria-hidden="true" />
-          <input value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} placeholder="جستجو…" aria-label="جستجو در جدول" />
+          <input value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} placeholder="جستجو در مسیرها…" aria-label="جستجو در جدول مسیرها" />
         </label>
-        <button type="button" className="abtn abtn--secondary abtn--sm" onClick={() => downloadCsv(tab, f)}>
-          <Download size={14} aria-hidden="true" />
-          CSV
-        </button>
+        <div className="rtable__tools">
+          <button type="button" className="rtable-csv" onClick={() => downloadCsv('routes', f)}>
+            <Download size={14} aria-hidden="true" />
+            دریافت CSV
+          </button>
+        </div>
       </div>
       <div className="rtable__scroll">
         <table>
@@ -247,7 +227,6 @@ export function RoutesTable({
                 <th key={c} scope="col" aria-sort={sort?.col === i ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
                   <button type="button" onClick={() => setSort(sort?.col === i ? { col: i, dir: sort.dir === 1 ? -1 : 1 } : { col: i, dir: -1 })}>
                     {c}
-                    {sort?.col === i && (sort.dir === 1 ? <ArrowUp size={12} aria-hidden="true" /> : <ArrowDown size={12} aria-hidden="true" />)}
                   </button>
                 </th>
               ))}
@@ -257,7 +236,7 @@ export function RoutesTable({
             {shown.map((r) => (
               <tr key={r.key} className={r.onPick ? 'is-pick' : ''} onClick={r.onPick} tabIndex={r.onPick ? 0 : undefined} onKeyDown={(e) => r.onPick && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), r.onPick())}>
                 {r.cells.map((c, i) =>
-                  (i === 1 && tab === 'cps') || (i === 0 && tab !== 'cps') ? (
+                  i === 0 ? (
                     <th key={i} scope="row">
                       {c.node ?? c.text}
                     </th>
@@ -269,24 +248,18 @@ export function RoutesTable({
             ))}
           </tbody>
         </table>
-        {!shown.length && <p className="rlimit">ردیفی با این جستجو نیست.</p>}
+        {!shown.length && <p className="rlimit">مسیری با این جستجو پیدا نشد.</p>}
       </div>
       <TablePager
         page={safePage + 1}
         pages={pages}
         size={pageSize}
-        sizes={[10, 25, 50] as const}
-        unitLabel="ردیف / صفحه"
+        hideSizeSelect
+        totalLabel={<span className="n">{fa(rows.length)} مسیر</span>}
         disabled={rows.length === 0}
         onPage={(p) => setPage(p - 1)}
-        onSize={(n) => {
-          setPageSize(n)
-          setPage(0)
-        }}
+        onSize={() => {}}
       />
-      <div className="rtable__foot">
-        <span>سهم = ارزش عبوری ÷ ارزش مسیردار؛ جمع ستون ۱۰۰ نمی‌شود.</span>
-      </div>
     </div>
   )
 }

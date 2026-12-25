@@ -18,6 +18,13 @@
 .ind-pg b {
   color: var(--color-foreground);
 }
+.ind-pg__sep {
+  opacity: 0.55;
+}
+.ind-pg__total {
+  color: var(--color-muted-foreground);
+  white-space: nowrap;
+}
 .ind-pg__nums {
   display: flex;
   align-items: center;

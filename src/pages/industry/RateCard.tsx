@@ -107,7 +107,7 @@ export function RateCard({ ctx }: { ctx: CardCtx }) {
                     <span className="ind-legend__line" style={{ background: p.color }} aria-hidden="true" />
                     به نرخ دلار بازار
                   </li>
-                  <li title="برای نرخ ارز خرید مواد شرکت هنوز داده‌ای ثبت نشده است">
+                  <li title="نرخ ارز خرید مواد اولیه شرکت ثبت نشده است.">
                     <span className="ind-legend__line" style={{ background: COMPANY_FX }} aria-hidden="true" />
                     به نرخ ارز خرید مواد شرکت
                     <span className="ind-muted">(بدون داده)</span>

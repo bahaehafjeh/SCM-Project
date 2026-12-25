@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { formatNumber } from '../../lib/format'
 import './TablePager.css'
@@ -21,6 +22,8 @@ export function TablePager<S extends number = PageSize>({
   size,
   sizes,
   unitLabel,
+  totalLabel,
+  hideSizeSelect = false,
   disabled,
   onPage,
   onSize,
@@ -30,6 +33,8 @@ export function TablePager<S extends number = PageSize>({
   size: S
   sizes?: readonly S[]
   unitLabel?: string
+  totalLabel?: ReactNode
+  hideSizeSelect?: boolean
   disabled: boolean
   onPage: (p: number) => void
   onSize: (s: S) => void
@@ -64,39 +69,47 @@ export function TablePager<S extends number = PageSize>({
         <span>
           صفحه <b className="n">{formatNumber(page)}</b> از <b className="n">{formatNumber(pages)}</b>
         </span>
-        <div ref={menuRef} className="ind-pos">
-          <button
-            ref={sizeBtn}
-            type="button"
-            className="ind-btn ind-btn--sm ind-size"
-            aria-haspopup="listbox"
-            aria-expanded={menu}
-            disabled={disabled}
-            onClick={() => setMenu(!menu)}
-          >
-            {sizeText(size)}
-            <ChevronDown size={16} aria-hidden="true" />
-          </button>
-          {menu && (
-            <ul className="ind-menu ind-menu--up" role="listbox" aria-label="تعداد در صفحه">
-              {options.map((s) => (
-                <li key={s} role="option" aria-selected={s === size}>
-                  <button
-                    type="button"
-                    className={s === size ? 'is-on' : ''}
-                    onClick={() => {
-                      onSize(s)
-                      setMenu(false)
-                      sizeBtn.current?.focus()
-                    }}
-                  >
-                    {sizeText(s)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {totalLabel != null && (
+          <>
+            <span className="ind-pg__sep" aria-hidden="true">·</span>
+            <span className="ind-pg__total">{totalLabel}</span>
+          </>
+        )}
+        {!hideSizeSelect && (
+          <div ref={menuRef} className="ind-pos">
+            <button
+              ref={sizeBtn}
+              type="button"
+              className="ind-btn ind-btn--sm ind-size"
+              aria-haspopup="listbox"
+              aria-expanded={menu}
+              disabled={disabled}
+              onClick={() => setMenu(!menu)}
+            >
+              {sizeText(size)}
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+            {menu && (
+              <ul className="ind-menu ind-menu--up" role="listbox" aria-label="تعداد در صفحه">
+                {options.map((s) => (
+                  <li key={s} role="option" aria-selected={s === size}>
+                    <button
+                      type="button"
+                      className={s === size ? 'is-on' : ''}
+                      onClick={() => {
+                        onSize(s)
+                        setMenu(false)
+                        sizeBtn.current?.focus()
+                      }}
+                    >
+                      {sizeText(s)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
       <div className="ind-pg__nums">
         <button

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { MousePointerClick, X } from 'lucide-react'
 import { Select } from '../../components/ui/Select'
-import { fa } from '../../lib/industry/format'
+import { fa, niceTicks } from '../../lib/industry/format'
 import { faDigits, monthOf } from '../../lib/industry/months'
 import { PROD_SALES_PRODUCTS, productionVsSalesRows } from '../../lib/industry/sales'
 import type { ProdSalesRow, SalesSet } from '../../lib/industry/sales'
@@ -10,7 +10,7 @@ import type { CardCtx } from './parts'
 
 const H = 300
 const POP_W = 430
-const POP_H = 190
+const POP_H = 165
 const PAD_X = 20
 const PAD_TOP = 20
 const PAD_BOT = 44
@@ -67,10 +67,12 @@ function ProdSalesSvg({
   width,
   height,
   padX,
+  padLeft,
   padTop,
   padBot,
   hoverSeries,
   byYear = false,
+  drilldown = false,
   selectedYear = null,
   onSelectYear,
   compactLabels = false,
@@ -80,10 +82,12 @@ function ProdSalesSvg({
   width: number
   height: number
   padX: number
+  padLeft?: number
   padTop: number
   padBot: number
   hoverSeries: HoverSeries
   byYear?: boolean
+  drilldown?: boolean
   selectedYear?: number | null
   onSelectYear?: (row: ProdSalesRow, cx: number) => void
   compactLabels?: boolean
@@ -92,15 +96,20 @@ function ProdSalesSvg({
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const clipId = useId().replace(/:/g, '')
 
+  const leftEdge = padLeft ?? padX
+  const rightEdge = width - padX
+  const innerW = Math.max(100, rightEdge - leftEdge)
   const plotH = height - padTop - padBot
   const baseY = padTop + plotH
-  const slotW = rows.length ? (width - padX * 2) / rows.length : 100
-  const barW = Math.min(68, Math.max(18, slotW * 0.56))
-  const maxVal = Math.max(1, ...rows.map((r) => r.production + r.sales))
-  const pxPerUnit = plotH / (maxVal * 1.04)
+  const slotW = rows.length ? innerW / rows.length : 100
+  const barW = drilldown ? Math.min(20, Math.max(10, slotW * 0.56)) : Math.min(68, Math.max(18, slotW * 0.56))
+  const rawMax = Math.max(1, ...rows.map((r) => r.production + r.sales))
+  const yScale = drilldown ? niceTicks(rawMax, 4) : null
+  const axisMax = yScale ? yScale.max : rawMax * 1.04
+  const pxPerUnit = plotH / axisMax
 
   const boxes: BarBox[] = rows.map((row, idx) => {
-    const cx = padX + slotW * (idx + 0.5)
+    const cx = leftEdge + slotW * (idx + 0.5)
     const xL = cx - barW / 2
     const xR = cx + barW / 2
     const total = row.production + row.sales
@@ -113,8 +122,8 @@ function ProdSalesSvg({
   const totalTopPts = boxes.map((b) => ({ xL: b.xL, xR: b.xR, y: b.yTotalTop }))
   const basePts = boxes.map((b) => ({ xL: b.xL, xR: b.xR, y: baseY }))
 
-  const prodRibbonPath = buildBandPath(prodTopPts, basePts)
-  const salesRibbonPath = buildBandPath(totalTopPts, prodTopPts)
+  const prodRibbonPath = drilldown ? '' : buildBandPath(prodTopPts, basePts)
+  const salesRibbonPath = drilldown ? '' : buildBandPath(totalTopPts, prodTopPts)
 
   const colOpacity = (idx: number, series: 'production' | 'sales') => {
     if (hoverSeries && hoverSeries !== series) return 0.22
@@ -125,7 +134,7 @@ function ProdSalesSvg({
   const prodRibbonOpacity = hoverSeries === 'sales' ? 0.25 : 1
   const salesRibbonOpacity = hoverSeries === 'production' ? 0.25 : 1
   const activeBox = hoveredIdx != null ? boxes[hoveredIdx] ?? null : null
-  const showInnerText = barW >= 34
+  const showInnerText = !drilldown && barW >= 34
 
   return (
     <div className="ind-ps-wrap" onMouseLeave={() => setHoveredIdx(null)}>
@@ -136,12 +145,40 @@ function ProdSalesSvg({
           </clipPath>
         </defs>
 
+        {yScale &&
+          yScale.ticks.map((t) => {
+            const y = baseY - t * pxPerUnit
+            return (
+              <g key={t}>
+                {t > 0 && (
+                  <line
+                    x1={leftEdge}
+                    x2={rightEdge}
+                    y1={y}
+                    y2={y}
+                    stroke="var(--color-unofficial-border-1, var(--color-border))"
+                    strokeDasharray="2 4"
+                  />
+                )}
+                <text
+                  x={leftEdge - 8}
+                  y={y + 3.5}
+                  textAnchor="end"
+                  fill="var(--color-muted-foreground)"
+                  fontSize={10}
+                >
+                  {fa(t, 0)}
+                </text>
+              </g>
+            )
+          })}
+
         <g clipPath={`url(#${clipId}-plot)`}>
           {prodRibbonPath && <path d={prodRibbonPath} className="ind-ps-ribbon ind-ps-ribbon--prod" style={{ opacity: prodRibbonOpacity }} />}
           {salesRibbonPath && <path d={salesRibbonPath} className="ind-ps-ribbon ind-ps-ribbon--sales" style={{ opacity: salesRibbonOpacity }} />}
         </g>
 
-        <line x1={padX - 6} x2={width - padX + 6} y1={baseY} y2={baseY} stroke="var(--color-border)" strokeWidth={1} />
+        <line x1={drilldown ? leftEdge : padX - 6} x2={drilldown ? rightEdge : width - padX + 6} y1={baseY} y2={baseY} stroke="var(--color-border)" strokeWidth={1} />
 
         {boxes.map((b) => {
           const { idx, row, cx, xL, yProdTop, yTotalTop } = b
@@ -240,7 +277,11 @@ function ProdSalesSvg({
                 </text>
               )}
 
-              {row.topLabel ? (
+              {drilldown ? (
+                <text x={cx} y={baseY + 18} textAnchor="middle" fill="var(--color-muted-foreground)" fontSize={11}>
+                  {/^\d{4}\/\d{2}$/.test(row.key) ? faDigits(String(monthOf(row.key)).padStart(2, '0')) : row.bottomLabel}
+                </text>
+              ) : row.topLabel ? (
                 <>
                   <text x={cx} y={baseY + 16} textAnchor="middle" fill="var(--color-muted-foreground)" fontSize={compactLabels ? 9.5 : 10.5} fontWeight={500}>
                     {row.topLabel}
@@ -344,21 +385,23 @@ export function ProductionSalesCard({ ctx, sales }: { ctx: CardCtx; sales: Sales
       guide={byYear ? 'مقایسه سالانه مقدار تولید و فروش محصول؛ روی هر سال کلیک کنید تا ماه‌ها باز شوند.' : 'مقایسه ماهانه مقدار تولید و فروش محصول و نسبت فروش به تولید.'}
       actions={<Select label="کالا" value={product} options={PROD_SALES_PRODUCTS} onChange={setProduct} searchPlaceholder="جستجوی کالا..." />}
     >
-      <div ref={wrapRef} className={`ind-ywrap ind-chart ${byYear ? 'is-years' : ''}`}>
-        <ProdSalesSvg
-          rows={rows}
-          width={width}
-          height={H}
-          padX={PAD_X}
-          padTop={PAD_TOP}
-          padBot={PAD_BOT}
-          hoverSeries={hoverSeries}
-          byYear={byYear}
-          selectedYear={open?.year ?? null}
-          compactLabels={!byYear && rows.length > 9}
-          onSelectYear={(row, cx) => setOpen((o) => (o?.year === row.year ? null : { year: row.year, x: cx }))}
-          ariaLabel={`تولید در برابر فروش برای ${product} در ${fa(rows.length)} ${byYear ? 'سال' : 'ماه'}`}
-        />
+      <div ref={wrapRef} className={`ind-ywrap ${byYear ? 'is-years' : ''}`}>
+        <div className="ind-chart">
+          <ProdSalesSvg
+            rows={rows}
+            width={width}
+            height={H}
+            padX={PAD_X}
+            padTop={PAD_TOP}
+            padBot={PAD_BOT}
+            hoverSeries={hoverSeries}
+            byYear={byYear}
+            selectedYear={open?.year ?? null}
+            compactLabels={!byYear && rows.length > 9}
+            onSelectYear={(row, cx) => setOpen((o) => (o?.year === row.year ? null : { year: row.year, x: cx }))}
+            ariaLabel={`تولید در برابر فروش برای ${product} در ${fa(rows.length)} ${byYear ? 'سال' : 'ماه'}`}
+          />
+        </div>
 
         {open && (
           <div className="ind-ypop" role="dialog" aria-label={`ماه‌های سال ${faDigits(String(open.year))}`} style={{ left: popLeft, width: popW }}>
@@ -368,17 +411,21 @@ export function ProductionSalesCard({ ctx, sales }: { ctx: CardCtx; sales: Sales
                 <X size={15} aria-hidden="true" />
               </button>
             </div>
-            <ProdSalesSvg
-              rows={yearMonths}
-              width={popW - 32}
-              height={POP_H}
-              padX={8}
-              padTop={10}
-              padBot={34}
-              hoverSeries={hoverSeries}
-              compactLabels
-              ariaLabel={`تولید در برابر فروش ${product} در ماه‌های سال ${faDigits(String(open.year))}`}
-            />
+            <div className="ind-ypop__chart">
+              <ProdSalesSvg
+                rows={yearMonths}
+                width={popW - 32}
+                height={POP_H}
+                padX={6}
+                padLeft={48}
+                padTop={8}
+                padBot={26}
+                hoverSeries={hoverSeries}
+                drilldown
+                compactLabels
+                ariaLabel={`تولید در برابر فروش ${product} در ماه‌های سال ${faDigits(String(open.year))}`}
+              />
+            </div>
           </div>
         )}
       </div>

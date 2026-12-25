@@ -126,7 +126,7 @@ function TrendChart({ months, selected, onSelect }: { months: Window; selected: 
         {/* Value axis labels, and faint solid guides to read them against */}
         {ticks.map((v) => (
           <span key={v} className="tchart__ytick" style={{ top: `${(y(v) / H) * 100}%` }} aria-hidden="true">
-            {formatNumber(v)}
+            {formatNumber(v, v % 1 !== 0 ? 1 : 0)}
           </span>
         ))}
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
@@ -181,11 +181,11 @@ function TrendChart({ months, selected, onSelect }: { months: Window; selected: 
                   </span>
                 )}
               </span>
-              {hoverIncomplete && <span className="trend__tip-flag">داده این ماه احتمالاً ناقص است و مقدار آن نمایش داده نمی‌شود</span>}
+              {hoverIncomplete && <span className="trend__tip-flag">داده این ماه احتمالاً ناقص است و نمایش داده نمی‌شود.</span>}
               {amount !== null && (
                 <span className="trend__tip-row">
                   <span className="trend__tip-amount">
-                    <span className="num">{formatNumber(amount, 0)}</span>
+                    <span className="num">{formatNumber(amount, 2)}</span>
                     <span>میلیون دلار</span>
                   </span>
                 </span>
@@ -226,7 +226,7 @@ export function CommodityTrends() {
     <Panel
       title="روند ارزش تجارت کالاها"
       // The overview shows the leading four, as the live build does
-      subtitle={`۴ کالا با بیشترین ارزش تجارت در ${formatNumber(months)} ماه اخیر (میلادی) · ارقام به میلیون دلار`}
+      subtitle={`۴ گروه کالایی اول از نظر ارزش تجارت از ۱۸ گروه در ${formatNumber(months)} ماه اخیر میلادی`}
       index={7}
       sample={!has}
       actions={
@@ -238,7 +238,7 @@ export function CommodityTrends() {
           ))}
         </div>
       }
-      guide="درصد تغییر بین اولین و آخرین ماه کامل بازه است؛ ماه نقطه‌چین (داده ناقص) در محاسبه نمی‌آید."
+      guide="تغییر از اولین تا آخرین ماه کامل محاسبه می‌شود. ماه نقطه‌چین داده ناقص دارد."
     >
       <div className="trend-body">
         {/* Commodity list on the start side; picking one highlights its line in the chart */}
@@ -262,7 +262,7 @@ export function CommodityTrends() {
                     <span className="trend__cat">{t.category}</span>
                   </span>
                   <span className="trend__value">
-                    <span key={months} className="num ov-swap">{formatNumber(fig.value, has ? 1 : 0)}</span>
+                    <span key={months} className="num ov-swap">{formatNumber(fig.value, has ? 2 : 1)}</span>
                     <span className="trend__unit">میلیون دلار</span>
                   </span>
                 </button>

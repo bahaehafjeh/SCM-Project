@@ -21,7 +21,7 @@ export function OverviewPage() {
     <div className="overview">
       <PageHeader
         title={route.label}
-        description="وضعیت امروز تأمین، موجودی و حمل، و هشدارهایی که اقدام می‌خواهند"
+        description="وضعیت امروز تامین، موجودی، حمل‌ونقل و هشدارهای نیازمند اقدام"
         meta={
           <span className="ov-meta">
             <span className="ov-computed">

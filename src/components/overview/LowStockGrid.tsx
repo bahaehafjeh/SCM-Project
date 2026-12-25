@@ -12,9 +12,8 @@ import { Select } from '../ui/Select'
 const CRITICAL = 0.5
 // The bar runs past the safety level so its marker never sits on the edge.
 const SCALE = 1.2
-// Rows shown on the overview; the full list opens on its own page
+// Rows shown on the overview
 const VISIBLE = 4
-const FULL_LIST = '/supply-chain/raw-materials'
 
 const toneLabel = { danger: 'بحرانی', warning: 'زیر حد ایمن' } as const
 type Tone = keyof typeof toneLabel
@@ -58,12 +57,7 @@ export function LowStockGrid() {
       index={6}
       sample
       className="stock-panel"
-      actions={
-        <Link to={FULL_LIST} className="ov-link">
-          مشاهده همه
-        </Link>
-      }
-      guide="موجودی کمتر از ۵۰٪ حد ایمن «بحرانی» است و در اولویت تأمین قرار می‌گیرد."
+      guide="موجودی زیر ۵۰٪ حد ایمن بحرانی است و در اولویت تامین قرار دارد."
     >
       {/* Filters on their own row under the title, as in the alerts card: status chips first, warehouse at the far end */}
       <div className="alerts-filters stock-filters">
@@ -76,7 +70,7 @@ export function LowStockGrid() {
             </button>
           ))}
         </div>
-        <Select label="انبار" value={warehouse} options={warehouseOptions} onChange={setWarehouse} searchPlaceholder="جستجوی انبار…" />
+        <Select label="انبار" value={warehouse} options={warehouseOptions} onChange={setWarehouse} searchPlaceholder="جست‌وجوی انبار…" />
       </div>
       <div className="stock-table-wrap">
         <table key={`${warehouse}-${status}`} className="stock-table">
@@ -138,14 +132,10 @@ export function LowStockGrid() {
                     </bdi>
                   </td>
                   <td className="stock-row__act">
-                    {/* Revealed on row hover or keyboard focus */}
-                    {al ? (
+                    {/* Revealed on row hover or keyboard focus: alert action only */}
+                    {al && (
                       <Link to={`/?alert=${al.code}`} className="stock-row__btn" aria-label={`باز کردن هشدار ${severityLabel[al.severity]}: ${al.title}`} onClick={(e) => e.stopPropagation()}>
                         باز کردن هشدار
-                      </Link>
-                    ) : (
-                      <Link to={FULL_LIST} className="stock-row__btn" aria-label={`مشاهده ${it.name} در ${it.warehouse}`}>
-                        مشاهده کالا
                       </Link>
                     )}
                   </td>

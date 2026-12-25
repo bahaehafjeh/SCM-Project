@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
-import { SALES_UNIT_LABEL, compareYears, monthOfYear, yearCompareRows } from '../../lib/industry/sales'
+import { SALES_UNIT_LABEL, compareYears, yearCompareRows } from '../../lib/industry/sales'
 import type { SalesSet, YearMode, YearRow } from '../../lib/industry/sales'
 import { fa, niceTicks } from '../../lib/industry/format'
 import { faDigits, monthName } from '../../lib/industry/months'
@@ -80,7 +80,7 @@ export function YearCompareCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet 
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as YearRow | undefined
                 if (!row) return null
-                const items = shown.filter((y) => row[`y${y}`] != null).map((y) => ({ key: String(y), name: monthName(monthOfYear(y, row.k, mode)), color: SHADES[years.indexOf(y)], value: `${fa(Number(row[`y${y}`]), d)} ${unit}` }))
+                const items = shown.filter((y) => row[`y${y}`] != null).map((y) => ({ key: String(y), name: faDigits(String(y)), color: SHADES[years.indexOf(y)], value: `${fa(Number(row[`y${y}`]), d)} ${unit}` }))
                 return <Tip active={active} label={row.name} items={items} />
               }}
             />

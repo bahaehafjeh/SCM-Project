@@ -9,7 +9,7 @@ import type { CardCtx } from './parts'
 import { Num, TableChange, TablePager } from './TablePager'
 import type { PageSize } from './TablePager'
 
-type SortKey = 'product' | 'cur' | 'share'
+type SortKey = 'cur' | 'share'
 type Sort = { key: SortKey; dir: 'asc' | 'desc' } | null
 const MODES: { value: SalesTableMode; label: string }[] = [
   { value: 'amount', label: 'مبلغ فروش' },
@@ -28,7 +28,7 @@ function download(text: string, name: string) {
 const sortRows = (rows: SalesTableRow[], sort: Sort) => {
   if (!sort) return rows
   const k = sort.dir === 'asc' ? 1 : -1
-  return [...rows].sort((a, b) => (sort.key === 'product' ? a.product.localeCompare(b.product, 'fa') || a.type.localeCompare(b.type, 'fa') : (a[sort.key] ?? -Infinity) - (b[sort.key] ?? -Infinity)) * k)
+  return [...rows].sort((a, b) => ((a[sort.key] ?? -Infinity) - (b[sort.key] ?? -Infinity)) * k)
 }
 
 /** «تحلیل فروش {ماه پایان}»: each product's sales in the end month against the month before and the same month a year earlier; the same table as «جدول جزئیات ماهانه» */
@@ -47,13 +47,12 @@ export function SalesTable({ ctx, sales }: { ctx: CardCtx; sales: SalesSet | nul
   const d = mode === 'qty' ? 0 : 1
   const unit = mode === 'qty' ? 'مقدار به واحد هر محصول' : `مبلغ به ${SALES_UNIT_LABEL[ctx.unit]}`
   const toggleSort = (key: SortKey) => {
-    const first: 'asc' | 'desc' = key === 'product' ? 'asc' : 'desc'
-    setSort((s) => (s?.key !== key ? { key, dir: first } : s.dir === first ? { key, dir: first === 'asc' ? 'desc' : 'asc' } : null))
+    setSort((s) => (s?.key !== key ? { key, dir: 'desc' } : s.dir === 'desc' ? { key, dir: 'asc' } : null))
     setPage(1)
   }
   /** `w`: the column's share of the table */
   const columns: { label: string; sort?: SortKey; num?: boolean; w: string; cell: (r: SalesTableRow) => ReactNode }[] = [
-    { label: 'محصول', sort: 'product', w: '24%', cell: (r) => <span className="ind-item__name">{r.product}</span> },
+    { label: 'محصول', w: '24%', cell: (r) => <span className="ind-item__name">{r.product}</span> },
     { label: 'نوع', w: '11%', cell: (r) => <span className="ind-muted">{r.type}</span> },
     { label: 'واحد', w: '6%', cell: (r) => <span className="ind-muted">{r.unit}</span> },
     { label: 'این ماه', sort: 'cur', num: true, w: '10%', cell: (r) => <Num v={r.cur} d={r.cur ? d : 0} /> },

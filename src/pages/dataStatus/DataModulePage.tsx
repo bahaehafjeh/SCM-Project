@@ -23,12 +23,12 @@ export function DataModulePage({ activeView }: { activeView: ModuleViewKind }) {
   return (
     <div className="ds-page">
       <PageHeader
-        title="مواد اولیه و انبار آنها"
-        description="صادرات و واردات محصولات پایه و مواد اولیه، کیفیت مجموعه‌داده‌ها، شکاف‌های انبار و تحلیل‌های آماری"
+        title="مواد اولیه و انبار"
+        description="تجارت محصولات پایه و مواد اولیه، کیفیت داده‌ها، کمبود داده انبار و تحلیل آماری"
         crumbs={[{ label: 'پایش وضعیت داده‌ها', to: '/supply-chain' }]}
       />
 
-      <div className="ds-view-switch" role="tablist" aria-label="نمای پایش ماژول مواد اولیه و انبار">
+      <div className="ds-view-switch" role="tablist" aria-label="نماهای مواد اولیه و انبار">
         <button
           type="button"
           role="tab"

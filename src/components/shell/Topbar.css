@@ -141,7 +141,7 @@
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
   line-height: 1.7;
-  animation: tb-pop 180ms var(--ext-ease);
+  animation: tb-pop 260ms var(--ext-ease);
 }
 .tb-popover__title {
   margin-block-end: var(--space-4);
@@ -152,7 +152,7 @@
 @keyframes tb-pop {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-3px) scale(0.985);
   }
 }
 
@@ -293,7 +293,7 @@
   background: var(--color-card);
   box-shadow: 0 16px 40px -16px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.04);
   transform-origin: top;
-  animation: tb-pop 180ms var(--ext-ease);
+  animation: tb-pop 260ms var(--ext-ease);
 }
 .tb-menu__item {
   display: flex;

@@ -26,7 +26,7 @@ const RANGE_YEARS = [yearOf(AXIS_START), yearOf(AXIS_END)]
 const CONTROL_TITLES: Record<string, string> = {
   adjustment: 'تطبیق اصلاحیه',
   rollforward: 'تداوم مانده و گردش تجمعی',
-  first_month_opening: 'مانده افتتاحیه ماه اول',
+  first_month_opening: 'مانده ابتدای سال مالی',
   fx_rate_missing: 'نبود نرخ یا معادل ارزی',
   title_in_items: 'عنوان در ستون اقلام',
   consistency: 'کنترل سازگاری داخلی جدول',
@@ -103,7 +103,7 @@ function TableSearchInput({
         <button
           type="button"
           className="ind-cov-tsearch__clear"
-          aria-label="پاک کردن جستجو"
+          aria-label="پاک کردن جست‌وجو"
           onClick={() => onChange('')}
         >
           <X size={13} aria-hidden="true" />
@@ -180,7 +180,7 @@ function ReportFilterBar({
     ? [
         {
           key: '__search',
-          label: 'جستجو',
+          label: 'جست‌وجو',
           value: searchValue.trim(),
           onRemove: () => onSearchChange(''),
         },
@@ -379,8 +379,8 @@ function MultiFilterDropdown({
                 ref={searchRef}
                 type="text"
                 className="ds-select__search ind-cov-symsearch"
-                placeholder={`جستجو در ${label}...`}
-                aria-label={`جستجو در ${label}`}
+                placeholder={`جست‌وجو در ${label}…`}
+                aria-label={`جست‌وجو در ${label}`}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -395,7 +395,7 @@ function MultiFilterDropdown({
                 <button
                   type="button"
                   className="ind-cov-symsearch__clear"
-                  aria-label="پاک کردن جستجو"
+                  aria-label="پاک کردن جست‌وجو"
                   onClick={() => {
                     setQuery('')
                     searchRef.current?.focus()
@@ -583,9 +583,12 @@ function MonthRangeFilter({
         <span className="ind-cov-symtrigger__text ind-cov-range__text">
           <Calendar size={14} className="ind-cov-range__icon" aria-hidden="true" />
           {value ? (
-            <span className="ind-cov-fbtn__active">
-              از <span className="n">{faDigits(value.from)}</span> تا <span className="n">{faDigits(value.to)}</span>
-            </span>
+            <>
+              <span className="ind-cov-fbtn__lbl">بازه زمانی:</span>{' '}
+              <span className="ind-cov-fbtn__active">
+                از <span className="n">{faDigits(value.from)}</span> تا <span className="n">{faDigits(value.to)}</span>
+              </span>
+            </>
           ) : (
             <>
               <span className="ind-cov-fbtn__lbl">{label}:</span> <span>همه</span>
@@ -669,7 +672,7 @@ function MonthRangeFilter({
                   btnRef.current?.focus()
                 }}
               >
-                اعمال
+                بستن
               </button>
             </div>
           </div>
@@ -896,8 +899,8 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
       <Panel
         className="ind-card"
         title="نسخه‌های گزارش"
-        subtitle="نسخه جاری مطابق پرچم ذخیره‌شده در پایگاه داده است"
-        guide="فهرست نسخه‌های ثبت‌شده گزارش‌های ماهانه کدال به تفکیک نسخه اصلی، اصلاحیه‌ها و وضعیت جاری یا قبلی."
+        subtitle="سامانه نسخه جاری را مشخص می‌کند."
+        guide="نسخه اصلی و اصلاحیه‌های گزارش ماهانه کدال با وضعیت جاری یا قبلی"
         actions={
           <div className="ind-tactions">
             <button
@@ -907,7 +910,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
               onClick={() =>
                 downloadCsv(
                   'codal-report-versions.csv',
-                  ['نماد', 'ماه', 'نسخه', 'وضعیت', 'تاریخ انتشار', 'عنوان', 'پیگیری', 'لینک کدال'],
+                  ['نماد', 'ماه', 'نسخه', 'وضعیت', 'تاریخ انتشار', 'عنوان', 'شماره پیگیری', 'لینک کدال'],
                   verRows.map((r) => [r.shortName, r.month, r.version, r.statusLabel, r.publishedAt, r.title, r.trackingNo, r.codalUrl]),
                 )
               }
@@ -921,7 +924,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
         <ReportFilterBar
           ariaLabel="فیلترهای نسخه‌های گزارش"
           searchValue={verQuery}
-          searchPlaceholder="جستجو در نماد، عنوان یا پیگیری..."
+          searchPlaceholder="نماد، عنوان گزارش یا شماره پیگیری"
           onSearchChange={(q) => {
             setVerQuery(q)
             setVerPage(1)
@@ -1025,7 +1028,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                   </button>
                 </th>
                 <th scope="col" style={{ width: '26%' }}>عنوان · تاریخ انتشار</th>
-                <th scope="col" style={{ width: '13%' }} className="ind-num">پیگیری</th>
+                <th scope="col" style={{ width: '13%' }} className="ind-num">شماره پیگیری</th>
                 <th scope="col" style={{ width: '11%' }}>منبع</th>
               </tr>
             </thead>
@@ -1051,7 +1054,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                   </td>
                   <td>
                     <a className="ind-link ind-cov-codal" href={r.codalUrl} target="_blank" rel="noreferrer">
-                      کدال
+                      گزارش کدال
                       <ExternalLink size={13} aria-hidden="true" />
                     </a>
                   </td>
@@ -1098,9 +1101,9 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
       {/* 2) کنترل‌های داخل هر گزارش */}
       <Panel
         className="ind-card"
-        title="کنترل‌های داخل هر گزارش"
-        subtitle="کنترل‌های ثبت‌شده توسط بارگذار؛ شامل نسخه‌های قبلی و جاری"
-        guide="کنترل‌های خودکار ساختار و تراز داخلی فایل‌های کدال شامل مانده افتتاحیه، تعدیلات و تطبیق نرخ."
+        title="کنترل‌های هر گزارش"
+        subtitle="کنترل‌های بارگذاری نسخه‌های قبلی و جاری"
+        guide="کنترل خودکار ساختار و تراز فایل کدال، مانده اول دوره، تعدیلات و نرخ"
         actions={
           <div className="ind-tactions ind-cov-statactions">
             <div className="ind-cov-statline">
@@ -1123,7 +1126,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
               onClick={() =>
                 downloadCsv(
                   'codal-internal-checks.csv',
-                  ['نماد', 'جدول', 'ماه', 'کنترل', 'ردیف', 'قلم', 'ستون', 'گزارش‌شده', 'مورد انتظار', 'اختلاف', 'توضیح', 'نسخه', 'وضعیت', 'پیگیری', 'لینک کدال'],
+                  ['نماد', 'جدول', 'ماه', 'کنترل', 'ردیف', 'قلم', 'ستون', 'گزارش‌شده', 'مورد انتظار', 'اختلاف', 'توضیح', 'نسخه', 'وضعیت', 'شماره پیگیری', 'لینک کدال'],
                   chkRows.map((r) => [
                     r.shortName,
                     r.tableLabel,
@@ -1154,7 +1157,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
         <ReportFilterBar
           ariaLabel="فیلترهای کنترل‌های داخل گزارش"
           searchValue={chkQuery}
-          searchPlaceholder="جستجو در کنترل، قلم یا توضیح..."
+          searchPlaceholder="نام کنترل، قلم یا توضیح"
           onSearchChange={(q) => {
             setChkQuery(q)
             setChkPage(1)
@@ -1270,8 +1273,8 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                     <SortIcon dir={chkSort?.key === 'control' ? chkSort.dir : null} />
                   </button>
                 </th>
-                <th scope="col" style={{ width: '16%' }}>قلم · ستون</th>
-                <th scope="col" style={{ width: '13%' }} className="ind-num">گزارش‌شده / انتظار</th>
+                <th scope="col" style={{ width: '16%' }}>قلم</th>
+                <th scope="col" style={{ width: '13%' }} className="ind-num">مقدار گزارش‌شده / مورد انتظار</th>
                 <th scope="col" style={{ width: '9.5%' }} className="ind-num" aria-sort={chkSort?.key === 'diff' ? (chkSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                   <button type="button" className="ind-sort" onClick={() => { setChkSort((s) => nextSort(s, 'diff')); setChkPage(1) }}>
                     اختلاف
@@ -1312,10 +1315,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                       <p className="ind-item__name ind-cov-item__name">
                         {r.item === '—' ? <span className="ind-muted">—</span> : r.item}
                       </p>
-                      <p className="ind-item__meta">
-                        ردیف <span className="n">{r.rowNum == null ? '—' : fa(r.rowNum)}</span> ·{' '}
-                        <span className="ind-cov-code" dir="ltr">{r.column}</span>
-                      </p>
                     </div>
                   </td>
                   <td className="ind-num">
@@ -1324,7 +1323,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                         <Num v={r.reported} />
                       </p>
                       <p className="ind-item__meta">
-                        انتظار: <Num v={r.expected} />
+                        مقدار مورد انتظار <Num v={r.expected} />
                       </p>
                     </div>
                   </td>
@@ -1342,7 +1341,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                   </td>
                   <td>
                     <a className="ind-link ind-cov-codal" href={r.codalUrl} target="_blank" rel="noreferrer">
-                      کدال
+                      گزارش کدال
                       <ExternalLink size={12} aria-hidden="true" />
                     </a>
                   </td>
@@ -1357,7 +1356,8 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                         setActiveCheckRow(r)
                       }}
                     >
-                      <MoreHorizontal size={16} aria-hidden="true" />
+                      <MoreHorizontal size={15} aria-hidden="true" />
+                      <span>جزئیات</span>
                     </button>
                   </td>
                 </tr>
@@ -1406,8 +1406,8 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
       <Panel
         className="ind-card"
         title="پیوستگی میان گزارش‌ها"
-        subtitle="ابتدای دوره گزارش جاری در برابر تجمعی دقیقاً ماه قبل، در همان سال مالی"
-        guide="مقایسه مانده ابتدای دوره گزارش جاری با جمع تجمعی پایان ماه قبل در همان سال مالی برای کشف تعدیل‌ها و ناپیوستگی‌ها."
+        subtitle="مانده اول دوره در مقایسه با رقم تجمعی ماه قبل در همین سال مالی"
+        guide="برای تشخیص تعدیل یا مغایرت، مانده اول دوره با جمع پایان ماه قبل در همان سال مالی مقایسه می‌شود."
         actions={
           <div className="ind-tactions ind-cov-statactions">
             <div className="ind-cov-statline">
@@ -1434,7 +1434,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
               onClick={() =>
                 downloadCsv(
                   'codal-continuity-checks.csv',
-                  ['نماد', 'جدول', 'ماه', 'بخش', 'قلم', 'شاخص', 'تجمعی ماه قبل', 'ابتدای دوره جاری', 'اختلاف', 'پیگیری', 'گزارش جاری', 'گزارش ماه قبل'],
+                  ['نماد', 'جدول', 'ماه', 'بخش', 'قلم', 'شاخص', 'تجمعی ماه قبل', 'ابتدای دوره جاری', 'اختلاف', 'شماره پیگیری', 'گزارش جاری', 'گزارش ماه قبل'],
                   contRows.map((r) => [
                     r.shortName,
                     r.tableLabel,
@@ -1462,7 +1462,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
         <ReportFilterBar
           ariaLabel="فیلترهای پیوستگی میان گزارش‌ها"
           searchValue={contQuery}
-          searchPlaceholder="جستجو در قلم، بخش یا شاخص..."
+          searchPlaceholder="نام قلم، بخش یا شاخص"
           onSearchChange={(q) => {
             setContQuery(q)
             setContPage(1)
@@ -1610,7 +1610,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                         </a>
                       </p>
                       <p className="ind-item__meta">
-                        پیگیری <span className="n">{faDigits(r.trackingNo)}</span>
+                        شماره پیگیری <span className="n">{faDigits(r.trackingNo)}</span>
                       </p>
                     </div>
                   </td>
@@ -1652,7 +1652,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
         />
         <div className="ind-cov-contfoot">
           <p className="ind-tfoot">
-            <span className="n">{fa(contRows.length)}</span> ردیف · تغییر سال مالی، نبود ماه قبل، قلم نامنطبق و مقادیر خالی به صفر تبدیل نمی‌شوند؛ اختلاف می‌تواند ناشی از تجدید ارائه باشد و نیاز به بررسی کارشناس دارد.
+            <span className="n">{fa(contRows.length)}</span> ردیف · اختلاف ممکن است ناشی از تجدید ارائه باشد و به بررسی کارشناس نیاز دارد. با تغییر سال مالی، نبود ماه قبل، عدم تطابق قلم یا خالی بودن مقدار، سامانه صفر جایگزین نمی‌کند.
           </p>
 
           <div className="ind-cov-nonext">
@@ -1671,19 +1671,19 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
             {skipReasonOpen && (
               <ul className="ind-cov-reasons">
                 <li>
-                  <span>اولین ماه سال مالی جدید (نبود مانده تجمعی ماه قبل در همان سال مالی)</span>
+                  <span>اولین ماه سال مالی است و مانده تجمعی ماه قبل ندارد.</span>
                   <span className="ind-cov-reasons__count">
                     (<b className="n">{fa(2140)}</b> مورد)
                   </span>
                 </li>
                 <li>
-                  <span>نبود گزارش ماه قبل یا تغییر عنوان قلم در فایل اکسل کدال</span>
+                  <span>گزارش ماه قبل موجود نیست یا عنوان قلم در اکسل کدال تغییر کرده است.</span>
                   <span className="ind-cov-reasons__count">
                     (<b className="n">{fa(1482)}</b> مورد)
                   </span>
                 </li>
                 <li>
-                  <span>اقلام تعدیلی و ردیف‌های خالی بدون مقدار تجمعی</span>
+                  <span>اقلام تعدیلی و ردیف‌های خالی بدون رقم تجمعی</span>
                   <span className="ind-cov-reasons__count">
                     (<b className="n">{fa(986)}</b> مورد)
                   </span>
@@ -1697,9 +1697,9 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
       {/* 4) اصلاحیه‌های اعلام‌نشده */}
       <Panel
         className="ind-card"
-        title="اصلاحیه‌های اعلام‌نشده"
-        subtitle="شماره نسخه جدیدتری که گزارش اعلام کرده، اما برای همان نماد و ماه بارگذاری نشده است"
-        guide="شناسایی ارجاع‌های ثبت‌شده به اصلاحیه‌های جدیدتر کدال که هنوز دریافت و بارگذاری نشده‌اند."
+        title="اصلاحیه‌های بارگذاری‌نشده"
+        subtitle="نسخه جدیدتری برای این نماد و ماه اعلام شده اما بارگذاری نشده است."
+        guide="ارجاع به اصلاحیه‌های جدید کدال که هنوز بارگذاری نشده‌اند"
         actions={
           <div className="ind-tactions">
             <button type="button" className="ind-btn ind-btn--sm ind-btn--soft" disabled>
@@ -1710,9 +1710,9 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
         }
       >
         <ReportFilterBar
-          ariaLabel="فیلترهای اصلاحیه‌های اعلام‌نشده"
+          ariaLabel="فیلتر اصلاحیه‌های بارگذاری‌نشده"
           searchValue={undecQuery}
-          searchPlaceholder="جستجو در نماد یا شماره پیگیری..."
+          searchPlaceholder="نماد یا شماره پیگیری"
           disabled={!reports.undeclared.length}
           onSearchChange={setUndecQuery}
           activeFilterCount={undecSyms.length + undecStatuses.length}
@@ -1771,11 +1771,11 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
         </div>
         <div className="ind-empty ind-cov-empty">
           <EmptyRevisionIllustration />
-          <p className="ind-cov-empty__title">برای ارجاع‌های ثبت‌شده، نسخه جدیدتر بارگذاری‌نشده یافت نشد.</p>
-          <p className="ind-cov-empty__sub">تمامی اصلاحیه‌های اعلام‌شده در گزارش‌های موجود دریافت و ثبت شده‌اند.</p>
+          <p className="ind-cov-empty__title">در ارجاع‌ها نسخه جدیدتری برای بارگذاری پیدا نشد.</p>
+          <p className="ind-cov-empty__sub">همه اصلاحیه‌های اعلام‌شده در گزارش‌های موجود ثبت شده‌اند.</p>
         </div>
         <p className="ind-tfoot">
-          این بررسی بر اساس ارجاع‌های موجود در داده‌های بارگذاری‌شده است؛ جستجوی اضافی اصلاحیه‌های جدید در کدال انجام نمی‌شود.
+          فقط ارجاع‌های گزارش‌های بارگذاری‌شده بررسی شده‌اند. کدال جداگانه جست‌وجو نشده است.
         </p>
       </Panel>
 

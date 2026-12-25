@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
-import { Database, MapPinOff } from 'lucide-react'
+import { Database, MapPinOff, X } from 'lucide-react'
 import { routeById as routeConfigById } from '../../config/routes'
 import { PageHeader } from '../../components/PageHeader'
 import { AlertToast } from '../../components/overview/AlertRow'
@@ -16,7 +17,6 @@ import { ViewBar, ZoomColumn } from './MapControls'
 import { MapFooter } from './MapFooter'
 import { buildRoutesCards } from './RoutesCards'
 import { RoutesTable } from './RoutesTable'
-import type { TableTab } from './RoutesTable'
 import { fa, gregorianMonth, persianMonth } from './format'
 import '../../components/ui/chart.css'
 import '../../components/overview/overview.css'
@@ -41,7 +41,7 @@ export function RoutesPage() {
   const [params, setParams] = useSearchParams()
   const s = useMemo(() => parseState(params.toString()), [params])
   const [hoverCp, setHoverCp] = useState<string | null>(null)
-  const [tableTab, setTableTab] = useState<TableTab>('cps')
+  const [tableOpen, setTableOpen] = useState(() => s.view === 'table')
   const [legendCloseSignal, setLegendCloseSignal] = useState(0)
   const [mapFailed, setMapFailed] = useState(() => !webgl())
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 767px)').matches)
@@ -97,7 +97,7 @@ export function RoutesPage() {
   const f: Filters = s
   const routes = useMemo(() => filterRoutes(f), [f])
   const noResult = hasRouteFilters(f) && routes.length === 0
-  const view = mapFailed ? 'table' : s.view
+  const mapView = s.view === '3d' ? '3d' : '2d'
   const iranAvailable = ROUTES.some((r) => r.destCountry === 'IR')
 
   useEffect(() => {
@@ -107,10 +107,20 @@ export function RoutesPage() {
     return () => b.removeEventListener('change', on)
   }, [])
 
-  // Esc goes up one level (route → chokepoint → everything)
+  const closeTable = useCallback(() => {
+    setTableOpen(false)
+    if (s.view === 'table') set({ view: '2d' })
+  }, [s.view, set])
+
+  // Esc closes the table modal first; otherwise goes up one level (route → chokepoint → everything)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (tableOpen) {
+        e.preventDefault()
+        closeTable()
+        return
+      }
       const el = e.target as HTMLElement
       if (/input|textarea|select/i.test(el.tagName) || el.closest('[role="dialog"], .rfield__pop, .rfilters.is-open')) return
       if (s.route) select({ route: null })
@@ -118,7 +128,7 @@ export function RoutesPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [s.route, s.cp, select])
+  }, [tableOpen, closeTable, s.route, s.cp, select])
 
   const onCp = useCallback((id: string) => select({ cp: id, route: null }), [select])
   const onRoute = useCallback((id: string) => select({ route: id }), [select])
@@ -146,19 +156,13 @@ export function RoutesPage() {
     (m: Mode) => set({ mode: s.mode.length === 1 && s.mode[0] === m ? [] : [m] }),
     [s.mode, set],
   )
-  const backToMap: Partial<RoutesState> = mapFailed ? {} : { view: '2d' }
-  const onTableCp = useCallback((id: string) => select({ cp: id, route: null, ...backToMap }), [select, mapFailed])
-  const onTableRoute = useCallback((id: string) => select({ route: id, ...backToMap }), [select, mapFailed])
-  const onTableCountry = useCallback(
-    (iso: string, role: 'origin' | 'dest') => {
-      const patch = role === 'origin' ? { origin: [iso], dest: [] } : { dest: [iso], origin: [] }
-      set({ ...patch, cp: null, route: null, ...backToMap })
+  const backToMap: Partial<RoutesState> = mapFailed ? {} : { view: mapView }
+  const onTableRoute = useCallback(
+    (id: string) => {
+      setTableOpen(false)
+      select({ route: id, ...backToMap })
     },
-    [set, mapFailed],
-  )
-  const onTableGood = useCallback(
-    (slug: string) => set({ goods: [slug], cp: null, route: null, ...backToMap }),
-    [set, mapFailed],
+    [select, mapFailed, mapView],
   )
   const removals = noResult ? removalsOf(s) : []
   const emptyOverlay = noResult ? (
@@ -210,10 +214,7 @@ export function RoutesPage() {
     onHoverCp: setHoverCp,
     select,
     set,
-    onTable: (t) => {
-      setTableTab(t)
-      set({ view: 'table' })
-    },
+    onTable: () => setTableOpen(true),
   })
 
   return (
@@ -237,36 +238,21 @@ export function RoutesPage() {
         {hasRouteFilters(f) ? `${fa(routes.length)} مسیر` : ''}
       </p>
 
-      {view === 'table' ? (
-        <section className="routes-table-shell" aria-label="نمای جدول مسیرها">
+      {mapFailed ? (
+        <section className="routes-table-shell" aria-label="جدول مسیرها">
           <div className="routes-table-shell__head">
-            {mapFailed ? (
-              <div className="riran riran--error">نقشه در این مرورگر نمایش داده نمی‌شود؛ همان داده در جدول آمده است.</div>
-            ) : s.iran ? (
-              <div className="riran">فقط تجارت‌هایی که مقصدشان بندرهای ایران است</div>
-            ) : (
-              <span className="routes-table-shell__hint">نمای جدول معادل کامل داده‌های نقشه برای مقایسه و دریافت خروجی CSV</span>
-            )}
-            <div className="trends-viewbar-wrap">
-              <ViewBar view={view} onView={(v) => set({ view: v })} iran={s.iran} onIran={(on) => set({ iran: on })} iranAvailable={iranAvailable} showTable />
+            <div className="routes-table-shell__titles">
+              <h2 className="ov-panel__title">جدول مسیرها</h2>
             </div>
           </div>
-          <RoutesTable
-            f={f}
-            tab={tableTab}
-            onTab={setTableTab}
-            onCp={onTableCp}
-            onRoute={onTableRoute}
-            onCountry={onTableCountry}
-            onGood={onTableGood}
-          />
+          <RoutesTable f={f} onRoute={onTableRoute} />
           {emptyOverlay}
         </section>
       ) : (
         <section className="routes-canvas" aria-label="نقشه مسیرها">
-          <div className={`routes-canvas__map ${view === '3d' ? 'is-globe' : ''}`}>
+          <div className={`routes-canvas__map ${mapView === '3d' ? 'is-globe' : ''}`}>
             <MapView
-              view={view}
+              view={mapView}
               f={f}
               routes={routes}
               cp={s.cp}
@@ -288,7 +274,7 @@ export function RoutesPage() {
                   {/* Top-left (RTL end): ViewBar + vertical ZoomColumn */}
                   <div className="routes-float-left-stack">
                     <div className="trends-viewbar-wrap">
-                      <ViewBar view={view} onView={(v) => set({ view: v })} iran={s.iran} onIran={(on) => set({ iran: on })} iranAvailable={iranAvailable} />
+                      <ViewBar view={mapView} onView={(v) => set({ view: v })} iran={s.iran} onIran={(on) => set({ iran: on })} iranAvailable={iranAvailable} />
                     </div>
 
                     <div className="routes-zoom-vertical">
@@ -325,6 +311,33 @@ export function RoutesPage() {
         </section>
       )}
 
+      {!mapFailed &&
+        tableOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="routes-tmodal-layer" dir="rtl">
+            <div className="routes-tmodal-scrim" aria-hidden="true" onClick={closeTable} />
+            <div
+              className="routes-tmodal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="routes-tmodal-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <header className="routes-tmodal__head">
+                <h2 id="routes-tmodal-title" className="ov-panel__title">
+                  جدول مسیرها
+                </h2>
+                <button type="button" className="routes-tmodal__close" aria-label="بستن جدول مسیرها" onClick={closeTable}>
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </header>
+              <RoutesTable f={f} onRoute={onTableRoute} />
+            </div>
+          </div>,
+          document.body,
+        )}
+
       <AlertToast />
     </div>
   )
@@ -347,6 +360,6 @@ function removalsOf(s: RoutesState): { label: string; patch: Partial<RoutesState
   if (s.month) out.push({ label: `ماه: ${persianMonth(s.month)}`, patch: { month: null } })
   else if (s.from !== MONTHS[0] || s.to !== MONTHS[MONTHS.length - 1])
     out.push({ label: 'بازهٔ زمانی', patch: { from: MONTHS[0], to: MONTHS[MONTHS.length - 1] } })
-  if (s.iran) out.push({ label: 'به سمت ایران', patch: { iran: false } })
+  if (s.iran) out.push({ label: 'به مقصد بنادر ایران', patch: { iran: false } })
   return out.map((x) => ({ ...x, n: filterRoutes({ ...s, ...x.patch }).length }))
 }

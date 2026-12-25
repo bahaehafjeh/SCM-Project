@@ -1701,21 +1701,14 @@ export function CoverageTableView({
                   </div>
 
                   <div className="ind-cov-mxcard__status">
-                    <span
-                      className="ind-cov-swatch ind-cov-swatch--sm"
-                      style={{ background: activeCard.statusColor }}
-                      aria-hidden="true"
-                    />
-                    <span>{activeCard.statusLabel}</span>
-                  </div>
-
-                  {activeCard.description && (
-                    <p className="ind-cov-mxcard__desc" dir="auto">
-                      {activeCard.description}
-                    </p>
-                  )}
-
-                  <div className="ind-cov-mxcard__foot">
+                    <span className="ind-cov-mxcard__status-main">
+                      <span
+                        className="ind-cov-swatch ind-cov-swatch--sm"
+                        style={{ background: activeCard.statusColor }}
+                        aria-hidden="true"
+                      />
+                      <span>{activeCard.statusLabel}</span>
+                    </span>
                     {activeCard.codalUrl ? (
                       <a
                         className="ind-cov-mxcard__link"
@@ -1730,6 +1723,12 @@ export function CoverageTableView({
                       <span className="ind-cov-mxcard__nolink">گزارش در دسترس نیست</span>
                     )}
                   </div>
+
+                  {activeCard.description && (
+                    <p className="ind-cov-mxcard__desc" dir="auto">
+                      {activeCard.description}
+                    </p>
+                  )}
                 </div>,
                 document.body,
               )}

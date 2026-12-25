@@ -199,11 +199,23 @@
     place-items: center;
     width: 36px;
     height: 36px;
+    padding: 0;
     border: 0;
     border-radius: var(--radius);
     background: transparent;
-    color: var(--color-foreground);
+    color: var(--color-muted-foreground);
     cursor: pointer;
+    transition:
+      background-color 220ms var(--ext-ease),
+      color 220ms var(--ext-ease);
+  }
+  .app__drawer-close:hover {
+    background: var(--color-muted);
+    color: var(--color-foreground);
+  }
+  .app__drawer-close:focus-visible {
+    outline: 2px solid var(--ext-focus-ring);
+    outline-offset: 1px;
   }
   .app__backdrop {
     position: fixed;

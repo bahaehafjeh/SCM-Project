@@ -55,7 +55,7 @@ function Node({ step, i }: { step: ChainStep; i: number }) {
   return (
     <li className="chain__step" style={style}>
       {featured ? (
-        <Link to={step.to!} className="chain__node chain__node--link" aria-label={`${step.title}، ${formatPercent(step.coverage!)} پوشش نیازمندی‌ها؛ ورود به حوزه`}>
+        <Link to={step.to!} className="chain__node chain__node--link" aria-label={`${step.title}، ${formatPercent(step.coverage!)} پوشش نیازمندی‌ها. ورود به حوزه`}>
           {content}
         </Link>
       ) : (
@@ -71,9 +71,9 @@ export function CoverageChain() {
   return (
     <Panel
       title="پوشش داده در حلقه‌های زنجیره"
-      subtitle="درصد نیازمندی‌های داده‌ای هر حلقه که داده دارد؛ کیفیت داده را نشان نمی‌دهد"
+      subtitle="درصد پوشش نیازهای داده‌ای هر مرحله. کیفیت داده سنجیده نمی‌شود."
       index={2}
-      guide="درصد داده‌های ثبت‌شده هر بخش در سامانه را نشان می‌دهد؛ کیفیت یا دقت داده‌ها را نمی‌سنجد."
+      guide="درصد پوشش نیازهای داده‌ای هر بخش. کیفیت و دقت را نشان نمی‌دهد."
     >
       <ol className="chain">
         {chain.map((s, i) => (

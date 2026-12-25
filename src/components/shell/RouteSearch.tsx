@@ -148,7 +148,7 @@ export function RouteSearch() {
         <input
           ref={inputRef}
           type="search"
-          placeholder="جستجو…"
+          placeholder="جست‌وجو…"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -183,7 +183,7 @@ export function RouteSearch() {
               ))}
             </ul>
           ) : (
-            <p className="route-search__empty">چیزی با «{query}» یافت نشد. جستجو نام و محتوای بخش‌ها، شمارهٔ اقدام و شمارهٔ حواله یا درخواست را می‌گردد.</p>
+            <p className="route-search__empty">برای «{query}» نتیجه‌ای پیدا نشد. نام بخش یا شماره اقدام، حواله یا درخواست را بررسی کنید.</p>
           )}
         </div>
       )}

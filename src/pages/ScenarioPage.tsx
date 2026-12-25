@@ -249,7 +249,7 @@ function ScenarioWorkspace({ alert, detail, m, draft: raw, from, navigate, title
 
   return (
     <div className="scn-page">
-      <PageHeader title={title} description="پیش از تصمیم بسنجید؛ تا «اعمال روی هشدار» را نزنید، اقدامی ثبت نمی‌شود." />
+      <PageHeader title={title} description="برای انتقال سناریو «اعمال روی هشدار» را بزنید. تصمیم هنوز ثبت نمی‌شود." />
 
       <h1 className="scn-print-title">
         سناریوهای <span dir="ltr">{alert.code}</span> · {formatPersianDate(new Date())}
@@ -425,7 +425,7 @@ function ScenarioWorkspace({ alert, detail, m, draft: raw, from, navigate, title
         </section>
       </div>
 
-      <p className="scn-print-note">سناریوها برآوردی‌اند و تصمیمی ثبت نکرده‌اند · ثبت نهایی در هشدار است</p>
+      <p className="scn-print-note">نتایج برآوردی‌اند. تصمیم نهایی را در هشدار ثبت کنید.</p>
 
       {/* Sticky footer: what applying does, or why it cannot */}
       <footer className="ov-panel scn-foot" ref={footRef}>

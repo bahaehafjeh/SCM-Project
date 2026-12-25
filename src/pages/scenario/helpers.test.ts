@@ -260,7 +260,7 @@ describe('8-الف · canApply', () => {
     const q = withValues(m37, paramsForOption(m37, 'transferOut', 130), { pauseDays: 21 })
     expect(canApply(d37, m37, q, null)).toMatchObject({ ok: false, code: 'combined', reason: 'دو اقدام دارد و هشدار گزینهٔ ترکیبی ندارد' })
     const sel = { ...initialDraft(d37, m37).list[1], params: q }
-    expect(applyBlock({ sel, p: q, m: m37, detail: d37, closed: false, viewer: false })?.text).toBe('این سناریو دو اقدام دارد و هشدار گزینهٔ ترکیبی ندارد؛ روی هشدار ثبت نمی‌شود.')
+    expect(applyBlock({ sel, p: q, m: m37, detail: d37, closed: false, viewer: false })?.text).toBe('این هشدار اقدام ترکیبی نمی‌پذیرد. سناریوی دو‌اقدامی ثبت نمی‌شود.')
   })
   it('ALR-1042: its own combined option can be recorded when no unit turned it down', () => {
     expect(canApply(d, m, paramsForOption(m, 'combo'), null)).toMatchObject({ ok: true, option: { id: 'combo' } })

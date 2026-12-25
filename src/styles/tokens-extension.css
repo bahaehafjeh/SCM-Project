@@ -79,9 +79,9 @@
   /* Supplied logo artwork colours (brand asset, not UI tokens) */
   --ext-logo-word: #0b1c50;
   --ext-logo-sub: #56647c;
-  /* Motion: short, decelerating; removed under prefers-reduced-motion (base.css) */
-  --ext-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ext-dur: 200ms;
+  /* Motion: smooth, gentle deceleration; removed under prefers-reduced-motion (base.css) */
+  --ext-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ext-dur: 280ms;
   --ext-topbar-height: 64px;
 }
 

@@ -56,7 +56,7 @@ export function ViewBar({
           >
             <span className="rswitch__thumb" aria-hidden="true" />
           </button>
-          <span>به سمت ایران</span>
+          <span>به مقصد بنادر ایران</span>
         </label>
       )}
       <div className="rctl rctl--bar">

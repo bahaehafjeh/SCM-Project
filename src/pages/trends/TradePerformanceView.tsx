@@ -242,7 +242,7 @@ function ClusterZoomSvg({
             y={vpY}
             offsetX={12}
             offsetY={showBelow ? Math.round(activePt.r + 10) : -118}
-            zIndex={10020}
+            zIndex={10150}
             className="trends-page"
           >
             <div className="trends-chart-tip chart-tip" role="tooltip">
@@ -776,7 +776,7 @@ export function TradePerformanceView({
   highlightMonthIndex?: number | null
   growthCompareLabel?: string
   showAllPartners: boolean
-  onSelectCountry: (iso3: string) => void
+  onSelectCountry: (iso3: string, switchFlow?: boolean) => void
 }) {
   const [donutHover, setDonutHover] = useState<string | null>(null)
   const [scatterHover, setScatterHover] = useState<string | null>(null)

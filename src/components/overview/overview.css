@@ -152,7 +152,7 @@
 .ov-guide:hover .ov-guide__pop,
 .ov-guide:focus-visible .ov-guide__pop {
   display: block;
-  animation: tb-pop 160ms var(--ext-ease);
+  animation: tb-pop 260ms var(--ext-ease);
 }
 /* Several header actions side by side */
 .ov-actions {
@@ -288,23 +288,27 @@
   position: absolute;
   inset-inline-end: 0;
   bottom: calc(100% + 8px);
-  z-index: 10;
+  z-index: 20;
   width: max-content;
   max-width: 240px;
-  padding: var(--space-6) var(--space-10, 10px);
-  border-radius: var(--rounded-md);
-  background: var(--color-popover);
-  color: var(--color-popover-foreground);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--color-unofficial-border-1, var(--color-border));
+  border-radius: var(--rounded-xl);
+  background: var(--color-card);
+  box-shadow:
+    0 12px 32px -12px rgb(16 24 40 / 0.16),
+    0 1px 2px rgb(16 24 40 / 0.04);
+  color: var(--color-foreground);
   font-size: var(--type-paragraph-mini-size);
-  line-height: 1.6;
+  line-height: 1.65;
   font-weight: 400;
   white-space: normal;
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(4px) scale(0.985);
   pointer-events: none;
   transition:
-    opacity 160ms var(--ext-ease),
-    transform 160ms var(--ext-ease);
+    opacity 240ms var(--ext-ease),
+    transform 240ms var(--ext-ease);
 }
 [data-tip]:hover::after,
 [data-tip]:focus-visible::after {
@@ -617,7 +621,7 @@
   background: var(--color-card);
   box-shadow: 0 12px 32px -14px rgb(16 24 40 / 0.2);
   font-size: var(--type-paragraph-mini-size);
-  animation: tb-pop 180ms var(--ext-ease);
+  animation: tb-pop 260ms var(--ext-ease);
 }
 .gauge-why__head {
   display: flex;
@@ -631,14 +635,23 @@
   place-items: center;
   width: 24px;
   height: 24px;
+  padding: 0;
   border: 0;
-  border-radius: var(--rounded-full);
+  border-radius: var(--rounded-md);
   background: transparent;
   color: var(--color-muted-foreground);
   cursor: pointer;
+  transition:
+    background-color 220ms var(--ext-ease),
+    color 220ms var(--ext-ease);
 }
 .gauge-why__close:hover {
-  background: var(--color-unofficial-accent-0);
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+.gauge-why__close:focus-visible {
+  outline: 2px solid var(--ext-focus-ring);
+  outline-offset: 1px;
 }
 .gauge-why ul {
   display: grid;
@@ -1769,22 +1782,18 @@
 }
 
 /* ───────── Commodity trends ───────── */
-/* Commodity colours, each tied to its good and far apart in hue: crude oil amber-brown,
-   LPG gas-flame blue, coal near-black slate, iron ore rust red */
-.tc--crude {
-  --spark: var(--raw-amber-600);
+/* Commodity colours tied to the top 4 of the 18 commodity groups */
+.tc--palm-rbd {
+  --spark: #d97706;
 }
-.tc--lpg {
-  --spark: var(--raw-sky-500);
+.tc--raw-sugar {
+  --spark: #0d9488;
 }
-.tc--coal {
-  --spark: var(--raw-slate-700);
+.tc--veal {
+  --spark: #be123c;
 }
-.tc--iron {
-  --spark: var(--raw-red-700);
-}
-:root[data-theme='dark'] .tc--coal {
-  --spark: var(--raw-slate-300);
+.tc--soy-oil {
+  --spark: #2563eb;
 }
 
 /* List of the four commodities (start side) beside one shared chart */
@@ -2151,7 +2160,7 @@
   line-height: 18px;
   white-space: nowrap;
   pointer-events: none;
-  animation: tb-pop 140ms var(--ext-ease);
+  animation: tb-pop 280ms var(--ext-ease);
 }
 .trend__tip-head {
   display: flex;
@@ -2197,11 +2206,55 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: var(--space-10, 10px);
-  min-height: 160px;
-  padding: var(--space-24) var(--space-16);
+  gap: var(--space-12);
+  min-height: 176px;
+  padding: var(--space-32) var(--space-20);
   color: var(--color-muted-foreground);
   text-align: center;
+}
+.ov-state--empty {
+  animation: ov-empty-in 320ms var(--ext-ease) both;
+}
+@keyframes ov-empty-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ov-state__mark {
+  display: block;
+  flex: none;
+}
+.ov-state__copy {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  max-width: 340px;
+}
+.ov-state__title {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: var(--type-paragraph-small-size);
+  font-weight: var(--type-paragraph-semibold-weight);
+  line-height: 1.5;
+}
+.ov-state__hint {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--type-paragraph-mini-size);
+  line-height: 1.65;
+}
+.ov-state__action {
+  margin-block-start: var(--space-4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-state--empty {
+    animation: none;
+  }
 }
 .ov-state--error {
   color: var(--ext-status-danger-fg);

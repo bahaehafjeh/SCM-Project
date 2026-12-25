@@ -15,14 +15,14 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** Shared email check (sign-in and password recovery) */
 export function emailError(email: string): string | null {
   if (!email) return 'ایمیل را وارد کنید'
-  if (!EMAIL.test(email)) return 'قالب ایمیل درست نیست'
+  if (!EMAIL.test(email)) return 'ایمیل معتبر وارد کنید.'
   return null
 }
 
 /** Design-review states (same idea as the alert panel's `preview()`): ?state=error | locked */
 const BANNERS: Record<string, string> = {
   error: 'ایمیل یا رمز عبور درست نیست.',
-  locked: 'به‌دلیل چند تلاش ناموفق، حساب برای ۱۵ دقیقه قفل شد.',
+  locked: 'پس از چند تلاش ناموفق، حساب ۱۵ دقیقه قفل شد.',
 }
 
 export function AuthBanner({ text }: { text: string }) {

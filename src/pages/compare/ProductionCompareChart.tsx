@@ -3,7 +3,7 @@ import { Inbox } from 'lucide-react'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { Panel } from '../../components/overview/Panel'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
-import { balancedAxis, fa } from '../../lib/industry/format'
+import { fa, niceTicks } from '../../lib/industry/format'
 import { faDigits } from '../../lib/industry/months'
 import type {
   CompareCountry,
@@ -92,7 +92,7 @@ export function ProductionCompareChart({
     [rows, shown, metricMeta.id],
   )
 
-  const balAxis = useMemo(() => {
+  const yAxis = useMemo(() => {
     let maxVal = 0
     for (const r of visibleRows) {
       for (const p of shown) {
@@ -100,7 +100,7 @@ export function ProductionCompareChart({
         if (typeof v === 'number' && v > maxVal) maxVal = v
       }
     }
-    return balancedAxis(Math.max(maxVal * 1.08, 1), 8)
+    return niceTicks(Math.max(maxVal * 1.05, 1), 6)
   }, [visibleRows, shown])
 
   const rawByYear = useMemo(
@@ -108,29 +108,14 @@ export function ProductionCompareChart({
     [visibleRows],
   )
 
-  const plotRows = useMemo(
-    () =>
-      visibleRows.map((r) => {
-        const mapped: CompareSeriesRow = { ...r }
-        for (const p of shown) {
-          const val = r[p.id]
-          mapped[p.id] = typeof val === 'number' ? balAxis.toPlot(val) : null
-        }
-        return mapped
-      }),
-    [visibleRows, shown, balAxis],
-  )
-
   const formatTick = (v: number) => {
-    const idx = balAxis.plotTicks.findIndex((t) => Math.abs(t - v) < 1e-6)
-    const raw = idx >= 0 ? balAxis.ticks[idx] : v * v
     const dec =
-      raw > 0 && raw < 10 && Math.abs(raw - Math.round(raw)) > 1e-4
-        ? Math.abs(raw * 10 - Math.round(raw * 10)) > 1e-4
+      v > 0 && Math.abs(v - Math.round(v)) > 1e-4
+        ? Math.abs(v * 10 - Math.round(v * 10)) > 1e-4
           ? 2
           : 1
         : 0
-    return fa(raw, dec)
+    return fa(v, dec)
   }
 
   const years = useMemo(() => rows.map((r) => r.year), [rows])
@@ -201,7 +186,7 @@ export function ProductionCompareChart({
               role="img"
               aria-label={`روند ${metricMeta.label}، ${country.nameFa}، ${rangeMeta.label}`}
             >
-              <LineChart data={plotRows} margin={M}>
+              <LineChart data={visibleRows} margin={M}>
                 <CartesianGrid vertical={false} strokeDasharray="2 4" />
                 <XAxis
                   dataKey="yearLabel"
@@ -212,9 +197,8 @@ export function ProductionCompareChart({
                   tickMargin={8}
                 />
                 <YAxis
-                  domain={[0, balAxis.plotMax]}
-                  ticks={balAxis.plotTicks}
-                  padding={{ bottom: 12 }}
+                  domain={[0, yAxis.max]}
+                  ticks={yAxis.ticks}
                   tickFormatter={formatTick}
                   tickLine={false}
                   axisLine={{ stroke: 'var(--color-border)' }}
@@ -229,7 +213,7 @@ export function ProductionCompareChart({
                         const id = String(item.dataKey)
                         const prod = products.find((p) => p.id === id)
                         const rawVal = rawRow?.[id]
-                        const numVal = typeof rawVal === 'number' ? rawVal : Number(item.value) ** 2
+                        const numVal = typeof rawVal === 'number' ? rawVal : Number(item.value)
                         return {
                           key: id,
                           name: prod?.nameFa ?? id,

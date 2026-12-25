@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Link } from 'react-router-dom'
-import { alerts, shipments } from '../../data/overview'
-import { useAlertState } from '../../lib/alertStore'
-import { severityLabel } from './AlertParts'
+import { shipments } from '../../data/overview'
 import { formatNumber, formatPercent } from '../../lib/format'
 import { Panel } from './Panel'
 
@@ -32,9 +29,6 @@ export function ShipmentStatus() {
     return { ...s, share, a0, a1: acc * Math.PI }
   })
   const current = segs.find((s) => s.id === active)
-  const st = useAlertState()
-  // One entity, one panel: each shipment with an open alert opens that alert
-  const withAlert = alerts.filter((a) => a.type === 'shipment' && !st.closed[a.id])
 
   return (
     <Panel
@@ -94,24 +88,6 @@ export function ShipmentStatus() {
           </div>
         </div>
       </div>
-      {withAlert.length > 0 && (
-        <div className="ship__alerts">
-          <p className="ship__alerts-title">محموله‌های دارای هشدار</p>
-          <ul>
-            {withAlert.map((a) => (
-              <li key={a.id}>
-                <Link to={`/?alert=${a.code}`} className="ship__alert" aria-label={`باز کردن هشدار ${severityLabel[a.severity]}: ${a.title}`}>
-                  <span className={`stock__alert stock__alert--${a.severity}`}>
-                    <span className="stock__alert-dot" aria-hidden="true" />
-                    {severityLabel[a.severity]}
-                  </span>
-                  <span className="ship__alert-title">{a.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </Panel>
   )
 }

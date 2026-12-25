@@ -24,9 +24,9 @@ export function ShareCard({ ctx }: { ctx: CardCtx }) {
     <Card
       ctx={ctx}
       state={stateOf(ctx, !!s)}
-      title={`سهم مواد در ${month ?? AXIS[ctx.range.to]}`}
-      subtitle="سهم از مبلغ کل خرید ماه پایان"
-      guide={`سهم هر قلم از کل خرید ${month ?? 'ماه'} به تفکیک وارداتی و داخلی.`}
+      title={`سهم از مبلغ خرید در ${month ?? AXIS[ctx.range.to]}`}
+      subtitle="سهم از مبلغ خرید ماه پایانی"
+      guide={`سهم خرید داخلی و وارداتی هر قلم از کل خرید ${month ?? 'ماه'}`}
       actions={s && <HeaderStat label="جمع خرید ماه" value={amount(s.total)} unit={unit} />}
     >
       {s && (
@@ -69,7 +69,7 @@ export function ShareCard({ ctx }: { ctx: CardCtx }) {
                         <span role="columnheader" className="ind-srow__bar">
                           {/* Same layout as the rows (an invisible bar first), so «سهم» stands over the percents */}
                           <span className="ind-share__track is-ghost" aria-hidden="true" />
-                          <span className="ind-srow__pct">سهم</span>
+                          <span className="ind-srow__pct">سهم از مبلغ خرید</span>
                         </span>
                         <span role="columnheader">{unit}</span>
                       </div>

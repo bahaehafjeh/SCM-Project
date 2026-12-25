@@ -36,15 +36,9 @@ const COLUMNS: { label: string; sort?: SortKey; num?: boolean; w: string; cell: 
           {r.item}
           <span className={`ind-src ${r.source === 'وارداتی' ? 'is-import' : 'is-domestic'}`}>{r.source}</span>
         </p>
-        <p className="ind-item__meta" title={[r.month, r.reportVersion, r.trackingNo && `پیگیری ${r.trackingNo}`, r.cellRange && `خانه‌ها ${r.cellRange}`].filter(Boolean).join(' · ')}>
+        <p className="ind-item__meta" title={[r.month, r.reportVersion, r.cellRange && `خانه‌ها ${r.cellRange}`].filter(Boolean).join(' · ')}>
           <span className="n">{r.month}</span>
           {r.reportVersion && <> · {r.reportVersion}</>}
-          {r.trackingNo && (
-            <>
-              {' '}
-              · پیگیری <span className="n">{faDigits(r.trackingNo)}</span>
-            </>
-          )}
           {/* The cell range of the report (خانه‌ها) is in the hover title and the CSV, to keep the line short */}
         </p>
       </div>
@@ -228,10 +222,10 @@ export function YearMenu({ years, value, onPick }: { years: { year: number; n: n
   }
   return (
     <div ref={root} className="ind-pos">
-      <button ref={btn} type="button" className={`ind-btn ind-btn--sm ${open ? 'is-open' : ''}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={btn} type="button" className={`ind-btn ind-btn--sm ind-year-trigger ${open ? 'is-open' : ''}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="ind-muted">سال</span>
-        {value == null ? 'همه' : <span className="n">{faDigits(String(value))}</span>}
-        <ChevronDown size={14} aria-hidden="true" />
+        <span>{value == null ? 'همه' : <span className="n">{faDigits(String(value))}</span>}</span>
+        <ChevronDown size={14} className="ind-year-trigger__chev" aria-hidden="true" />
       </button>
       {open && (
         <ul className="ind-menu ind-menu--end ind-menu--years" role="listbox" aria-label="سال">

@@ -101,7 +101,7 @@ export function HealthGauge() {
       {why && (
         <div id="gauge-why" className="gauge-why" role="dialog" aria-label="عوامل اثرگذار بر شاخص سلامت">
           <div className="gauge-why__head">
-            <span>عوامل کاهنده امتیاز</span>
+            <span>دلایل کاهش امتیاز</span>
             <button type="button" className="gauge-why__close" onClick={() => setWhy(false)} aria-label="بستن">
               <X size={14} aria-hidden="true" />
             </button>

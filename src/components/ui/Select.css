@@ -19,8 +19,9 @@
   font-size: var(--type-paragraph-mini-size);
   cursor: pointer;
   transition:
-    border-color 160ms var(--ext-ease),
-    box-shadow 160ms var(--ext-ease);
+    border-color 240ms var(--ext-ease),
+    box-shadow 240ms var(--ext-ease),
+    background-color 240ms var(--ext-ease);
 }
 .ds-select__trigger:hover {
   border-color: var(--color-unofficial-border-3);
@@ -46,7 +47,7 @@
 .ds-select__chevron {
   flex: none;
   color: var(--color-muted-foreground);
-  transition: transform 200ms var(--ext-ease);
+  transition: transform 260ms var(--ext-ease);
 }
 .ds-select__trigger[aria-expanded='true'] .ds-select__chevron {
   transform: rotate(180deg);
@@ -67,7 +68,7 @@
   background: var(--color-card);
   box-shadow: var(--shadow-lg);
   transform-origin: top;
-  animation: ds-pop 170ms var(--ext-ease);
+  animation: ds-pop 240ms var(--ext-ease);
 }
 @keyframes ds-pop {
   from {
@@ -105,8 +106,8 @@
   font-size: var(--type-paragraph-mini-size);
   outline: none;
   transition:
-    border-color 160ms var(--ext-ease),
-    background-color 160ms var(--ext-ease);
+    border-color 220ms var(--ext-ease),
+    background-color 220ms var(--ext-ease);
 }
 .ds-select__search:hover:not(:focus) {
   background: color-mix(in srgb, var(--brand-neutrals-200) 38%, var(--color-muted));
@@ -137,8 +138,8 @@
   transform: translateY(-50%);
   cursor: pointer;
   transition:
-    background-color 140ms var(--ext-ease),
-    color 140ms var(--ext-ease);
+    background-color 220ms var(--ext-ease),
+    color 220ms var(--ext-ease);
 }
 .ds-select__searchclear:hover {
   background: var(--color-unofficial-border-1, rgb(0 0 0 / 0.06));
@@ -167,8 +168,8 @@
   line-height: 1.45;
   cursor: pointer;
   transition:
-    background-color 140ms var(--ext-ease),
-    color 140ms var(--ext-ease);
+    background-color 220ms var(--ext-ease),
+    color 220ms var(--ext-ease);
 }
 .ds-select__option:hover:not([aria-selected='true']),
 .ds-select__option.is-active:not([aria-selected='true']) {

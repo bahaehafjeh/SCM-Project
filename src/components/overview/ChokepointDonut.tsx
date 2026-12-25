@@ -51,7 +51,7 @@ export function ChokepointDonut() {
   return (
     <Panel
       title="سهم گلوگاه‌ها از تجارت عبوری"
-      subtitle="از مجموع ارزش عبوری ۱۱ گلوگاه اصلی · میلیون دلار"
+      subtitle="ارزش عبور از ۱۱ گلوگاه اصلی به میلیون دلار"
       index={3}
       className="donut-panel"
       // Total sits in the header, beside the title, so the chart has the body to itself
@@ -64,7 +64,7 @@ export function ChokepointDonut() {
           </span>
         </div>
       }
-      guide="هر مسیر ممکن است از چند گلوگاه عبور کند؛ به همین دلیل جمع سهم‌ها ۱۰۰٪ نمی‌شود. «سایر» شامل ۷ گلوگاه دیگر است."
+      guide="هر مسیر ممکن است چند گلوگاه داشته باشد. پس مجموع سهم‌ها لزوماً ۱۰۰٪ نیست. «سایر» شامل ۷ گلوگاه است."
     >
       <div className="donut-body">
         <div className="donut-col">
@@ -109,7 +109,7 @@ export function ChokepointDonut() {
                 onBlur={() => setActive(null)}
                 // A chokepoint opens on «نقشه مسیرها»; «سایر» groups seven, so it has nowhere single to go
                 onClick={() => !s.other && navigate(`/trade/routes?cp=${s.id}`)}
-                aria-label={`${s.name}: ${formatNumber(s.value)} میلیون دلار، ${formatPercent(s.share * 100)}${s.other ? `؛ ${s.other.members}` : '، باز کردن در نقشه مسیرها'}`}
+                aria-label={`${s.name}، ${formatNumber(s.value)} میلیون دلار، ${formatPercent(s.share * 100)}${s.other ? `؛ ${s.other.members}` : '. نمایش در نقشه مسیرها'}`}
               >
                 <span className="donut__swatch" style={{ background: s.color }} aria-hidden="true" />
                 <span className="donut__name">{s.name}</span>

@@ -150,6 +150,7 @@ body > .floating-portal-wrap > .trends-scatter-cluster {
   pointer-events: auto;
 }
 body > .floating-portal-wrap > .routes-specs-pop,
+body > .floating-portal-wrap > .ind-symfacts__pop,
 body > .floating-portal-wrap > .trends-scatter-cluster,
 body > .floating-portal-wrap > .kg-edge-tooltip {
   display: grid;

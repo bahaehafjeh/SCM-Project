@@ -542,7 +542,7 @@
   background: var(--color-card);
   box-shadow: 0 24px 64px -16px rgb(16 24 40 / 0.35);
   outline: none;
-  animation: tb-pop 200ms var(--ext-ease);
+  animation: tb-pop 280ms var(--ext-ease);
 }
 .amodal__head {
   display: flex;

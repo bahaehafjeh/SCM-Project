@@ -419,19 +419,27 @@ function CommoditiesSemiDonutCard({
   const [selectedId, setSelectedId] = useState<string>('coffee')
   const [hoverId, setHoverId] = useState<string | null>(null)
 
-  const cx = 415
-  const cy = 274
-  const rIn = 108
-  const rOut = 218
-  const rOutHover = 226
+  const cx = 440
+  const cy = 282
+  const rIn = 98
+  const rOut = 192
+  const rOutHover = 200
 
+  // Balance share weight between the left and right quadrants so labels never cross the crown
   const ordered = useMemo(() => {
     const desc = [...slices].sort((a, b) => b.share - a.share)
     const leftGroup: typeof desc = []
     const rightGroup: typeof desc = []
-    desc.forEach((sl, idx) => {
-      if (idx % 2 === 0) leftGroup.push(sl)
-      else rightGroup.push(sl)
+    let leftSum = 0
+    let rightSum = 0
+    desc.forEach((sl) => {
+      if (leftSum <= rightSum) {
+        leftGroup.push(sl)
+        leftSum += sl.share
+      } else {
+        rightGroup.push(sl)
+        rightSum += sl.share
+      }
     })
     return [...leftGroup, ...rightGroup.reverse()]
   }, [slices])
@@ -448,36 +456,50 @@ function CommoditiesSemiDonutCard({
       return { slice: sl, startDeg, endDeg, midDeg, idx }
     })
 
-    const splitIdx = Math.ceil(raw.length / 2)
-    const leftItems = raw.slice(0, splitIdx).reverse()
-    const rightItems = raw.slice(splitIdx)
+    const rElbow = rOut + 14
+    const busOff = rOut + 22
+    const colOff = rOut + 52
+    const yTop = cy - rOut - 40
+    const yBot = cy - 16
 
-    const rHalo = rOut + 22
-    const yStart = cy - rHalo + 6
-    const yEnd = cy - 12
+    const layoutSide = (items: typeof raw, side: 'left' | 'right') => {
+      const isLeft = side === 'left'
+      // Strictly monotonic top-to-bottom ordering matches actual arc angles
+      const sorted = [...items].sort((a, b) => (isLeft ? b.midDeg - a.midDeg : a.midDeg - b.midDeg))
+      const n = sorted.length
+      const busX = isLeft ? cx - busOff : cx + busOff
+      const colX = isLeft ? cx - colOff : cx + colOff
 
-    const leftCount = Math.max(1, leftItems.length)
-    const leftComputed = leftItems.map((item, idx) => {
-      const t = leftCount === 1 ? 0.5 : idx / (leftCount - 1)
-      const labelY = yStart + t * (yEnd - yStart)
-      const dy = Math.min(0, labelY - cy)
-      const archX = cx - Math.sqrt(Math.max(0, rHalo * rHalo - dy * dy))
-      // Guarantee slight horizontal separation for top-most crown spoke
-      const labelX = Math.min(archX, cx - 22 - idx * 8)
-      const p0 = polarPt(cx, cy, rOut + 4, item.midDeg)
-      return { item, p0, labelX, labelY, side: 'left' as const }
-    })
+      return sorted.map((item, idx) => {
+        const t = n === 1 ? 0.5 : idx / (n - 1)
+        const labelY = yTop + t * (yBot - yTop)
+        const p0 = polarPt(cx, cy, rOut + 2, item.midDeg)
+        const p1 = polarPt(cx, cy, rElbow, item.midDeg)
+        const dy = Math.min(0, p1.y - cy)
+        const archX = Math.sqrt(Math.max(0, rElbow * rElbow - dy * dy))
+        const p2 = {
+          x: isLeft ? Math.min(busX, cx - archX - 4) : Math.max(busX, cx + archX + 4),
+          y: p1.y,
+        }
+        const labelX = colX
+        const points = [
+          `${p0.x.toFixed(1)},${p0.y.toFixed(1)}`,
+          `${p1.x.toFixed(1)},${p1.y.toFixed(1)}`,
+          `${p2.x.toFixed(1)},${p2.y.toFixed(1)}`,
+          `${labelX.toFixed(1)},${labelY.toFixed(1)}`,
+        ].join(' ')
+        return { item, points, labelX, labelY, side }
+      })
+    }
 
-    const rightCount = Math.max(1, rightItems.length)
-    const rightComputed = rightItems.map((item, idx) => {
-      const t = rightCount === 1 ? 0.5 : idx / (rightCount - 1)
-      const labelY = yStart + t * (yEnd - yStart)
-      const dy = Math.min(0, labelY - cy)
-      const archX = cx + Math.sqrt(Math.max(0, rHalo * rHalo - dy * dy))
-      const labelX = Math.max(archX, cx + 22 + (rightCount - 1 - idx) * 8)
-      const p0 = polarPt(cx, cy, rOut + 4, item.midDeg)
-      return { item, p0, labelX, labelY, side: 'right' as const }
-    })
+    const leftComputed = layoutSide(
+      raw.filter((a) => a.midDeg < -90),
+      'left',
+    )
+    const rightComputed = layoutSide(
+      raw.filter((a) => a.midDeg >= -90),
+      'right',
+    )
 
     const computedMap = new Map(
       [...leftComputed, ...rightComputed].map((entry) => [entry.item.slice.id, entry]),
@@ -487,7 +509,7 @@ function CommoditiesSemiDonutCard({
       const meta = computedMap.get(a.slice.id)!
       return {
         ...a,
-        p0: meta.p0,
+        points: meta.points,
         labelX: meta.labelX,
         labelY: meta.labelY,
         side: meta.side,
@@ -523,14 +545,14 @@ function CommoditiesSemiDonutCard({
       <div className="st-semi-stage">
         <div className="st-semi-svg-wrap">
           <svg
-            viewBox="0 0 800 290"
+            viewBox="0 0 880 306"
             className="st-semi-svg"
             role="img"
             aria-label="نمودار نیم‌دایره سهم ۱۴ کالای اساسی"
           >
             {/* Subtle inner decorative baseline & architectural arch */}
             <path
-              d={`M ${cx - 96} ${cy} A 96 96 0 0 1 ${cx + 96} ${cy}`}
+              d={`M ${cx - 88} ${cy} A 88 88 0 0 1 ${cx + 88} ${cy}`}
               fill="none"
               stroke="var(--color-unofficial-border-2, var(--color-border))"
               strokeWidth="1"
@@ -557,39 +579,39 @@ function CommoditiesSemiDonutCard({
                   d={describeRingSlice(cx, cy, rIn, isHov ? rOutHover : rOut, startDeg, endDeg)}
                   fill={slice.color}
                   opacity={isDim ? 0.34 : 1}
-                  style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
+                  style={{ cursor: 'pointer', transition: 'opacity 280ms var(--ext-ease)' }}
                   onMouseEnter={() => setHoverId(slice.id)}
                   onClick={() => setSelectedId(slice.id)}
                 />
               )
             })}
 
-            {/* Clean Sunburst Radial Spokes + Callout Labels */}
-            {arcs.map(({ slice, p0, labelX, labelY, side }) => {
+            {/* Non-crossing Sunburst Leader Lines + Callout Labels */}
+            {arcs.map(({ slice, points, labelX, labelY, side }) => {
               const isHov = hoverId === slice.id
               const isDim = hoverId !== null && !isHov
               return (
                 <g
                   key={slice.id}
                   opacity={isDim ? 0.34 : 1}
-                  style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
+                  style={{ cursor: 'pointer', transition: 'opacity 280ms var(--ext-ease)' }}
                   onMouseEnter={() => setHoverId(slice.id)}
                   onClick={() => setSelectedId(slice.id)}
                 >
-                  <line
-                    x1={p0.x.toFixed(1)}
-                    y1={p0.y.toFixed(1)}
-                    x2={labelX.toFixed(1)}
-                    y2={labelY.toFixed(1)}
+                  <polyline
+                    points={points}
+                    fill="none"
                     stroke={isHov ? slice.color : 'var(--color-border)'}
                     strokeWidth={isHov ? 1.8 : 1.1}
                     strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ transition: 'stroke 240ms var(--ext-ease), stroke-width 240ms var(--ext-ease)' }}
                   />
                   <circle cx={labelX} cy={labelY} r={isHov ? 4.4 : 3.5} fill={slice.color} />
                   {side === 'left' ? (
                     <>
                       <text
-                        x={labelX - 7}
+                        x={labelX - 8}
                         y={labelY + 4.5}
                         textAnchor="end"
                         className={`st-semi-pct num ${isHov ? 'is-active' : ''}`}
@@ -597,7 +619,7 @@ function CommoditiesSemiDonutCard({
                         {formatPercent(slice.share)}
                       </text>
                       <text
-                        x={labelX - 48}
+                        x={labelX - 50}
                         y={labelY + 4.5}
                         textAnchor="end"
                         className={`st-semi-lbl ${isHov ? 'is-active' : ''}`}
@@ -608,7 +630,7 @@ function CommoditiesSemiDonutCard({
                   ) : (
                     <>
                       <text
-                        x={labelX + 7}
+                        x={labelX + 8}
                         y={labelY + 4.5}
                         textAnchor="start"
                         className={`st-semi-pct num ${isHov ? 'is-active' : ''}`}
@@ -616,7 +638,7 @@ function CommoditiesSemiDonutCard({
                         {formatPercent(slice.share)}
                       </text>
                       <text
-                        x={labelX + 48}
+                        x={labelX + 50}
                         y={labelY + 4.5}
                         textAnchor="start"
                         className={`st-semi-lbl ${isHov ? 'is-active' : ''}`}
@@ -774,7 +796,7 @@ function CommodityGroupsBubbleCard({
 
   const scheduleCloseHs = () => {
     if (hsCloseTimer.current !== null) window.clearTimeout(hsCloseTimer.current)
-    hsCloseTimer.current = window.setTimeout(() => setHsOpen(false), 120)
+    hsCloseTimer.current = window.setTimeout(() => setHsOpen(false), 180)
   }
 
   const h = 264
@@ -1009,7 +1031,7 @@ function CommodityGroupsBubbleCard({
                   fillOpacity={isActive ? 0.94 : isDim ? 0.45 : 0.78}
                   stroke="var(--color-card)"
                   strokeWidth={isActive ? 2.2 : 1.6}
-                  style={{ transition: 'fill-opacity 150ms ease, r 150ms ease' }}
+                  style={{ transition: 'fill-opacity 280ms var(--ext-ease), r 280ms var(--ext-ease), stroke-width 240ms var(--ext-ease)' }}
                 />
                 {/* Larger hit region for smaller bubbles */}
                 <circle cx={b.x} cy={b.y} r={Math.max(16, b.r + 4)} fill="transparent" />
@@ -1155,26 +1177,37 @@ function PortTypesSunburstCard() {
     })
   }, [])
 
-  // Precompute evenly spaced label Y positions while hugging outer arc heights
+  // Precompute evenly spaced label Y positions and leader line geometry
   const labelPositions = useMemo(() => {
-    const rawYs = outerArcs.map((a) => cy + (r3 + 4) * Math.sin((a.midDeg * Math.PI) / 180))
+    const rawYs = outerArcs.map((a) => cy + (r3 + 8) * Math.sin((a.midDeg * Math.PI) / 180))
     const adjusted = [...rawYs]
-    const minGap = 24
+    const minGap = 25
     for (let i = 1; i < adjusted.length; i++) {
       if (adjusted[i] - adjusted[i - 1] < minGap) {
         adjusted[i] = adjusted[i - 1] + minGap
       }
     }
-    const overflow = adjusted[adjusted.length - 1] - 268
+    const overflow = adjusted[adjusted.length - 1] - 266
     if (overflow > 0) {
       for (let i = 0; i < adjusted.length; i++) adjusted[i] -= overflow
     }
+    const topOverflow = 34 - adjusted[0]
+    if (topOverflow > 0) {
+      for (let i = 0; i < adjusted.length; i++) adjusted[i] += topOverflow
+    }
+    const labelColX = cx + r3 + 38
     return outerArcs.map((a, idx) => {
-      const anchorPt = polarPt(cx, cy, r3 + 8, a.midDeg)
+      const startPt = polarPt(cx, cy, r3 + 1, a.midDeg)
+      const elbowPt = polarPt(cx, cy, r3 + 15, a.midDeg)
+      const labelY = adjusted[idx]
+      const endX = labelColX - 6
       return {
         ...a,
-        labelX: Math.max(anchorPt.x + 6, cx + r3 * Math.cos((a.midDeg * Math.PI) / 180) + 10),
-        labelY: adjusted[idx],
+        startPt,
+        elbowPt,
+        endX,
+        labelX: labelColX,
+        labelY,
       }
     })
   }, [outerArcs])
@@ -1205,7 +1238,7 @@ function PortTypesSunburstCard() {
             </strong>
           </article>
           <article className="st-ports-stat">
-            <span>تعداد کشورهای متمایز دارای بندر</span>
+            <span>کشورهای دارای بندر</span>
             <strong>{formatNumber(PORT_TYPES_SUMMARY.distinctCountries)}</strong>
           </article>
           <article className="st-ports-stat">
@@ -1225,8 +1258,8 @@ function PortTypesSunburstCard() {
             <path
               d={describeRingSlice(cx, cy, r0, r1, innerOtherEnd + 0.8, 360 + innerOtherStart - 0.8)}
               fill="#22273c"
-              opacity={hoverPort && hoverPort.id !== 'maritime' ? 0.6 : 1}
-              style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
+              opacity={hoverPort && hoverPort.id !== 'maritime' ? 0.55 : 1}
+              style={{ cursor: 'pointer', transition: 'opacity 280ms var(--ext-ease)' }}
               onMouseEnter={(e) => {
                 setHoverPort({
                   id: 'maritime',
@@ -1244,8 +1277,8 @@ function PortTypesSunburstCard() {
             <path
               d={describeRingSlice(cx, cy, r0, r1, innerOtherStart, innerOtherEnd)}
               fill="#274be6"
-              opacity={hoverPort && hoverPort.id !== 'other' ? 0.72 : 1}
-              style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
+              opacity={hoverPort && hoverPort.id !== 'other' ? 0.65 : 1}
+              style={{ cursor: 'pointer', transition: 'opacity 280ms var(--ext-ease)' }}
               onMouseEnter={(e) => {
                 setHoverPort({
                   id: 'other',
@@ -1265,8 +1298,8 @@ function PortTypesSunburstCard() {
                 key={item.id}
                 d={describeRingSlice(cx, cy, r2, r3, startDeg, endDeg)}
                 fill={item.color}
-                opacity={hoverPort && hoverPort.id !== item.id ? 0.55 : 1}
-                style={{ cursor: 'pointer', transition: 'opacity 150ms ease' }}
+                opacity={hoverPort && hoverPort.id !== item.id ? 0.45 : 1}
+                style={{ cursor: 'pointer', transition: 'opacity 280ms var(--ext-ease)' }}
                 onMouseEnter={(e) => {
                   setHoverPort({
                     id: item.id,
@@ -1313,17 +1346,19 @@ function PortTypesSunburstCard() {
               </text>
             </g>
 
-            {/* Outer labels + colored percentage pills */}
-            {labelPositions.map(({ item, labelX, labelY }) => {
-              const badgeW = 42
-              const badgeX = labelX
-              const textX = badgeX + badgeW + 8
+            {/* Outer labels with leader lines (percentages shown only on hover tooltip) */}
+            {labelPositions.map(({ item, startPt, elbowPt, endX, labelX, labelY }) => {
               const isLight = item.id === 'inland'
+              const strokeColor = isLight ? '#9da6ea' : item.color
+              const textColor = isLight ? '#6470d6' : item.color
+              const isActive = hoverPort?.id === item.id
+              const isDim = hoverPort !== null && !isActive
               return (
                 <g
                   key={item.id}
-                  style={{ cursor: 'default' }}
-                  onMouseEnter={() => {
+                  opacity={isDim ? 0.45 : 1}
+                  style={{ cursor: 'pointer', transition: 'opacity 280ms var(--ext-ease)' }}
+                  onMouseEnter={(e) => {
                     setHoverPort({
                       id: item.id,
                       label: item.label,
@@ -1331,32 +1366,36 @@ function PortTypesSunburstCard() {
                       count: item.count,
                       color: item.color,
                     })
+                    setTipPos({ x: e.clientX, y: e.clientY })
+                  }}
+                  onMouseMove={(e) => setTipPos({ x: e.clientX, y: e.clientY })}
+                  onMouseLeave={() => {
+                    setHoverPort(null)
                     setTipPos(null)
                   }}
-                  onMouseLeave={() => setHoverPort(null)}
                 >
-                  <rect
-                    x={badgeX}
-                    y={labelY - 10}
-                    width={badgeW}
-                    height={19}
-                    rx={4}
-                    fill={item.badgeBg}
+                  <polyline
+                    points={`${startPt.x.toFixed(1)},${startPt.y.toFixed(1)} ${elbowPt.x.toFixed(1)},${labelY.toFixed(1)} ${endX.toFixed(1)},${labelY.toFixed(1)}`}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth={isActive ? 1.6 : 1.1}
+                    strokeOpacity={isActive ? 0.95 : 0.65}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ transition: 'stroke-width 240ms var(--ext-ease), stroke-opacity 280ms var(--ext-ease)' }}
+                  />
+                  <circle
+                    cx={startPt.x}
+                    cy={startPt.y}
+                    r={isActive ? 2.6 : 1.9}
+                    fill={strokeColor}
+                    style={{ transition: 'r 240ms var(--ext-ease)' }}
                   />
                   <text
-                    x={badgeX + badgeW / 2}
-                    y={labelY + 3.5}
-                    textAnchor="middle"
-                    fill={item.badgeText}
-                    className="st-ports-out-badge num"
-                  >
-                    {item.pctLabel}
-                  </text>
-                  <text
-                    x={textX}
+                    x={labelX}
                     y={labelY + 4}
                     textAnchor="start"
-                    fill={isLight ? '#7882dc' : item.color}
+                    fill={textColor}
                     className="st-ports-out-label"
                   >
                     {item.label}
@@ -1843,7 +1882,7 @@ export function StatisticalAnalysisView() {
                   {prodViewMode === 'yoy'
                     ? 'رشد سالانه (درصد)'
                     : `${prodComparison.metricMeta.label} (${prodDisplayUnit})`}{' '}
-                  · {formatNumber(1961)} تا {formatNumber(2024)}
+                  · {toFaDigits('1961')} تا {toFaDigits('2024')}
                 </p>
               </div>
               <div className="st-prod-controls">
@@ -2101,7 +2140,7 @@ export function StatisticalAnalysisView() {
                           textAnchor="middle"
                           className={`st-axis-text ${isActive ? 'is-active' : ''}`}
                         >
-                          {formatNumber(yr)}
+                          {toFaDigits(String(yr))}
                         </text>
                       )}
                       <rect
@@ -2134,7 +2173,7 @@ export function StatisticalAnalysisView() {
                     offsetY={-88}
                   >
                     <div className="trends-chart-tip chart-tip" role="tooltip" dir="rtl">
-                      <p className="chart-tip__label num">سال {formatNumber(yr)}</p>
+                      <p className="chart-tip__label num">سال {toFaDigits(String(yr))}</p>
                       <ul className="chart-tip__list">
                         <li>
                           <span

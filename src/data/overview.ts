@@ -50,7 +50,7 @@ export const kpis: Kpi[] = [
     value: 70,
     suffix: '٪',
     unit: '۳۵ از ۵۰ محموله',
-    title: 'نرخ تحویل به‌موقع',
+    title: 'سهم محموله‌های طبق برنامه',
     details: [
       { text: '۱۱ با تأخیر', tone: 'warning' },
       { text: '۴ دچار اختلال', tone: 'danger' },
@@ -96,7 +96,7 @@ export interface ChainStep {
 }
 
 export const chain: ChainStep[] = [
-  { domain: 'raw-materials-warehousing', title: 'مواد اولیه و انبار آنها', note: 'مواد خام و موجودی انبارها', coverage: 40, to: '/supply-chain/raw-materials' },
+  { domain: 'raw-materials-warehousing', title: 'مواد اولیه و انبار', note: 'مواد خام و موجودی انبارها', coverage: 40, to: '/supply-chain/raw-materials' },
   { domain: 'industries', title: 'صنایع', note: 'کارخانه‌های تولیدکننده', coverage: 5 },
   { domain: 'packaging', title: 'بسته‌بندی', note: 'مواد بسته‌بندی و نوع آن‌ها', coverage: 15 },
   { domain: 'distribution', title: 'توزیع', note: 'حمل‌ونقل و مسیرهای توزیع', coverage: 15 },
@@ -143,7 +143,7 @@ export const shipments = {
     { id: 'delayed', label: 'با تأخیر', count: 11, tone: 'warning' },
     { id: 'disrupted', label: 'دچار اختلال', count: 4, tone: 'danger' },
   ] as const,
-  definition: 'با تأخیر: بیش از ۲۴ ساعت دیرکرد · دچار اختلال: توقف حرکت یا قطع اطلاعات بیش از ۲۴ ساعت.',
+  definition: 'تاخیر یعنی بیش از ۲۴ ساعت دیرکرد. اختلال یعنی توقف حرکت یا قطع اطلاعات بیش از ۲۴ ساعت.',
 }
 
 // ── Alerts: see ./alerts (re-exported so existing imports keep working) ──────
@@ -197,8 +197,8 @@ export interface CommodityTrend {
   sampleCurve: number[]
 }
 export const commodityTrends: CommodityTrend[] = [
-  { id: 'crude', name: 'نفت خام', category: 'انرژی و هیدروکربوری', value: 2035811, change: -91.5, sampleCurve: [60, 63, 66, 64, 61, 58, 57, 55, 52, 44, 24, 5.1] },
-  { id: 'lpg', name: 'گاز نفتی', category: 'انرژی و پتروشیمی', value: 1082575.9, change: -93.7, sampleCurve: [50, 46, 53, 49, 56, 51, 58, 54, 49, 22, 12, 3.15] },
-  { id: 'coal', name: 'زغال‌سنگ', category: 'سوخت فسیلی و معادن', value: 292166, change: -97.5, sampleCurve: [40, 44, 50, 57, 62, 66, 63, 58, 50, 36, 16, 1] },
-  { id: 'iron', name: 'سنگ آهن', category: 'فلزات و صنایع فولاد', value: 289311.5, change: -91.4, sampleCurve: [55, 49, 58, 52, 47, 56, 61, 50, 45, 40, 42, 4.73] },
+  { id: 'palm-rbd', name: 'روغن خام پالم و RBD', category: 'روغن‌های خوراکی', value: 51.84, change: 8.4, sampleCurve: [4.2, 4.4, 4.7, 4.5, 4.8, 4.6, 4.9, 5.0, 4.7, 4.3, 3.4, 2.34] },
+  { id: 'raw-sugar', name: 'شکر خام نیشکر', category: 'شکر و قند', value: 43.32, change: -5.2, sampleCurve: [3.9, 3.7, 4.1, 3.8, 4.2, 3.9, 4.0, 3.8, 3.7, 3.5, 2.9, 1.82] },
+  { id: 'veal', name: 'گوشت گوساله', category: 'پروتئین و دام', value: 39.6, change: 4.1, sampleCurve: [3.3, 3.4, 3.6, 3.5, 3.8, 3.7, 3.6, 3.5, 3.4, 3.1, 2.8, 1.9] },
+  { id: 'soy-oil', name: 'روغن سویا خام', category: 'روغن‌های خوراکی', value: 34.18, change: -3.6, sampleCurve: [3.0, 2.9, 3.2, 3.1, 2.8, 3.1, 3.3, 2.9, 2.8, 2.7, 2.6, 1.78] },
 ]

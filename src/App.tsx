@@ -16,19 +16,46 @@ import { AuthLayout } from './pages/auth/AuthLayout'
 import { LoginPage } from './pages/auth/LoginPage'
 import { RegisterPage } from './pages/auth/RegisterPage'
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
+import { SupplyCoveragePage } from './pages/dataStatus/SupplyCoveragePage'
 
-// «نقشه مسیرها» carries the map library (about 1 MB): loaded only when the page is opened
-const RoutesPage = lazy(() => import('./pages/routes/RoutesPage').then((m) => ({ default: m.RoutesPage })))
-const TradeTrendsPage = lazy(() => import('./pages/trends/TradeTrendsPage').then((m) => ({ default: m.TradeTrendsPage })))
-const IndustryPage = lazy(() => import('./pages/industry/IndustryPage').then((m) => ({ default: m.IndustryPage })))
-const ProductComparePage = lazy(() => import('./pages/compare/ProductComparePage').then((m) => ({ default: m.ProductComparePage })))
-const SupplyCoveragePage = lazy(() =>
-  import('./pages/dataStatus/SupplyCoveragePage').then((m) => ({ default: m.SupplyCoveragePage })),
-)
-const DataModulePage = lazy(() =>
+// Retry transient dynamic-import fetch failures once (e.g. after a dev-server restart or brief network blip)
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  loader: () => Promise<{ default: T }>,
+) {
+  return lazy(async () => {
+    try {
+      return await loader()
+    } catch (err) {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      return loader().catch((retryErr) => {
+        const msg = String(err instanceof Error ? err.message : err)
+        const isChunkError =
+          msg.includes('Failed to fetch dynamically imported module') ||
+          msg.includes('Importing a module script failed')
+        if (isChunkError && typeof window !== 'undefined') {
+          const key = `lazy_reload_${window.location.pathname}`
+          if (!window.sessionStorage.getItem(key)) {
+            window.sessionStorage.setItem(key, '1')
+            window.location.reload()
+            return new Promise<{ default: T }>(() => {})
+          }
+          window.sessionStorage.removeItem(key)
+        }
+        throw retryErr
+      })
+    }
+  })
+}
+
+// Heavy pages (maps, charts, large workspaces) load on demand with automatic retry
+const RoutesPage = lazyWithRetry(() => import('./pages/routes/RoutesPage').then((m) => ({ default: m.RoutesPage })))
+const TradeTrendsPage = lazyWithRetry(() => import('./pages/trends/TradeTrendsPage').then((m) => ({ default: m.TradeTrendsPage })))
+const IndustryPage = lazyWithRetry(() => import('./pages/industry/IndustryPage').then((m) => ({ default: m.IndustryPage })))
+const ProductComparePage = lazyWithRetry(() => import('./pages/compare/ProductComparePage').then((m) => ({ default: m.ProductComparePage })))
+const DataModulePage = lazyWithRetry(() =>
   import('./pages/dataStatus/DataModulePage').then((m) => ({ default: m.DataModulePage })),
 )
-const KnowledgeBasePage = lazy(() =>
+const KnowledgeBasePage = lazyWithRetry(() =>
   import('./pages/dataStatus/KnowledgeGraphCard').then((m) => ({ default: m.KnowledgeBasePage })),
 )
 
@@ -39,11 +66,7 @@ const built: Record<string, () => React.JSX.Element> = {
   'planning-scenarios': () => <ScenarioPage />,
   'settings-templates': () => <ScenarioTemplatesPage />,
   'planning-actions': () => <ActionsPage />,
-  'supply-coverage': () => (
-    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری پایش وضعیت داده‌ها" />}>
-      <SupplyCoveragePage />
-    </Suspense>
-  ),
+  'supply-coverage': () => <SupplyCoveragePage />,
   'rm-overview': () => (
     <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری پوشش و کیفیت داده‌ها" />}>
       <DataModulePage activeView="readiness" />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { ArrowLeft, Calendar, ChevronDown, TrendingDown, TrendingUp } from 'lucide-react'
+import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import { Select } from '../../components/ui/Select'
 import { BRIDGE_GROUP_LABEL, computeBridge, defaultBridgeMonths } from '../../lib/industry/derive'
 import type { Bridge, BridgeFigures, BridgeGroup, BridgeStep, BridgeStepKey } from '../../lib/industry/derive'
@@ -15,16 +16,19 @@ const zero = (v: number) => Math.abs(v) < 0.05
 const tone = (v: number | null) => (v == null || zero(v) ? 'is-zero' : v > 0 ? 'is-up' : 'is-down')
 const colorOf = (s: BridgeStep) => (zero(s.value) ? C.zero : s.value > 0 ? C.up : C.down)
 
-/** Closes on Escape and a click outside; focus back to the opener */
+/** Closes on Escape and a click outside; ignores portaled inner selects so picking a month never dismisses the dialog */
 function usePopover(open: boolean, onClose: () => void, root: React.RefObject<HTMLElement | null>, back: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!open) return
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if (document.querySelector('.floating-portal-wrap.ds-select-portal')) return
       onClose()
       back.current?.focus()
     }
     const down = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (target?.closest?.('.floating-portal-wrap, .ds-select-portal, .ds-select__pop')) return
       if (!root.current?.contains(e.target as Node)) onClose()
     }
     document.addEventListener('keydown', key)
@@ -199,8 +203,22 @@ function RangeButton({ ctx, base, current, onApply }: { ctx: CardCtx; base: stri
   usePopover(open, close, root, btn)
   const months = ctx.ds?.months ?? []
   const opt = (m: string) => ({ value: m, label: monthName(m) })
+  const prevMonth = shiftMonth(draft.current, -1)
   const lastYear = shiftMonth(draft.current, -12)
-  const setBase = (b: string) => setDraft((d) => ({ base: b, current: d.current > b ? d.current : (months.find((m) => m > b) ?? d.current) }))
+  const setBase = (b: string) =>
+    setDraft((d) => ({
+      base: b,
+      current: d.current > b ? d.current : (months.find((m) => m > b) ?? d.current),
+    }))
+  const setCurrent = (c: string) =>
+    setDraft((d) => ({
+      current: c,
+      base: d.base < c ? d.base : ([...months].reverse().find((m) => m < c) ?? d.base),
+    }))
+  const baseIdx = months.indexOf(draft.base)
+  const curIdx = months.indexOf(draft.current)
+  const span = baseIdx >= 0 && curIdx > baseIdx ? curIdx - baseIdx : 0
+  const canApply = draft.base < draft.current && months.includes(draft.base) && months.includes(draft.current)
   return (
     <div ref={root} className="ind-pos">
       <button
@@ -222,41 +240,66 @@ function RangeButton({ ctx, base, current, onApply }: { ctx: CardCtx; base: stri
       </button>
       {open && (
         <div className="ind-pop" role="dialog" aria-label="انتخاب بازه‌ی مقایسه">
-          <p className="ind-pop__title">انتخاب بازه‌ی مقایسه</p>
-          <div className="ind-pop__presets">
-            <button type="button" className={`ind-chip ${draft.base === shiftMonth(draft.current, -1) ? 'is-on' : ''}`} disabled={!months.includes(shiftMonth(draft.current, -1))} onClick={() => setDraft((d) => ({ ...d, base: shiftMonth(d.current, -1) }))}>
+          <div className="ind-pop__head">
+            <p className="ind-pop__title">انتخاب بازه‌ی مقایسه</p>
+            {span > 0 && <span className="ind-pop__span num">فاصله {fa(span)} ماه</span>}
+          </div>
+          <div className="ind-pop__presets" role="group" aria-label="بازه‌های آماده">
+            <button
+              type="button"
+              className={`ind-chip ${draft.base === prevMonth ? 'is-on' : ''}`}
+              disabled={!months.includes(prevMonth)}
+              onClick={() => setDraft((d) => ({ ...d, base: prevMonth }))}
+            >
               نسبت به ماه قبل
             </button>
-            <button type="button" className={`ind-chip ${draft.base === lastYear ? 'is-on' : ''}`} disabled={!months.includes(lastYear)} onClick={() => setDraft((d) => ({ ...d, base: lastYear }))}>
+            <button
+              type="button"
+              className={`ind-chip ${draft.base === lastYear ? 'is-on' : ''}`}
+              disabled={!months.includes(lastYear)}
+              onClick={() => setDraft((d) => ({ ...d, base: lastYear }))}
+            >
               نسبت به همان ماه سال قبل
             </button>
           </div>
           <div className="ind-pop__pair">
-            <Select label="ماه مبنا" value={draft.base} options={months.slice(0, -1).map(opt)} onChange={setBase} searchPlaceholder="جستجوی ماه" />
-            <Select label="ماه جاری" value={draft.current} options={months.filter((m) => m > draft.base).map(opt)} onChange={(c) => setDraft((d) => ({ ...d, current: c }))} searchPlaceholder="جستجوی ماه" />
+            <div className="ind-pop__field">
+              <span className="ind-pop__field-label">از (ماه مبنا)</span>
+              <Select label="ماه مبنا" value={draft.base} options={months.slice(0, -1).map(opt)} onChange={setBase} searchPlaceholder="جستجوی ماه" />
+            </div>
+            <div className="ind-pop__field">
+              <span className="ind-pop__field-label">تا (ماه جاری)</span>
+              <Select label="ماه جاری" value={draft.current} options={months.slice(1).map(opt)} onChange={setCurrent} searchPlaceholder="جستجوی ماه" />
+            </div>
           </div>
           <div className="ind-pop__foot">
-            <button
-              type="button"
-              className="ind-btn ind-btn--primary"
-              onClick={() => {
-                onApply(draft.base, draft.current)
-                close()
-                btn.current?.focus()
-              }}
-            >
-              اعمال
-            </button>
-            <button
-              type="button"
-              className="ind-btn"
-              onClick={() => {
-                close()
-                btn.current?.focus()
-              }}
-            >
-              انصراف
-            </button>
+            <span className="ind-pop__summary">
+              {monthName(draft.base)} <ArrowLeft size={12} aria-hidden="true" /> {monthName(draft.current)}
+            </span>
+            <div className="ind-pop__actions">
+              <button
+                type="button"
+                className="ind-btn ind-btn--primary"
+                disabled={!canApply}
+                onClick={() => {
+                  onApply(draft.base, draft.current)
+                  close()
+                  btn.current?.focus()
+                }}
+              >
+                اعمال
+              </button>
+              <button
+                type="button"
+                className="ind-btn"
+                onClick={() => {
+                  close()
+                  btn.current?.focus()
+                }}
+              >
+                انصراف
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -310,8 +353,24 @@ function GroupTable({ bridge, open, onToggle }: { bridge: Bridge; open: Set<stri
         <span role="columnheader">{monthName(bridge.base)}</span>
         <span role="columnheader">{monthName(bridge.current)}</span>
         <span role="columnheader">تغییر</span>
-        <span role="columnheader">اثر مقدار</span>
-        <span role="columnheader">اثر نرخ</span>
+        <span role="columnheader" className="ind-tree__th-info">
+          اثر مقدار
+          <InfoGuideTip
+            text="تغییر مقدار × نرخ ماه مبنا (میلیارد ریال): ((مقدار ماه جاری − مقدار ماه مبنا) × نرخ ریالی ماه مبنا) ÷ ۱٬۰۰۰٬۰۰۰٬۰۰۰. فقط برای اقلام با واحد تن که در هر دو ماه داده دارند محاسبه می‌شود."
+            iconSize={13}
+            prefer="top"
+            align="center"
+          />
+        </span>
+        <span role="columnheader" className="ind-tree__th-info">
+          اثر نرخ
+          <InfoGuideTip
+            text="تغییر کل مبلغ خرید − اثر مقدار (میلیارد ریال). تفاوت نرخ واحد روی مقدار جدید را نشان می‌دهد تا جمع اثر مقدار و اثر نرخ دقیقاً برابر تغییر کل مبلغ شود."
+            iconSize={13}
+            prefer="top"
+            align="center"
+          />
+        </span>
       </div>
       {bridge.groups.map((g) => {
         const can = g.rows.length > 0

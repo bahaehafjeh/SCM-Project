@@ -31,17 +31,6 @@ export function EnergyForecastSummaryCard({ ctx, energy }: { ctx: CardCtx; energ
     >
       {f && (
         <div className="ind-efsum">
-          <div className="ind-efsum__legend" aria-hidden="true">
-            <span>
-              <i className="is-ytd" />
-              مصرف از ابتدای سال ({fa(f.elapsedMonths)} ماه)
-            </span>
-            <span>
-              <i className="is-rem" />
-              مانده پیش‌بینی ({fa(f.remainingMonths)} ماه)
-            </span>
-          </div>
-
           <ul className="ind-efsum__list" aria-label="پیش‌بینی مصرف انرژی گزارش‌شده در کدال">
             {f.rows.map((r) => {
               const dim = hoverKey != null && hoverKey !== r.key

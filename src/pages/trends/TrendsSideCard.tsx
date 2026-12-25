@@ -3,7 +3,18 @@ import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, PieChart } from 'lucide-rea
 import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import type { CalcBasis, CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { fa } from '../routes/format'
-import { formatShare, formatUsd, formatWeight, shareColor } from './trendsFormat'
+import { formatShare, formatUsd, formatWeight } from './trendsFormat'
+
+function RankMedal({ rank }: { rank: 1 | 2 | 3 }) {
+  return (
+    <span
+      className={`trends-top10__badge trends-top10__badge--${rank}`}
+      aria-label={`رتبه ${fa(rank)}`}
+    >
+      {fa(rank)}
+    </span>
+  )
+}
 
 export function TrendsSideCard({
   countries,
@@ -112,7 +123,6 @@ export function TrendsSideCard({
   const top10Share = top10.reduce((s, c) => s + c.sharePct, 0)
   const otherShare = Math.max(0, 100 - top10Share)
   const hasOther = otherShare > 0.05 && (countries.length > 10 || top10Share < 99.9)
-  const maxShare = Math.max(top10[0]?.sharePct || 1, hasOther ? otherShare : 0)
 
   const totalFormatted = basis === 'value' ? formatUsd(totalValueUsd) : formatWeight(totalWeightTonnes)
   const totalLabel = basis === 'value' ? `ارزش کل ${flowLabel}` : `وزن کل ${flowLabel}`
@@ -138,21 +148,20 @@ export function TrendsSideCard({
 
       <ul className="trends-top10">
         {top10.map((c, idx) => {
-          const barColor = shareColor(c.sharePct, basis)
+          const rank = idx + 1
+          const isTop3 = rank <= 3
           return (
             <li key={c.iso3}>
-              <button type="button" className="trends-top10__row" onClick={() => onSelect(c.iso3)}>
-                <span className="trends-top10__rank">{fa(idx + 1)}</span>
-                <span className="trends-top10__name">{c.nameFa}</span>
-                <span className="trends-top10__track" aria-hidden="true">
-                  <span
-                    className="trends-top10__fill"
-                    style={{
-                      width: `${Math.max(5, (c.sharePct / maxShare) * 100)}%`,
-                      background: barColor,
-                    }}
-                  />
+              <button
+                type="button"
+                className={`trends-top10__row ${isTop3 ? `is-top3 is-rank-${rank}` : ''}`}
+                onClick={() => onSelect(c.iso3)}
+              >
+                <span className="trends-top10__rank">
+                  {rank <= 3 ? <RankMedal rank={rank as 1 | 2 | 3} /> : fa(rank)}
                 </span>
+                <span className="trends-top10__name">{c.nameFa}</span>
+                <span className="trends-top10__leader" aria-hidden="true" />
                 <span className="trends-top10__share">{formatShare(c.sharePct)}</span>
               </button>
             </li>
@@ -163,15 +172,7 @@ export function TrendsSideCard({
             <div className="trends-top10__row is-other">
               <span className="trends-top10__rank">—</span>
               <span className="trends-top10__name">سایر کشورها</span>
-              <span className="trends-top10__track" aria-hidden="true">
-                <span
-                  className="trends-top10__fill"
-                  style={{
-                    width: `${Math.max(5, (otherShare / maxShare) * 100)}%`,
-                    background: 'var(--brand-neutrals-400, #94a3b8)',
-                  }}
-                />
-              </span>
+              <span className="trends-top10__leader" aria-hidden="true" />
               <span className="trends-top10__share">{formatShare(otherShare)}</span>
             </div>
           </li>

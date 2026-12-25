@@ -289,7 +289,7 @@ export function applyBlock(o: { sel: Scenario; p: Params; m: ScenarioModel; deta
         text: `ترکیب در هشدار فقط «${combo.x.title}» است؛ مقدارها را همین کنید یا یکی را صفر کنید.`,
         patch: combo.patch,
       }
-    return { reason: 'combined', text: 'این سناریو دو اقدام دارد و هشدار گزینهٔ ترکیبی ندارد؛ روی هشدار ثبت نمی‌شود.' }
+    return { reason: 'combined', text: 'این هشدار اقدام ترکیبی نمی‌پذیرد. سناریوی دو‌اقدامی ثبت نمی‌شود.' }
   }
   if (c.code === 'unmatched') return { reason: 'unmatched', text: 'این سناریو با هیچ‌یک از گزینه‌های هشدار جور نیست.' }
   if (c.code === 'unitRejected') return { reason: 'unitRejected', text: `${o.unit!.unit} این اقدام را رد کرده است: ${o.unit!.reason}. سناریوی دیگری انتخاب کنید.` }

@@ -319,7 +319,13 @@ export function TradeTrendsPage() {
                     : 'نسبت به سه‌ماهه قبل'
             }
             showAllPartners={showAllPartners}
-            onSelectCountry={(iso3) => patchParams({ country: iso3 })}
+            onSelectCountry={(iso3, switchFlow) =>
+              patchParams(
+                switchFlow || !snapshot.byIso[iso3]
+                  ? { country: iso3, flow: flow === 'import' ? 'export' : 'import' }
+                  : { country: iso3 },
+              )
+            }
           />
         )
       )}

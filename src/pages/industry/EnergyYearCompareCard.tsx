@@ -4,7 +4,6 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import { ENERGY_UNIT_LABEL, energyCompareYears, energyYearCompareRows } from '../../lib/industry/energy'
 import type { EnergySet } from '../../lib/industry/energy'
-import { monthOfYear } from '../../lib/industry/sales'
 import type { YearRow } from '../../lib/industry/sales'
 import { fa, niceTicks } from '../../lib/industry/format'
 import { faDigits, monthName } from '../../lib/industry/months'
@@ -84,7 +83,7 @@ export function EnergyYearCompareCard({ ctx, energy }: { ctx: CardCtx; energy: E
                   .filter((y) => row[`y${y}`] != null)
                   .map((y) => ({
                     key: String(y),
-                    name: monthName(monthOfYear(y, row.k, 'fiscal')),
+                    name: faDigits(String(y)),
                     color: SHADES[years.indexOf(y)],
                     value: `${fa(Number(row[`y${y}`]), 1)} ${unit}`,
                   }))

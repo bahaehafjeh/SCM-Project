@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   AlertTriangle,
   Anchor,
@@ -7,14 +7,13 @@ import {
   CircleDot,
   DollarSign,
   Globe,
-  Info,
   MapPin,
   Route,
+  ShieldCheck,
   Table,
   TrendingUp,
   X,
 } from 'lucide-react'
-import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { COUNTRY_FA, MODE_LABEL, MONTHS, TOTAL_MONTHLY, chokepointById, routeById } from '../../data/routes'
 import type { Chokepoint, Month, TradeRoute } from '../../data/routes'
 import {
@@ -72,7 +71,7 @@ function Breadcrumbs({
   if (!cp && !route) return null
   const crumbs: { label: string; go?: () => void }[] = [
     {
-      label: s.iran ? 'به سمت ایران' : 'همهٔ جریان‌ها',
+      label: s.iran ? 'به مقصد بنادر ایران' : 'همهٔ جریان‌ها',
       go: () => select({ cp: null, route: null }),
     },
   ]
@@ -137,7 +136,11 @@ function ExposureTag({ level }: { level: Level }) {
   const cls = level === 'high' ? 'is-high' : level === 'medium' ? 'is-medium' : 'is-low'
   return (
     <span className={`routes-risk-tag ${cls}`}>
-      {level === 'high' && <AlertTriangle size={12} aria-hidden="true" />}
+      {level === 'low' ? (
+        <ShieldCheck size={12} aria-hidden="true" />
+      ) : (
+        <AlertTriangle size={12} aria-hidden="true" />
+      )}
       {LEVEL_LABEL[level]}
     </span>
   )
@@ -217,7 +220,7 @@ function OverviewSideStack({
                 iran
                   ? 'واردات دریایی به بنادر ایران'
                   : fromRoutes
-                    ? 'مجموع ماهانه مسیرهای منطبق با فیلترها'
+                    ? 'مجموع ماهانه مسیرهای نمونه انتخابی'
                     : 'مجموع ماهانه کل تجارت'
               }
               values={monthlySeries}
@@ -312,9 +315,6 @@ function HeroInsightsDropdown({
         <div className="routes-insights-body">
           {iran && big && big.share > 60 && (
             <div className="routes-alert-box">
-              <span className="rinsights__icon" aria-hidden="true">
-                <Info size={14} />
-              </span>
               <span className="routes-alert-box__text">
                 {pct(big.share)} واردات دریایی به بنادر ایران از {big.cp.short === 'هرمز' ? 'تنگهٔ هرمز' : big.cp.name} می‌گذرد.
               </span>
@@ -325,9 +325,6 @@ function HeroInsightsDropdown({
             <ul className="routes-insight-list">
               {notes.map((n) => (
                 <li key={n.kind} className="routes-insight-item">
-                  <span className="rinsights__icon" aria-hidden="true">
-                    <Info size={14} />
-                  </span>
                   <div className="routes-insight-item__body">
                     <strong>{n.main}</strong>
                     <span>{n.sub}</span>
@@ -372,7 +369,7 @@ function buildOverviewCards(p: PanelProps) {
           <div className="trends-sidecard__head">
             <div>
               <span className="routes-kicker">{p.s.iran ? 'مقصد بندرهای ایران' : 'شبکه جهانی مسیرها'}</span>
-              <h2 className="routes-hero-title">{p.s.iran ? 'به سمت ایران' : 'همهٔ جریان‌ها'}</h2>
+              <h2 className="routes-hero-title">{p.s.iran ? 'به مقصد بنادر ایران' : 'همهٔ جریان‌ها'}</h2>
             </div>
             {p.s.iran && (
               <button type="button" className="routes-text-btn" onClick={() => p.set({ iran: false })}>
@@ -577,7 +574,7 @@ function ChokepointSideStack({
               activeMonths={activeMonths}
               onSelectMonth={onSelectMonth}
               tone="blue"
-              infoText="ارزش ماهانه تجارت‌های عبوری از این گلوگاه؛ کلیک روی هر ماه فیلتر زمانی نقشه را تنظیم می‌کند."
+              infoText="ارزش ماهانه مبادلات عبوری از گلوگاه. با انتخاب ماه، نقشه همان ماه را می‌بینید."
             />
           ) : (
             <section className="routes-glass-card routes-routes-card" aria-label="مسیرهای عبوری">
@@ -621,119 +618,6 @@ function ChokepointSideStack({
   )
 }
 
-function ChokepointSpecsButton({ tradesN }: { tradesN: number }) {
-  const [hovered, setHovered] = useState(false)
-  const [pinned, setPinned] = useState(false)
-  const open = hovered || pinned
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const btnRef = useRef<HTMLButtonElement>(null)
-  const popRef = useRef<HTMLDivElement>(null)
-  const closeTimerRef = useRef<number | null>(null)
-
-  const clearTimer = () => {
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current)
-      closeTimerRef.current = null
-    }
-  }
-
-  const show = () => {
-    clearTimer()
-    setHovered(true)
-  }
-
-  const scheduleHide = () => {
-    clearTimer()
-    closeTimerRef.current = window.setTimeout(() => setHovered(false), 90)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => {
-      const target = e.target as Node
-      if (!wrapRef.current?.contains(target) && !popRef.current?.contains(target)) {
-        setPinned(false)
-        setHovered(false)
-      }
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPinned(false)
-        setHovered(false)
-      }
-    }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  useEffect(() => () => clearTimer(), [])
-
-  return (
-    <div
-      ref={wrapRef}
-      className="routes-specs-wrap routes-cp-info-wrap"
-      onMouseEnter={show}
-      onMouseLeave={scheduleHide}
-    >
-      <button
-        ref={btnRef}
-        type="button"
-        className="routes-cp-info-btn"
-        aria-label="مشخصات گلوگاه"
-        aria-expanded={open}
-        aria-describedby={open ? 'cp-specs-pop' : undefined}
-        onFocus={show}
-        onBlur={scheduleHide}
-        onClick={(e) => {
-          e.stopPropagation()
-          setPinned((v) => !v)
-        }}
-      >
-        <Info size={14} aria-hidden="true" />
-      </button>
-
-      <AnchoredPopoverPortal
-        anchorEl={btnRef.current}
-        open={open}
-        prefer="bottom"
-        align="start"
-        offset={8}
-        popRef={popRef}
-        className="routes-page routes-page--glass"
-        interactive
-        onMouseEnter={show}
-        onMouseLeave={scheduleHide}
-      >
-        <div className="routes-specs-pop" id="cp-specs-pop" role="tooltip">
-          <p className="routes-specs-pop__title">مشخصات</p>
-          <dl className="routes-specs-pop__list">
-            <div>
-              <dt>مبنای ارتباط</dt>
-              <dd>عبور ثبت‌شده در مسیر تجارت</dd>
-            </div>
-            <div>
-              <dt>تجارت‌های دارای ارزش معتبر</dt>
-              <dd>{fa(tradesN)}</dd>
-            </div>
-            <div>
-              <dt>ابعاد جغرافیایی تأییدشده</dt>
-              <dd>در داده‌ها موجود نیست</dd>
-            </div>
-            <div>
-              <dt>سهم از تجارت جهانی</dt>
-              <dd>از این مجموعه داده قابل محاسبه نیست</dd>
-            </div>
-          </dl>
-        </div>
-      </AnchoredPopoverPortal>
-    </div>
-  )
-}
-
 function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
   const d = dependencyOf(cp)
   const fromRoutes = hasRouteFilters(p.f)
@@ -766,7 +650,6 @@ function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
           <div className="routes-cp-header">
             <div className="routes-cp-title-wrap">
               <h2 className="routes-hero-title">{cp.name}</h2>
-              <ChokepointSpecsButton tradesN={tradesN} />
             </div>
           </div>
         </div>
@@ -785,7 +668,7 @@ function buildChokepointCards(p: PanelProps, cp: Chokepoint) {
           <div className="trends-kpi-tile">
             <span className="trends-kpi-tile__label">
               سهم از مسیرهای ثبت‌شده
-              <RoutesInfoTip text="سهم گلوگاه = ارزش عبوری ÷ ارزش مسیردار؛ جمع سهم‌ها ۱۰۰ نمی‌شود، چون یک تجارت می‌تواند از چند گلوگاه بگذرد." />
+              <RoutesInfoTip text="سهم گلوگاه = ارزش عبوری ÷ ارزش تجارت دارای مسیر. با هم‌پوشانی مسیرها، مجموع سهم‌ها لزوماً ۱۰۰٪ نیست." />
             </span>
             <strong className="trends-kpi-tile__val routes-kpi-val--sm">{pct(share)}</strong>
           </div>
@@ -871,7 +754,7 @@ function RouteVoyageAndCountriesCard({
         <span>نقطه عبور</span>
         <span className="routes-vtimeline__cols-score">
           امتیاز مواجهه
-          <RoutesInfoTip text="امتیاز مواجهه (۰ تا ۱۰۰) میزان حساسیت و تمرکز ریسک در عبور از این گلوگاه را نشان می‌دهد." />
+          <RoutesInfoTip text="امتیاز مواجهه از ۰ تا ۱۰۰ است. امتیاز بالاتر یعنی حساسیت و تمرکز ریسک بیشتر در گلوگاه." />
         </span>
       </div>
 

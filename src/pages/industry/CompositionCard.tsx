@@ -71,7 +71,6 @@ export function CompositionCard({ ctx }: { ctx: CardCtx }) {
 
   // The opened year and where its column sits, to place the popover card beside it
   const [open, setOpen] = useState<{ year: number; x: number } | null>(null)
-  const [hoverYear, setHoverYear] = useState<number | null>(null)
   const wrap = useRef<HTMLDivElement>(null)
   useEffect(() => setOpen(null), [byYear, ctx.range.from, ctx.range.to])
   useEffect(() => {
@@ -131,18 +130,14 @@ export function CompositionCard({ ctx }: { ctx: CardCtx }) {
               const year = Number(s.activeLabel)
               setOpen((o) => (o?.year === year ? null : { year, x: s.activeCoordinate?.x ?? 0 }))
             }}
-            onMouseMove={(s: { activeLabel?: string | number }) => setHoverYear(byYear && s?.activeLabel != null ? Number(s.activeLabel) : null)}
-            onMouseLeave={() => setHoverYear(null)}
           >
             <CartesianGrid vertical={false} strokeDasharray="2 4" />
-            {/* The year under the pointer: a light dashed frame says it opens */}
-            {byYear && hoverYear != null && hoverYear !== open?.year && <ReferenceArea x1={String(hoverYear)} x2={String(hoverYear)} y1={0} y2={axis.max} fill="var(--brand-shades-50)" fillOpacity={0.5} stroke="var(--brand-shades-300)" strokeDasharray="4 3" radius={8} ifOverflow="hidden" />}
-            {/* The opened year, framed */}
-            {open && <ReferenceArea x1={String(open.year)} x2={String(open.year)} y1={0} y2={axis.max} fill="var(--brand-shades-50)" fillOpacity={0.6} stroke="var(--brand-shades-600)" strokeWidth={1.5} radius={8} ifOverflow="hidden" />}
+            {/* The opened year, softly highlighted */}
+            {open && <ReferenceArea x1={String(open.year)} x2={String(open.year)} y1={0} y2={axis.max} fill="var(--brand-shades-50)" fillOpacity={0.55} stroke="var(--brand-shades-300)" strokeWidth={1} radius={8} ifOverflow="hidden" />}
             {byYear ? <XAxis dataKey="month" interval={0} tickFormatter={(y: string) => faDigits(y)} tickLine={false} axisLine={{ stroke: 'var(--color-border)' }} tickMargin={8} /> : <XAxis {...MONTH_AXIS} />}
             <YAxis domain={[0, axis.max]} ticks={axis.ticks} allowDataOverflow tickFormatter={(v: number) => (mode === 'share' ? `${fa(v, 0)}٪` : fa(v, 0))} tickLine={false} axisLine={{ stroke: 'var(--color-border)' }} width={byYear && mode === 'amount' ? 72 : 60} />
             <ChartTooltip
-              cursor={{ fill: 'var(--color-muted)', opacity: 0.6 }}
+              cursor={{ fill: 'color-mix(in srgb, var(--brand-shades-500) 5%, transparent)', radius: 8 }}
               content={({ active, label, payload }) => {
                 const row = payload?.[0]?.payload as ChartRow | undefined
                 const total = tipTotal(row)
@@ -183,7 +178,7 @@ export function CompositionCard({ ctx }: { ctx: CardCtx }) {
                 <XAxis dataKey="month" interval={0} tickFormatter={(m: string) => faDigits(String(monthOf(m)).padStart(2, '0'))} tickLine={false} axisLine={{ stroke: 'var(--color-border)' }} tickMargin={6} fontSize={11} />
                 <YAxis domain={[0, yearAxis.max]} ticks={yearAxis.ticks} tickFormatter={(v: number) => (mode === 'share' ? `${fa(v, 0)}٪` : fa(v, 0))} tickLine={false} axisLine={false} width={mode === 'share' ? 38 : 54} fontSize={10} />
                 <ChartTooltip
-                  cursor={{ fill: 'var(--color-muted)', opacity: 0.6 }}
+                  cursor={{ fill: 'color-mix(in srgb, var(--brand-shades-500) 5%, transparent)', radius: 6 }}
                   offset={12}
                   allowEscapeViewBox={{ x: true, y: true }}
                   wrapperStyle={{ zIndex: 40, pointerEvents: 'none' }}

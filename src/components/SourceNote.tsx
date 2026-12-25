@@ -19,7 +19,7 @@ export function SourceNote({ source }: { source: SourceRef }) {
         </div>
         <div>
           <dt>روش محاسبه</dt>
-          <dd>{source.method ?? 'مستند نشده است'}</dd>
+          <dd>{source.method ?? 'روش محاسبه مستند نشده است'}</dd>
         </div>
         <div>
           <dt>آخرین به‌روزرسانی</dt>

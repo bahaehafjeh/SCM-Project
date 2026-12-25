@@ -119,7 +119,7 @@ export function UserMenu() {
             }}
           >
             <LogOut size={17} aria-hidden="true" />
-            <span className="tb-menu__label">خروج از سیستم</span>
+            <span className="tb-menu__label">خروج از حساب</span>
           </button>
         </div>
       )}

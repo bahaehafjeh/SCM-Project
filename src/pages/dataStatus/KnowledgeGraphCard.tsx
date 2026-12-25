@@ -8,10 +8,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
+  GitFork,
   List,
   LocateFixed,
   Minus,
   Network,
+  Orbit,
   Plus,
   Search,
   X,
@@ -24,6 +26,8 @@ import { AnchoredPopoverPortal, CursorTooltipPortal } from '../../components/ui/
 import { TablePager } from '../../components/ui/TablePager'
 import type { PageSize } from '../../components/ui/TablePager'
 import { formatNumber } from '../../lib/format'
+import { RadialKnowledgeGraph } from './RadialKnowledgeGraph'
+import { SunburstKnowledgeGraph } from './SunburstKnowledgeGraph'
 import '../routes/RoutesPage.css'
 import './DataStatusPage.css'
 
@@ -189,22 +193,30 @@ function buildEdgeGeometry(
   return { edge, d, mid, isSelf: false }
 }
 
+type KgViewMode = 'graph' | 'radial' | 'sunburst' | 'list'
+
+const VIEW_MODES: KgViewMode[] = ['graph', 'radial', 'sunburst', 'list']
+
 function ViewModeSwitch({
   viewMode,
   onChange,
 }: {
-  viewMode: 'graph' | 'list'
-  onChange: (mode: 'graph' | 'list') => void
+  viewMode: KgViewMode
+  onChange: (mode: KgViewMode) => void
 }) {
-  const btnRefs = useRef<Record<'graph' | 'list', HTMLButtonElement | null>>({
+  const btnRefs = useRef<Record<KgViewMode, HTMLButtonElement | null>>({
     graph: null,
+    radial: null,
+    sunburst: null,
     list: null,
   })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
-    const next = viewMode === 'graph' ? 'list' : 'graph'
+    const idx = VIEW_MODES.indexOf(viewMode)
+    const dir = e.key === 'ArrowLeft' ? 1 : -1
+    const next = VIEW_MODES[(idx + dir + VIEW_MODES.length) % VIEW_MODES.length]
     onChange(next)
     btnRefs.current[next]?.focus()
   }
@@ -224,6 +236,34 @@ function ViewModeSwitch({
       >
         <Network size={14} aria-hidden="true" />
         <span>نمای گراف</span>
+      </button>
+      <button
+        ref={(el) => {
+          btnRefs.current.radial = el
+        }}
+        type="button"
+        role="radio"
+        aria-checked={viewMode === 'radial'}
+        tabIndex={viewMode === 'radial' ? 0 : -1}
+        className="kg-seg__item"
+        onClick={() => onChange('radial')}
+      >
+        <GitFork size={14} aria-hidden="true" />
+        <span>نمای شعاعی</span>
+      </button>
+      <button
+        ref={(el) => {
+          btnRefs.current.sunburst = el
+        }}
+        type="button"
+        role="radio"
+        aria-checked={viewMode === 'sunburst'}
+        tabIndex={viewMode === 'sunburst' ? 0 : -1}
+        className="kg-seg__item"
+        onClick={() => onChange('sunburst')}
+      >
+        <Orbit size={14} aria-hidden="true" />
+        <span>نمای تابشی</span>
       </button>
       <button
         ref={(el) => {
@@ -298,7 +338,7 @@ function FocusField({
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="rfield__label">تمرکز</span>
+        <span className="rfield__label">تمرکز روی موجودیت</span>
         <span className="rfield__value">{activeNode ? activeNode.labelFa : 'همه'}</span>
         <ChevronDown size={14} className="rfield__chev" aria-hidden="true" />
       </button>
@@ -344,7 +384,7 @@ function FocusField({
                 </li>
               )
             })}
-            {!showAllOpt && !shown.length && <li className="rfield__none">موردی نیست</li>}
+            {!showAllOpt && !shown.length && <li className="rfield__none">موجودیتی پیدا نشد.</li>}
           </ul>
         </div>
       </AnchoredPopoverPortal>
@@ -366,11 +406,20 @@ export function KnowledgeGraphCard({
   const [camera, setCamera] = useState<Camera>({ zoom: 1, panX: 0, panY: 0 })
   const [isPanning, setIsPanning] = useState(false)
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null)
-  const [viewMode, setViewMode] = useState<'graph' | 'list'>('graph')
+  const [viewMode, setViewMode] = useState<KgViewMode>('graph')
   const [listZoneFilter, setListZoneFilter] = useState<'all' | GraphZoneId>('all')
   const [listPage, setListPage] = useState(0)
   const [listPageSize, setListPageSize] = useState<PageSize>(10)
   const [inspectorOpen, setInspectorOpen] = useState(true)
+
+  const handleViewModeChange = useCallback((next: KgViewMode) => {
+    setViewMode(next)
+    if (next === 'radial' || next === 'sunburst') {
+      // Let the symmetric radial & sunburst diagrams breathe unobstructed until a node is clicked
+      setInspectorOpen(false)
+      setSelectedId(null)
+    }
+  }, [])
   const [compactLayout, setCompactLayout] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false,
   )
@@ -894,6 +943,7 @@ export function KnowledgeGraphCard({
           <div className="kg-inspector__rels">
             <div className="kg-rel-group kg-rel-group--out">
               <h4>
+                <ArrowUpRight size={13} className="kg-rel-icon" aria-hidden="true" />
                 روابط خروجی <span className="num">({formatNumber(outgoingEdges.length)})</span>
               </h4>
               {outgoingEdges.length > 0 ? (
@@ -909,7 +959,6 @@ export function KnowledgeGraphCard({
                           onMouseLeave={() => setHoverEdge(null)}
                         >
                           <span className="kg-rel-top">
-                            <ArrowUpRight size={13} className="kg-rel-icon" aria-hidden="true" />
                             <span
                               className="kg-dot kg-dot--sm"
                               style={{ background: target?.color }}
@@ -930,6 +979,7 @@ export function KnowledgeGraphCard({
 
             <div className="kg-rel-group kg-rel-group--in">
               <h4>
+                <ArrowDownLeft size={13} className="kg-rel-icon" aria-hidden="true" />
                 روابط ورودی <span className="num">({formatNumber(incomingEdges.length)})</span>
               </h4>
               {incomingEdges.length > 0 ? (
@@ -945,7 +995,6 @@ export function KnowledgeGraphCard({
                           onMouseLeave={() => setHoverEdge(null)}
                         >
                           <span className="kg-rel-top">
-                            <ArrowDownLeft size={13} className="kg-rel-icon" aria-hidden="true" />
                             <span
                               className="kg-dot kg-dot--sm"
                               style={{ background: source?.color }}
@@ -998,6 +1047,40 @@ export function KnowledgeGraphCard({
       )}
     </aside>
   )
+
+  const sideInspectorNode = !compactLayout && inspectorOpen ? (
+    <div
+      className="kg-float-side"
+      onMouseEnter={() => {
+        setHoverEdge(null)
+        setHoverId(null)
+      }}
+    >
+      {inspectorCard}
+    </div>
+  ) : null
+
+  const sideReopenNode = !compactLayout && !inspectorOpen ? (
+    <div
+      className="kg-float-side-toggle"
+      onMouseEnter={() => {
+        setHoverEdge(null)
+        setHoverId(null)
+      }}
+    >
+      <button
+        type="button"
+        className="kg-reopen-btn kg-glass-card"
+        aria-label="باز کردن پنل جزئیات موجودیت"
+        title="باز کردن پنل جزئیات موجودیت"
+        onClick={() => setInspectorOpen(true)}
+      >
+        <ChevronLeft size={16} aria-hidden="true" />
+      </button>
+    </div>
+  ) : null
+
+  const viewSwitchNode = <ViewModeSwitch viewMode={viewMode} onChange={handleViewModeChange} />
 
   return (
     <section className="kg-workspace" aria-label="گراف دانش زنجیره تأمین">
@@ -1351,7 +1434,7 @@ export function KnowledgeGraphCard({
                 setHoverId(null)
               }}
             >
-              <ViewModeSwitch viewMode={viewMode} onChange={setViewMode} />
+              {viewSwitchNode}
 
               <div className="kg-zoom-vertical" role="group" aria-label="بزرگ‌نمایی">
                 <button
@@ -1385,41 +1468,34 @@ export function KnowledgeGraphCard({
             </div>
 
             {/* Desktop Floating Right Inspector Card / Same-corner Reopen Button */}
-            {!compactLayout &&
-              (inspectorOpen ? (
-                <div
-                  className="kg-float-side"
-                  onMouseEnter={() => {
-                    setHoverEdge(null)
-                    setHoverId(null)
-                  }}
-                >
-                  {inspectorCard}
-                </div>
-              ) : (
-                <div
-                  className="kg-float-side-toggle"
-                  onMouseEnter={() => {
-                    setHoverEdge(null)
-                    setHoverId(null)
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="kg-reopen-btn kg-glass-card"
-                    aria-label="باز کردن پنل جزئیات موجودیت"
-                    title="باز کردن پنل جزئیات موجودیت"
-                    onClick={() => setInspectorOpen(true)}
-                  >
-                    <ChevronLeft size={16} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
+            {sideInspectorNode || sideReopenNode}
           </div>
 
           {/* Mobile / Tablet Stacked Inspector Card */}
           {compactLayout && <div className="kg-compact-side">{inspectorCard}</div>}
         </div>
+      ) : viewMode === 'radial' ? (
+        <RadialKnowledgeGraph
+          selectedId={selectedId}
+          onSelectNode={(id) => selectNode(id, false)}
+          matchedIds={matchedIds}
+          matchedEdgeIds={matchedEdgeIds}
+          viewSwitch={viewSwitchNode}
+          sideInspector={sideInspectorNode}
+          sideReopen={sideReopenNode}
+          compactLayout={compactLayout}
+        />
+      ) : viewMode === 'sunburst' ? (
+        <SunburstKnowledgeGraph
+          selectedId={selectedId}
+          onSelectNode={(id) => selectNode(id, false)}
+          matchedIds={matchedIds}
+          matchedEdgeIds={matchedEdgeIds}
+          viewSwitch={viewSwitchNode}
+          sideInspector={sideInspectorNode}
+          sideReopen={sideReopenNode}
+          compactLayout={compactLayout}
+        />
       ) : (
         <div className="kg-list-shell">
           <div className="kg-list-head">
@@ -1450,7 +1526,7 @@ export function KnowledgeGraphCard({
               ))}
             </div>
 
-            <ViewModeSwitch viewMode={viewMode} onChange={setViewMode} />
+            {viewSwitchNode}
           </div>
 
           <div className="kg-list-wrap">

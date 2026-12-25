@@ -4,7 +4,7 @@ import raw from '../../assets/logo-supply-chain.svg?raw'
 const svg = raw
   .replace('fill="#0B1C50"', 'class="logo__word"')
   .replace('fill="#56647C"', 'class="logo__sub"')
-  .replace('<svg ', '<svg role="img" aria-label="تجارت‌بان — پلتفرم هوشمند زنجیره تأمین" ')
+  .replace('<svg ', '<svg role="img" aria-label="تجارت‌بان، سامانه هوشمند زنجیره تأمین" ')
 
 // Full logo: the globe mark (x 202.5–300) is scaled to 80% and moved toward the wordmark (ends at x 168),
 // leaving a 14-unit gap; the artboard is trimmed to the new right edge (260).

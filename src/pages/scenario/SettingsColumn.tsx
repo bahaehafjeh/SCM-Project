@@ -148,7 +148,7 @@ function SharedAssumptions({ m, draft, stress, viewer, onAssume }: { m: Scenario
         {vars.map((v) => (
           <VarField key={v.key} v={v} value={now(v.key)} initial={val(m.base, v.key)} disabled={viewer} baseWord="واقعی" onChange={(x) => onAssume({ [v.key]: x })} />
         ))}
-        <p className="scn-block__note">فرض‌ها پیش‌بینی را عوض می‌کنند و به واحد اجرا نمی‌روند. با «اعمال روی هشدار» فقط همراه سناریو در هشدار ثبت می‌شوند.</p>
+        <p className="scn-block__note">فرض‌ها پیش‌بینی را تغییر می‌دهند. با «اعمال روی هشدار» همراه سناریو ثبت می‌شوند و به واحد اجرا نمی‌روند.</p>
       </div>
     </section>
   )

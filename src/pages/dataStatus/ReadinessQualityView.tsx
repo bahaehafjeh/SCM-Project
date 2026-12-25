@@ -27,7 +27,7 @@ type StatusFilter = 'all' | CoverageStatus
 const STATUS_META: Record<CoverageStatus, { label: string; className: string }> = {
   full: { label: 'پوشش کامل', className: 'is-full' },
   partial: { label: 'پوشش جزئی', className: 'is-partial' },
-  missing: { label: 'داده موجود نیست', className: 'is-missing' },
+  missing: { label: 'داده ناموجود', className: 'is-missing' },
 }
 
 function HorizontalSeverityRow({ rule, showTotal = false }: { rule: QualityRule; showTotal?: boolean }) {
@@ -187,7 +187,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                   <div className="rq-corules-note">
                     <Lightbulb size={16} className="rq-corules-note__icon" aria-hidden="true" />
                     <p>
-                      <strong>علت مشترک خطاها: </strong>
+                      <strong>علت مشترک خطاها </strong>
                       {ds.coOccurringNote}
                     </p>
                   </div>
@@ -291,7 +291,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
   return (
     <div className="rq-wrap">
       {/* 1. Industry-Aligned 4 KPI Cards */}
-      <section className="rq-kpis" aria-label="شاخص‌های کلان پوشش و کیفیت داده‌ها">
+      <section className="rq-kpis" aria-label="شاخص‌های پوشش و کیفیت داده‌ها">
         <article className="rq-kpi">
           <p className="rq-kpi__label">
             پوشش نیازمندی‌ها
@@ -441,7 +441,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
         </article>
 
         <article className="rq-kpi">
-          <p className="rq-kpi__label">آمادگی مراحل حوزه</p>
+          <p className="rq-kpi__label">پوشش داده هر مرحله</p>
           <p className="rq-kpi__value">
             <span className="rq-kpi__num num">
               {formatNumber(1)} از {formatNumber(2)}
@@ -457,7 +457,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
       {/* 2. Unified Workspace (Full-Width Toolbar above Aligned Master List + Animated Sticky Inspector) */}
       <div className="rq-section-shell">
         <div className="rq-master-toolbar">
-          <div className="rq-tabs" role="tablist" aria-label="نحوه نمایش نیازمندی‌های داده و مجموعه‌داده‌ها">
+          <div className="rq-tabs" role="tablist" aria-label="راهنمای نمایش نیازها و مجموعه‌داده‌ها">
             <button
               type="button"
               role="tab"
@@ -545,7 +545,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 </div>
               ) : (
                 <div className="ds-empty">
-                  <p>نیازمندی‌ای با فیلتر فعلی یافت نشد.</p>
+                  <p>با این فیلتر نیازی پیدا نشد.</p>
                   <button
                     type="button"
                     className="ds-btn ds-btn--outline"
@@ -610,7 +610,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
         {groupMode === 'requirements' && (
           <aside
             className="rq-inspector"
-            aria-label="بازبینی دقیق نیازمندی انتخاب‌شده"
+            aria-label="جزئیات نیازمندی انتخاب‌شده"
             aria-hidden={!activeReq}
           >
             {activeReq && (
@@ -636,12 +636,12 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                 </header>
 
                 <div className="rq-inspector__block">
-                  <h4>وضعیت پوشش و شکاف داده‌ای</h4>
+                  <h4>پوشش و کمبودهای داده</h4>
                   <p>{activeReq.description}</p>
                 </div>
 
                 <div className="rq-inspector__block">
-                  <h4>منابع تأمین داده و معیارهای ارزیابی کیفیت</h4>
+                  <h4>منابع داده و معیارهای سنجش کیفیت</h4>
                   {activeReq.datasetIds.length > 0 ? (
                     <div className="rq-inspector__datasets">
                       {activeReq.datasetIds.map((dsId) => {
@@ -680,9 +680,10 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                                   <button
                                     type="button"
                                     className="rq-insp-ds__view-btn"
+                                    aria-label={`جزئیات ${ds.title}`}
                                     onClick={() => jumpToDataset(ds.id)}
                                   >
-                                    <span>مشاهده</span>
+                                    <span>جزئیات</span>
                                     <ArrowLeft size={14} aria-hidden="true" />
                                   </button>
                                 </div>
@@ -694,7 +695,7 @@ export function ReadinessQualityView({ initialMode = 'requirements' }: { initial
                     </div>
                   ) : (
                     <p className="rq-insp-empty">
-                      در حال حاضر هیچ مجموعه‌داده‌ای برای این نیازمندی به سامانه متصل نیست.
+                      مجموعه‌داده‌ای به این نیاز متصل نیست.
                     </p>
                   )}
                 </div>

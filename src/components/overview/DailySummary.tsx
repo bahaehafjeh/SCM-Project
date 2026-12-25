@@ -59,14 +59,14 @@ export function DailySummary() {
           </header>
           <ul className="dsum__list">
             <li>
-              <strong>{fa(critical.length)} هشدار بحرانی</strong> باز است؛ فوری‌ترین: {(urgent ?? critical[0])?.title}.
+              <strong>{fa(critical.length)} هشدار بحرانی</strong> باز · فوری‌ترین مورد، {(urgent ?? critical[0])?.title}
             </li>
             <li>
               <strong>{fa(lowStockTotal)} قلم</strong> زیر حد ایمن است؛ کمترین: {worst.name} در {worst.warehouse} با{' '}
               {fa(Math.round((worst.stock / worst.safety) * 100))}٪ حد ایمن.
             </li>
             <li>
-              تحویل به‌موقع <strong>{fa(onTime)}٪</strong>؛ {fa(seg('delayed'))} محموله با تأخیر و {fa(seg('disrupted'))} محموله دچار اختلال.
+              سهم محموله‌های طبق برنامه <strong>{fa(onTime)}٪</strong> · {fa(seg('delayed'))} محموله با تاخیر · {fa(seg('disrupted'))} محموله دچار اختلال
             </li>
           </ul>
           {urgent ? (
@@ -77,7 +77,7 @@ export function DailySummary() {
           ) : (
             <p className="dsum__note">هشدار بحرانی منتظر بررسی نیست.</p>
           )}
-          <p className="dsum__note">از داده‌های همین داشبورد ساخته شده است · داده نمونه</p>
+          <p className="dsum__note">برگرفته از داده‌های نمونه داشبورد</p>
         </div>
       )}
     </div>

@@ -36,7 +36,7 @@ const COLUMNS: { label: string; sort?: SortKey; num?: boolean; w: string; cell: 
           <span className={`ind-src ${TAG[r.type]}`}>{r.type}</span>
         </p>
         <p className="ind-item__meta">
-          <span className="n">{r.month}</span> · نمونه
+          <span className="n">{r.month}</span>
         </p>
       </div>
     ),

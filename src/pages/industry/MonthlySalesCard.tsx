@@ -144,7 +144,7 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
     >
       <div ref={zoomEl} className="ind-ms-split" onDoubleClick={() => showNav && setWin([0, all.length - 1])} onMouseLeave={() => setHoverZone(null)}>
         {hasPos && (
-          <div onMouseEnter={() => setHoverZone('pos')} style={{ position: 'relative', zIndex: hoverZone === 'pos' ? 8 : 4 }}>
+          <div onMouseEnter={() => setHoverZone('pos')} style={{ position: 'relative', zIndex: hoverZone === 'pos' ? 38 : 1 }}>
             <ChartContainer
               config={chartConfig}
               className="ind-chart"
@@ -166,8 +166,8 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
                 <ReferenceLine y={0} stroke="var(--color-unofficial-border-3, var(--color-border))" strokeWidth={1.2} />
                 <ChartTooltip
                   cursor={{ stroke: 'var(--brand-shades-300)', strokeWidth: 1, strokeDasharray: '3 3' }}
-                  wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
-                  allowEscapeViewBox={{ x: true, y: true }}
+                  wrapperStyle={{ zIndex: 38, pointerEvents: 'none' }}
+                  allowEscapeViewBox={{ x: false, y: true }}
                   content={renderTip('pos')}
                 />
                 {activePos.map((k) => {
@@ -193,7 +193,7 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
         )}
 
         {hasNeg && (
-          <div className="ind-ms-neg" onMouseEnter={() => setHoverZone('neg')} style={{ position: 'relative', zIndex: hoverZone === 'neg' ? 8 : 4 }}>
+          <div className="ind-ms-neg" onMouseEnter={() => setHoverZone('neg')} style={{ position: 'relative', zIndex: hoverZone === 'neg' ? 38 : 1 }}>
             <ChartContainer
               config={chartConfig}
               className="ind-chart"
@@ -225,8 +225,8 @@ export function MonthlySalesCard({ ctx, sales }: { ctx: CardCtx; sales: SalesSet
                 <ReferenceLine y={0} stroke="var(--color-unofficial-border-3, var(--color-border))" strokeWidth={1.2} />
                 <ChartTooltip
                   cursor={{ stroke: 'var(--brand-shades-300)', strokeWidth: 1, strokeDasharray: '3 3' }}
-                  wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
-                  allowEscapeViewBox={{ x: true, y: true }}
+                  wrapperStyle={{ zIndex: 38, pointerEvents: 'none' }}
+                  allowEscapeViewBox={{ x: false, y: true }}
                   content={renderTip('neg')}
                 />
                 {!hidden.has('returns') && (

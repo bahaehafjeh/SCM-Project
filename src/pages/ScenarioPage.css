@@ -71,7 +71,7 @@
   border-radius: var(--rounded-2xl);
   background: var(--color-card);
   box-shadow: 0 16px 40px -16px rgb(16 24 40 / 0.22);
-  animation: tb-pop 180ms var(--ext-ease);
+  animation: tb-pop 260ms var(--ext-ease);
 }
 .scn-add__title {
   margin: 0;
@@ -2770,11 +2770,11 @@
 
 /* ───────── 2026-11-14 · Compare pickers as the design system's select; ⇄ instead of «در برابر» ───────── */
 .scn-cmp__btn.ds-select__trigger {
-  min-width: 0;
+  min-width: 180px;
   max-width: 240px;
   height: 32px;
-  gap: var(--space-6, 6px);
-  padding: 0 var(--space-10, 10px);
+  gap: var(--space-8);
+  padding: 0 var(--space-12);
   border-radius: var(--rounded-lg);
 }
 .scn-cmp__btn .scn-cmp__name {

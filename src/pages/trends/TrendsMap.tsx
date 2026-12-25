@@ -57,17 +57,17 @@ function choroplethStyle(view: '2d' | '3d'): StyleSpecification {
         paint: { 'line-color': '#cbd5e1', 'line-width': 0.6 },
       },
       {
+        id: 'coast',
+        type: 'line',
+        source: 'land',
+        paint: { 'line-color': '#b7c7d6', 'line-width': 0.65 },
+      },
+      {
         id: 'countries-selected',
         type: 'line',
         source: 'countries',
         filter: ['==', ['get', 'iso'], ''],
         paint: { 'line-color': '#1e293b', 'line-width': 2.2 },
-      },
-      {
-        id: 'coast',
-        type: 'line',
-        source: 'land',
-        paint: { 'line-color': '#b7c7d6', 'line-width': 0.65 },
       },
     ],
   }
@@ -218,27 +218,56 @@ export function TrendsMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, view])
 
+  const resolveCountryIso = (e: MapLayerMouseEvent): { iso: string; name?: string } | null => {
+    const direct = e.features?.find((f) => {
+      const iso = String((f.properties as { iso?: string })?.iso ?? '')
+      return Boolean(iso && byIso[iso])
+    }) ?? e.features?.[0]
+    if (direct) {
+      const iso = String((direct.properties as { iso?: string })?.iso ?? '')
+      if (iso && byIso[iso]) {
+        return { iso, name: (direct.properties as { name?: string })?.name }
+      }
+    }
+    const m = mapRef.current?.getMap()
+    if (!m || !m.getLayer('countries-fill')) return null
+    const pad = 4
+    const hits = m.queryRenderedFeatures(
+      [
+        [e.point.x - pad, e.point.y - pad],
+        [e.point.x + pad, e.point.y + pad],
+      ],
+      { layers: ['countries-fill'] },
+    )
+    const match = hits.find((f) => {
+      const iso = String((f.properties as { iso?: string })?.iso ?? '')
+      return Boolean(iso && byIso[iso])
+    })
+    if (!match) return null
+    return {
+      iso: String((match.properties as { iso?: string })?.iso ?? ''),
+      name: (match.properties as { name?: string })?.name,
+    }
+  }
+
   const onMove = (e: MapLayerMouseEvent) => {
-    const feat = e.features?.[0]
-    if (!feat) return setHover(null)
-    const iso = String((feat.properties as { iso?: string })?.iso ?? '')
-    if (!iso) return setHover(null)
-    const summary = byIso[iso]
+    const resolved = resolveCountryIso(e)
+    if (!resolved) return setHover(null)
+    const summary = byIso[resolved.iso]
     if (!summary) return setHover(null)
-    const faName = summary.nameFa ?? COUNTRY_META[iso] ?? String((feat.properties as { name?: string })?.name ?? iso)
-    setHover({ x: e.point.x, y: e.point.y, iso, name: faName, summary })
+    const faName = summary.nameFa ?? COUNTRY_META[resolved.iso] ?? String(resolved.name ?? resolved.iso)
+    setHover({ x: e.point.x, y: e.point.y, iso: resolved.iso, name: faName, summary })
   }
 
   const onClick = (e: MapLayerMouseEvent) => {
     setLegendOpen(false)
-    const feat = e.features?.[0]
-    if (!feat) {
+    const resolved = resolveCountryIso(e)
+    if (!resolved) {
       onSelectCountry(null)
       return
     }
-    const iso = String((feat.properties as { iso?: string })?.iso ?? '')
-    if (iso && byIso[iso]) {
-      onSelectCountry(selectedCountry === iso ? null : iso)
+    if (byIso[resolved.iso]) {
+      onSelectCountry(selectedCountry === resolved.iso ? null : resolved.iso)
     }
   }
 

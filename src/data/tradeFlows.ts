@@ -82,6 +82,9 @@ export const COUNTRY_META: Record<string, string> = {
   IRQ: 'عراق',
   OMN: 'عمان',
   QAT: 'قطر',
+  DZA: 'الجزایر',
+  KWT: 'کویت',
+  BGR: 'بلغارستان',
 }
 
 interface CommodityProfile {
@@ -450,7 +453,7 @@ const PROFILES: Record<(typeof GOODS)[number], CommodityProfile> = {
       ['ESP', 3.6],
       ['BRA', 2.9],
       ['CAN', 2.1],
-      ['BUL', 1.8],
+      ['BGR', 1.8],
     ],
     exporters: [
       ['BRA', 14.8],

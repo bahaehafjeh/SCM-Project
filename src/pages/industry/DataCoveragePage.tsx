@@ -1629,10 +1629,6 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                     setPage(1)
                   }}
                 />
-                <p className="ind-tfoot">
-                  <span className="n">{fa(filteredUnifiedRows.length)}</span> از{' '}
-                  <span className="n">{fa(ALL_DISPLAY_SYMBOLS.length)}</span> نماد · هر مربع = ۱ سال (برای جزئیات ماه‌ها کلیک کنید)
-                </p>
               </div>
             </div>
           ) : (
