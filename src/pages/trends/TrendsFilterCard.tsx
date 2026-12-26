@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown, Filter, Search } from 'lucide-react'
+import { Check, ChevronDown, Filter, Search } from '../../components/ui/icons'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { GOODS, MONTHS } from '../../data/routes'
 import { RECENT_YEARS } from '../../data/tradeFlows'

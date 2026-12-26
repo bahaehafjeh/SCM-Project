@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CircleAlert, CircleCheck, Eye, Info, SlidersHorizontal, Split } from 'lucide-react'
+import { ArrowLeft, CircleAlert, CircleCheck, Eye, Info, SlidersHorizontal, Split } from '../components/ui/icons'
 import { routeById } from '../config/routes'
 import { alertByCode, alertDetails } from '../data/overview'
 import type { AlertDetail, AlertItem } from '../data/overview'

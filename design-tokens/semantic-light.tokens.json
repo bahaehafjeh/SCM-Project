@@ -32,12 +32,12 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.09019608050584793,
-          0.09019608050584793,
-          0.09019608050584793
+          0,
+          0,
+          0
         ],
         "alpha": 1,
-        "hex": "#171717"
+        "hex": "#000000"
       },
       "$extensions": {
         "com.figma.variableId": "VariableID:618:31275",
@@ -47,10 +47,10 @@
           "EFFECT_COLOR"
         ],
         "com.figma.aliasData": {
-          "targetVariableId": "VariableID:d7ad12cdb1a18acf02b1dc8cbc73b9e51080d928/-1:-1",
-          "targetVariableName": "brand-neutrals/900",
-          "targetVariableSetId": "VariableCollectionId:6c3019918360b06eed42efdea18b47412a2b63eb/-1:-1",
-          "targetVariableSetName": "brand colors"
+          "targetVariableId": "VariableID:960c7979f4b1928cadd455476fb1272c306d1fb6/-1:-1",
+          "targetVariableName": "black",
+          "targetVariableSetId": "VariableCollectionId:4e807a66f7d34fdd1f20102d18e015438e696fac/-1:-1",
+          "targetVariableSetName": "raw colors"
         }
       }
     },
@@ -405,12 +405,12 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.09019608050584793,
-          0.09019608050584793,
-          0.09019608050584793
+          0.03921568766236305,
+          0.03921568766236305,
+          0.03921568766236305
         ],
         "alpha": 1,
-        "hex": "#171717"
+        "hex": "#0A0A0A"
       },
       "$extensions": {
         "com.figma.variableId": "VariableID:618:31289",
@@ -420,8 +420,8 @@
           "EFFECT_COLOR"
         ],
         "com.figma.aliasData": {
-          "targetVariableId": "VariableID:d7ad12cdb1a18acf02b1dc8cbc73b9e51080d928/-1:-1",
-          "targetVariableName": "brand-neutrals/900",
+          "targetVariableId": "VariableID:7bdd0435e9f9a4022cc2c69aee6b0e30622065d5/-1:-1",
+          "targetVariableName": "brand-neutrals/950",
           "targetVariableSetId": "VariableCollectionId:6c3019918360b06eed42efdea18b47412a2b63eb/-1:-1",
           "targetVariableSetName": "brand colors"
         }

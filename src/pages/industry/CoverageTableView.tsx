@@ -9,7 +9,7 @@ import {
   MousePointerClick,
   Search,
   X,
-} from 'lucide-react'
+} from '../../components/ui/icons'
 import {
   COVERAGE_STATUSES,
   COVERAGE_STATUS_MAP,
@@ -1716,7 +1716,7 @@ export function CoverageTableView({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <span>گزارش کدال</span>
+                        <span>کدال</span>
                         <ExternalLink size={14} aria-hidden="true" />
                       </a>
                     ) : (

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '../../components/ui/icons'
 import '../../components/ui/chart.css'
 import {
   ALTERNATIVE_SCENARIOS,

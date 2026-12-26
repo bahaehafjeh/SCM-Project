@@ -65,7 +65,7 @@
   gap: var(--space-6);
   margin: 0;
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .rfilters__clear {
   border: 0;
@@ -107,7 +107,7 @@
   gap: var(--space-6);
   color: var(--color-muted-foreground);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rperiod-seg {
   display: inline-flex;
@@ -130,7 +130,7 @@
   color: var(--color-muted-foreground);
   font: inherit;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -145,7 +145,7 @@
 .rperiod-btn[aria-pressed='true'] {
   background: var(--rcard);
   color: var(--brand-shades-700);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   box-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
 }
 .rperiod-custom {
@@ -236,7 +236,7 @@
   color: var(--color-muted-foreground);
   font: inherit;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -251,7 +251,7 @@
 .rswitch-btn[aria-pressed='true'] {
   background: var(--rcard);
   color: var(--brand-shades-700);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   box-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
 }
 .rfield__btn {
@@ -276,7 +276,7 @@
 .rfield__label {
   flex: none;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   transition: color 140ms ease;
 }
 .rfield__value {
@@ -292,7 +292,7 @@
 }
 .rfield.is-active .rfield__value {
   color: var(--ext-primary-strong);
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .rfield__chev {
   flex: none;
@@ -370,7 +370,7 @@
 .rfield__pop li[aria-selected='true'] > button {
   background: var(--brand-shades-50, var(--brand-shades-100));
   color: var(--brand-shades-700);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rfield__opt-label {
   min-width: 0;
@@ -466,7 +466,7 @@
   border-radius: var(--rounded-xl);
   background: var(--rcard);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rsheet {
   position: fixed;
@@ -556,7 +556,7 @@
   background: var(--raw-amber-50);
   color: var(--raw-amber-800);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .riran--error {
   background: var(--ext-status-danger-bg);
@@ -685,7 +685,7 @@
   gap: var(--space-6);
   padding-inline: var(--space-4);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
 }
 .rswitch.is-off {
@@ -738,7 +738,7 @@
   color: var(--color-muted-foreground);
   font: inherit;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   line-height: 1;
   cursor: pointer;
 }
@@ -811,7 +811,7 @@
   color: var(--color-foreground);
   font: inherit;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
@@ -843,7 +843,7 @@
 .rtime__y {
   color: var(--color-muted-foreground);
   font-size: 8.5px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   line-height: 1;
 }
 .rtime__m.is-on .rtime__y {
@@ -912,7 +912,7 @@
   color: var(--raw-orange-500);
   font-family: var(--font-sans);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   line-height: 1;
 }
 .rport {
@@ -924,7 +924,7 @@
   background: transparent;
   font-family: var(--font-sans);
   font-size: 9.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   line-height: 1;
   cursor: pointer;
   transition: transform 140ms ease;
@@ -995,7 +995,7 @@
   margin: 0;
   color: var(--color-muted-foreground);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   line-height: 1.45;
   text-align: start;
 }
@@ -1034,7 +1034,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
   color: var(--color-muted-foreground);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rpick__list {
   display: grid;
@@ -1072,7 +1072,7 @@
 }
 .rpick__title {
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1133,7 +1133,7 @@
 }
 .rempty strong {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   color: var(--color-foreground);
 }
 .rempty p {
@@ -1167,7 +1167,7 @@
 }
 .rfoot__label {
   color: var(--color-muted-foreground);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rcheck {
   position: relative;
@@ -1254,9 +1254,9 @@
 }
 .rkey--btn.is-active {
   border-color: var(--brand-shades-200);
-  background: var(--brand-shades-50, #eff6ff);
+  background: var(--brand-shades-50);
   color: var(--brand-shades-700);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rkey__line {
   width: 20px;
@@ -1297,7 +1297,7 @@
   background: var(--color-foreground);
   color: var(--color-background);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
   line-height: 1.7;
 }
 .rinfo:hover .rinfo__pop,
@@ -1322,7 +1322,7 @@
 }
 .rcrumbs [aria-current] {
   color: var(--color-foreground);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rpanel__head {
   display: flex;
@@ -1344,7 +1344,7 @@
 .rpanel__title {
   margin: 0;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   line-height: 1.5;
 }
 .rpanel__sub {
@@ -1370,7 +1370,7 @@
   border: 1px solid transparent;
   border-radius: var(--rounded-full);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
@@ -1385,8 +1385,8 @@
   color: var(--ext-status-warning-fg);
 }
 .rchip--low {
-  background: var(--ext-status-success-bg, #ecfdf3);
-  color: var(--ext-status-success-fg, #027a48);
+  background: var(--ext-status-success-bg);
+  color: var(--ext-status-success-fg);
 }
 .rchip--mode {
   background: var(--color-muted);
@@ -1399,7 +1399,7 @@
   color: var(--brand-shades-700);
   font: inherit;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
@@ -1423,13 +1423,13 @@
 .rstats dd {
   margin: 0;
   font-size: 19px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .rstats small {
   margin-inline-start: var(--space-4);
   color: var(--color-muted-foreground);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .rnote,
 .rlimit {
@@ -1453,12 +1453,12 @@
   gap: var(--space-8);
   margin: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .rsec__aside {
   color: var(--color-muted-foreground);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .rdot {
   width: 8px;
@@ -1529,7 +1529,7 @@
   background: var(--color-unofficial-accent-3);
 }
 .rcps__share {
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   text-align: end;
 }
 .rcps__value {
@@ -1553,7 +1553,7 @@
 }
 .rinsights strong {
   display: block;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rinsights__sub {
   color: var(--color-muted-foreground);
@@ -1579,7 +1579,7 @@
   border-radius: var(--rounded-xl);
   background: var(--ext-status-danger-bg);
   color: var(--ext-status-danger-fg);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rtabs {
   display: flex;
@@ -1595,7 +1595,7 @@
   color: var(--color-muted-foreground);
   font: inherit;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
 }
 .rtabs button[aria-selected='true'] {
@@ -1632,12 +1632,12 @@
 }
 .rcells__value {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .rcells__value small {
   color: var(--color-muted-foreground);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .rchange.is-up {
   color: var(--raw-red-700);
@@ -1765,7 +1765,7 @@
   text-align: end;
 }
 .rroutes__name {
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .rroutes__meta {
   grid-column: 1;
@@ -1823,7 +1823,7 @@
   border: 2px solid var(--dep-low);
   border-radius: var(--rounded-full);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .rstrip__cp--high .rstrip__n {
   border-color: var(--dep-high);
@@ -1845,10 +1845,10 @@
 .rgoods thead th {
   padding-block: 14px;
   color: var(--color-muted-foreground);
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .rgoods tbody th {
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .ractions {
   display: grid;
@@ -2131,7 +2131,7 @@
   margin: 0;
   color: var(--color-foreground);
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   white-space: nowrap;
 }
 .routes-page--glass .rfilters__inline-stack {
@@ -2267,7 +2267,7 @@
   background: var(--brand-shades-600);
   color: var(--raw-white);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -2472,10 +2472,10 @@
 }
 .routes-page--glass .routes-canvas .rmap__country {
   display: inline-block;
-  color: #1e293b;
+  color: var(--raw-slate-800);
   font-family: var(--font-sans);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   line-height: 1.2;
   text-shadow:
     0 0 4px rgb(255 255 255 / 0.96),
@@ -2550,11 +2550,11 @@
   box-shadow: 0 10px 26px -14px rgb(15 23 42 / 0.14);
 }
 .routes-page--glass .trends-viewbar-wrap .rseg__item {
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
   color: var(--color-muted-foreground);
 }
 .routes-page--glass .trends-viewbar-wrap .rseg__item[aria-checked='true'] {
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   color: var(--color-foreground);
 }
 .routes-page--glass .routes-zoom-vertical {
@@ -2589,7 +2589,7 @@
   color: var(--color-foreground);
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
 }
 .routes-page--glass .routes-reopen-btn:hover {
@@ -2607,7 +2607,7 @@
   background: color-mix(in srgb, var(--raw-amber-50) 94%, transparent);
   color: var(--raw-amber-800);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   box-shadow: 0 8px 20px -12px rgb(15 23 42 / 0.16);
   pointer-events: none;
 }
@@ -2684,7 +2684,7 @@
   color: var(--color-muted-foreground);
   font: inherit;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -2701,7 +2701,7 @@
   border-color: var(--brand-shades-200);
   background: var(--ext-primary-subtle);
   color: var(--ext-primary-strong);
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .routes-page--glass .routes-stack-tab__chev {
   margin-inline-start: 2px;
@@ -2862,7 +2862,7 @@
   height: 24px;
   color: var(--color-foreground);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   line-height: 1;
   white-space: nowrap;
 }
@@ -2879,7 +2879,7 @@
   color: var(--color-foreground);
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 180ms ease;
@@ -2930,7 +2930,7 @@
   background: none;
   color: var(--color-foreground);
   font: inherit;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
   cursor: pointer;
 }
 .routes-page--glass .trends-crumbs__link:hover {
@@ -2939,7 +2939,7 @@
 }
 .routes-page--glass .trends-crumbs [aria-current] {
   color: var(--brand-shades-600);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .routes-page--glass .routes-card-close {
   display: grid;
@@ -2973,7 +2973,7 @@
   gap: 5px;
   margin: 0;
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .routes-page--glass .trends-eyebrow,
 .routes-page--glass .routes-card-sub {
@@ -2992,17 +2992,17 @@
   margin: 0 0 2px;
   color: var(--color-muted-foreground);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .routes-page--glass .routes-hero-title {
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   line-height: 1.35;
 }
 .routes-page--glass .routes-hero-title__country {
   font-size: 11px;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
   color: var(--color-muted-foreground);
 }
 .routes-page--glass .routes-hero-countries {
@@ -3036,7 +3036,7 @@
   flex: none;
   color: var(--color-muted-foreground);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .routes-page--glass .routes-hero-country__arrow {
   flex: none;
@@ -3050,7 +3050,7 @@
   white-space: nowrap;
   color: var(--color-unofficial-foreground-alt);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .routes-page--glass .routes-hero-country__port {
   margin: 0;
@@ -3060,7 +3060,7 @@
   white-space: nowrap;
   color: var(--brand-neutrals-800);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   line-height: 1.35;
 }
 .routes-page--glass .routes-hero-country--origin svg,
@@ -3128,7 +3128,7 @@
   font-family: var(--font-sans);
   font-size: 11px;
   line-height: 1;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   text-align: center;
   white-space: nowrap;
 }
@@ -3141,15 +3141,16 @@
   color: var(--ext-status-warning-fg);
 }
 .routes-page--glass .routes-risk-tag.is-low {
-  background: var(--ext-status-success-bg, #ecfdf3);
-  color: var(--ext-status-success-fg, #027a48);
+  background: var(--ext-status-success-bg);
+  color: var(--ext-status-success-fg);
 }
 
 .routes-page--glass .routes-orange-banner {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 40px;
   padding: 8px 12px;
   border: 0;
   border-radius: 10px;
@@ -3162,19 +3163,25 @@
   gap: 5px;
   color: var(--raw-orange-600);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
+  line-height: 1;
 }
 .routes-page--glass .routes-orange-banner__val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
   color: var(--raw-orange-600);
   font-family: var(--font-sans);
   font-size: 15.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 .routes-page--glass .routes-orange-banner__unit {
   color: var(--raw-orange-600);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
+  line-height: 1;
 }
 
 .routes-page--glass .routes-kpi-grid {
@@ -3241,7 +3248,7 @@
   color: var(--color-foreground);
   font-family: var(--font-sans);
   font-size: 15.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   line-height: 1.2;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -3269,7 +3276,7 @@
 .routes-page--glass .routes-kpi-inline-unit {
   color: var(--color-muted-foreground);
   font-size: 10.5px;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 
 .routes-page--glass .routes-card-note {
@@ -3286,7 +3293,7 @@
   color: var(--brand-shades-600);
   font: inherit;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
 }
 .routes-page--glass .routes-text-btn:hover {
@@ -3353,7 +3360,7 @@
   color: var(--color-foreground);
   font: inherit;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
   transition: background-color 140ms ease;
 }
@@ -3421,7 +3428,7 @@
 }
 .routes-page--glass .routes-switcher__opt-name {
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3558,7 +3565,7 @@
   fill: var(--color-foreground);
   font-family: inherit;
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -3566,7 +3573,7 @@
   fill: var(--color-muted-foreground);
   font-family: inherit;
   font-size: 9.5px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   pointer-events: none;
 }
 .routes-page--glass .routes-other-pop {
@@ -3626,7 +3633,7 @@
 .routes-page--glass .routes-dep-box__title {
   color: var(--color-foreground);
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .routes-page--glass .trends-yoy-pill {
   display: inline-flex;
@@ -3637,7 +3644,7 @@
   padding: 0 8px;
   border-radius: var(--rounded-full);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
@@ -3677,7 +3684,7 @@
 }
 .routes-page--glass .routes-specs-rows strong {
   color: var(--color-foreground);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .routes-page--glass .routes-mini-actions {
   display: flex;
@@ -3733,7 +3740,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 68%, transparent);
   color: var(--color-foreground);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .routes-page--glass .routes-specs-pop__list {
   display: grid;
@@ -3755,7 +3762,7 @@
 .routes-page--glass .routes-specs-pop__list dd {
   margin: 0;
   color: var(--color-foreground);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   text-align: end;
 }
 
@@ -3807,13 +3814,13 @@
   border-radius: 999px;
 }
 .routes-page--glass .routes-rank-row__name {
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .routes-page--glass .routes-rank-row__share {
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   text-align: end;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -3873,7 +3880,7 @@
   color: var(--color-foreground);
   font: inherit;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
 }
 .routes-page--glass .routes-mini-btn:hover {
@@ -3891,7 +3898,7 @@
   color: var(--color-foreground);
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   line-height: 1.55;
   text-align: start;
 }
@@ -3918,7 +3925,7 @@
 }
 .routes-page--glass .routes-insight-item__body strong {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   line-height: 1.5;
 }
 .routes-page--glass .routes-insight-item__body span {
@@ -3960,7 +3967,7 @@
 .routes-page--glass .routes-transit-row__name {
   min-width: 0;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3968,13 +3975,13 @@
 .routes-page--glass .routes-transit-row__meta {
   color: var(--color-muted-foreground);
   font-size: 10.5px;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .routes-page--glass .routes-transit-row__val {
   color: var(--color-muted-foreground);
   font-family: var(--font-sans);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -3992,7 +3999,7 @@
   color: var(--ext-primary-strong);
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
   transition:
     background-color 160ms var(--ext-ease, ease),
@@ -4031,7 +4038,7 @@
   color: var(--color-muted-foreground);
   font: inherit;
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -4048,7 +4055,7 @@
   border-color: var(--brand-shades-200);
   background: var(--ext-primary-subtle);
   color: var(--ext-primary-strong);
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .routes-page--glass .routes-bar-list {
   display: grid;
@@ -4073,7 +4080,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .routes-page--glass .routes-bar-row__track {
   height: 6px;
@@ -4088,7 +4095,7 @@
   background: var(--raw-orange-500);
 }
 .routes-page--glass .routes-bar-row__fill--slate {
-  background: var(--raw-neutral-500, #64748b);
+  background: var(--raw-neutral-500);
 }
 .routes-page--glass .routes-bar-row__val {
   color: var(--color-muted-foreground);
@@ -4131,7 +4138,7 @@
     inset 0 0 0 1px color-mix(in srgb, var(--color-border) 82%, transparent);
 }
 .routes-page--glass .routes-route-cp-row__name {
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4139,7 +4146,7 @@
 .routes-page--glass .routes-route-cp-row__val {
   color: var(--color-muted-foreground);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
@@ -4167,14 +4174,14 @@
 .routes-page--glass .routes-specs-rows--route strong {
   min-width: 0;
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   text-align: end;
   overflow-wrap: anywhere;
 }
 .routes-page--glass .routes-specs-rows--route strong [dir='ltr'] {
   color: var(--color-muted-foreground);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 
 .routes-page--glass .routes-vtimeline__cols {
@@ -4185,7 +4192,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
   color: var(--color-muted-foreground);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .routes-page--glass .routes-vtimeline__cols-score {
   display: inline-flex;
@@ -4258,8 +4265,8 @@
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  background: #1e293b;
-  color: #ffffff;
+  background: var(--raw-slate-800);
+  color: var(--raw-white);
 }
 .routes-page--glass .routes-vtimeline__port-icon.is-dest {
   background: var(--brand-shades-600);
@@ -4284,18 +4291,18 @@
 }
 .routes-page--glass .routes-vtimeline__name {
   color: var(--color-foreground);
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
 }
 .routes-page--glass .routes-vtimeline__sub {
   color: var(--color-muted-foreground);
   font-size: 10px;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .routes-page--glass .routes-vtimeline__tag {
   flex-shrink: 0;
   color: var(--color-muted-foreground);
   font-size: 10px;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .routes-page--glass .routes-vtimeline__cp {
   display: flex;
@@ -4337,7 +4344,7 @@
   color: var(--raw-neutral-700);
   font-family: var(--font-sans);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: var(--type-paragraph-bold-weight);
   line-height: 0;
   text-align: center;
   font-variant-numeric: normal;
@@ -4354,7 +4361,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .routes-page--glass .routes-vtimeline__score {
   display: inline-flex;
@@ -4369,7 +4376,7 @@
   color: var(--raw-neutral-700);
   font-family: var(--font-sans);
   font-size: 9.5px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   line-height: 1;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -4423,12 +4430,12 @@
   font-size: 11.5px;
 }
 .routes-page--glass .routes-country-kv-row__name {
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .routes-page--glass .routes-country-kv-row__val {
   color: var(--color-muted-foreground);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   font-variant-numeric: tabular-nums;
 }
 
@@ -4510,4 +4517,389 @@
     overflow-x: auto;
   }
 }
+
+/* ── shadcn-dark high-contrast overrides ── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .routes-page--glass .routes-glass-card,
+  :root:not([data-theme='light']) .routes-page--glass .routes-float-side--stack > .routes-hero-card,
+  :root:not([data-theme='light']) .routes-page--glass .routes-zoom-vertical {
+    background: color-mix(in srgb, #18181c 86%, transparent);
+    border-color: rgb(255 255 255 / 0.07);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.035),
+      0 8px 22px -12px rgb(0 0 0 / 0.34);
+  }
+  :root:not([data-theme='light']) .routes-page--glass :is(.trends-kpi-tile, .routes-hero-card .trends-kpi-tile) {
+    background: var(--ext-surface-elevated);
+    border-color: rgb(255 255 255 / 0.06);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-orange-banner,
+  :root:not([data-theme='light']) .routes-page--glass .routes-orange-banner :is(.routes-orange-banner__label, .routes-orange-banner__val, .routes-orange-banner__unit) {
+    background: var(--ext-accent-orange-bg);
+    color: var(--ext-accent-orange-fg);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-orange-banner :is(.routes-orange-banner__label, .routes-orange-banner__val, .routes-orange-banner__unit) {
+    background: transparent;
+  }
+  :root:not([data-theme='light']) :is(.riran, .routes-page--glass .routes-vtimeline__cp.is-medium .routes-vtimeline__score) {
+    background: var(--ext-status-warning-bg);
+    color: var(--ext-status-warning-fg);
+  }
+  :root:not([data-theme='light']) .rchange.is-up {
+    color: var(--ext-status-danger-fg);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-hero-country__port {
+    color: var(--color-foreground);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-switcher__nav {
+    background: var(--ext-surface-elevated);
+    color: var(--color-foreground);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-switcher__nav:hover,
+  :root:not([data-theme='light']) .routes-page--glass .routes-switcher__pick:hover,
+  :root:not([data-theme='light']) .routes-page--glass .routes-switcher__pop li button.is-active,
+  :root:not([data-theme='light']) .routes-page--glass .routes-more-table-btn:hover {
+    background: var(--ext-primary-subtle);
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .routes-page--glass :is(
+    .routes-text-btn,
+    .routes-switcher__check,
+    .trends-legend-toggle__arrows,
+    .trends-crumbs__link:hover,
+    .trends-crumbs [aria-current]
+  ) {
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .routes-page--glass :is(.routes-more-icon, .routes-more-icon.is-open, .routes-more-icon.has-active),
+  :root:not([data-theme='light']) :is(.rpick button.is-current, .rkey--btn.is-active, .rchip--month, .rtable-csv, .rfield__pop li[aria-selected='true'] > button) {
+    background: var(--ext-primary-subtle);
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) :is(.rchip--month:hover, .rtable-csv:hover, .routes-page--glass .routes-more-icon:hover) {
+    background: color-mix(in srgb, var(--brand-shades-500) 28%, var(--color-card));
+  }
+  :root:not([data-theme='light']) :is(.rfield__clear, .rfield__opt-check, .rfield.is-active .rfield__value) {
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .rfield__clear:hover {
+    background: var(--ext-primary-subtle);
+    color: var(--brand-shades-200);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-iran-badge {
+    background: var(--ext-status-warning-bg);
+    color: var(--ext-status-warning-fg);
+  }
+  :root:not([data-theme='light']) :is(.ralt, .routes-page--glass .routes-alt-note) {
+    background: color-mix(in srgb, var(--raw-violet-500) 16%, var(--color-card));
+    color: var(--raw-violet-200);
+  }
+  :root:not([data-theme='light']) .rinsights__icon {
+    background: var(--ext-surface-elevated);
+    color: var(--color-unofficial-foreground-alt);
+  }
+  :root:not([data-theme='light']) .routes-page--glass :is(.routes-vtimeline__num, .routes-vtimeline__cp.is-high .routes-vtimeline__num, .routes-vtimeline__cp.is-medium .routes-vtimeline__num, .routes-vtimeline__score) {
+    background: var(--ext-surface-elevated);
+    color: var(--color-unofficial-foreground-alt);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-vtimeline__cp.is-high .routes-vtimeline__score {
+    background: var(--ext-status-danger-bg);
+    color: var(--ext-status-danger-fg);
+  }
+  :root:not([data-theme='light']) .rport__name {
+    background: color-mix(in srgb, var(--color-card) 92%, transparent);
+    color: var(--color-foreground);
+  }
+  :root:not([data-theme='light']) .rport:hover .rport__name {
+    background: var(--ext-surface-elevated);
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-canvas .rmap__country {
+    color: var(--brand-neutrals-200);
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.85);
+  }
+  :root:not([data-theme='light']) .rtime__m:hover:not(.is-on) {
+    background: var(--ext-primary-subtle);
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) :is(.rfield, .rpick, .routes-page--glass .routes-switcher__pick) {
+    background: var(--ext-control-bg);
+    border-color: transparent;
+    color: var(--color-foreground);
+    box-shadow: none;
+  }
+  :root:not([data-theme='light']) :is(.rfield:hover, .rfield.is-open) {
+    background: var(--ext-control-hover);
+    border-color: transparent;
+  }
+  :root:not([data-theme='light']) :is(.rfield__pop, .routes-page--glass .routes-switcher__pop, .routes-page--glass .routes-more-pop, .routes-page--glass .trends-legend-box) {
+    background: var(--ext-popover-bg);
+    border-color: var(--ext-popover-border);
+    box-shadow: var(--ext-popover-shadow);
+  }
+  :root:not([data-theme='light']) :is(.rfield__search, .rsearch) {
+    background: var(--ext-tab-track);
+    border-color: var(--ext-control-border);
+  }
+  :root:not([data-theme='light']) :is(.rfield__search:focus-within, .rsearch:focus-within) {
+    background: #141416;
+    border-color: var(--brand-shades-400);
+  }
+  :root:not([data-theme='light']) :is(.rfield__pop li button:hover, .routes-page--glass .routes-switcher__pop li button:hover) {
+    background: var(--ext-control-hover);
+  }
+  :root:not([data-theme='light']) :is(.rtabs, .rseg) {
+    background: var(--ext-tab-track);
+    border: 1px solid var(--ext-control-border);
+  }
+  :root:not([data-theme='light']) :is(.rtabs button, .rseg button) {
+    color: var(--color-muted-foreground);
+  }
+  :root:not([data-theme='light']) :is(.rtabs button[aria-selected='true'], .rtabs button.is-on, .rseg button[aria-pressed='true']) {
+    background: var(--ext-tab-active-bg);
+    border: 1px solid var(--ext-tab-active-border);
+    color: var(--color-foreground);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+  }
+  :root:not([data-theme='light']) .routes-page--glass :is(.routes-canvas, .routes-canvas__map) {
+    background: #090f18;
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-canvas__map.is-globe {
+    background: radial-gradient(circle at 50% 44%, #0f1b2e 0%, #090f18 58%, #05080f 100%);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .rswitch--outside {
+    color: var(--color-foreground);
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .rswitch--outside .rswitch__track {
+    background: #273244;
+    box-shadow:
+      0 2px 8px -2px rgb(0 0 0 / 0.5),
+      inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .rswitch--outside .rswitch__track[aria-checked='true'] {
+    background: var(--brand-shades-600);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-more-table-btn {
+    border-color: color-mix(in srgb, var(--brand-shades-400) 32%, transparent);
+    background: color-mix(in srgb, var(--brand-shades-500) 14%, var(--color-card));
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-more-table-btn:hover {
+    border-color: color-mix(in srgb, var(--brand-shades-400) 55%, transparent);
+    background: color-mix(in srgb, var(--brand-shades-500) 24%, var(--color-card));
+    color: var(--brand-shades-200);
+  }
+  :root:not([data-theme='light']) .rcheck__box {
+    border-color: #52525b;
+    background: #1c1c20;
+    color: #ffffff;
+  }
+  :root:not([data-theme='light']) .rcheck__input:checked + .rcheck__box {
+    border-color: var(--brand-shades-500);
+    background: var(--brand-shades-600);
+    color: #ffffff;
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-mini-seg {
+    background: var(--ext-tab-track);
+    border-color: var(--ext-control-border);
+    box-shadow: none;
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-mini-seg button[aria-pressed='true'] {
+    border-color: color-mix(in srgb, var(--brand-shades-400) 40%, transparent);
+    background: var(--ext-primary-subtle);
+    color: var(--ext-accent-blue-fg);
+  }
+}
+
+:root[data-theme='dark'] .routes-page--glass .routes-glass-card,
+:root[data-theme='dark'] .routes-page--glass .routes-float-side--stack > .routes-hero-card,
+:root[data-theme='dark'] .routes-page--glass .routes-zoom-vertical {
+  background: color-mix(in srgb, #18181c 86%, transparent);
+  border-color: rgb(255 255 255 / 0.07);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.035),
+    0 8px 22px -12px rgb(0 0 0 / 0.34);
+}
+:root[data-theme='dark'] .routes-page--glass :is(.trends-kpi-tile, .routes-hero-card .trends-kpi-tile) {
+  background: var(--ext-surface-elevated);
+  border-color: rgb(255 255 255 / 0.06);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-orange-banner {
+  background: var(--ext-accent-orange-bg);
+  color: var(--ext-accent-orange-fg);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-orange-banner :is(.routes-orange-banner__label, .routes-orange-banner__val, .routes-orange-banner__unit) {
+  color: var(--ext-accent-orange-fg);
+}
+:root[data-theme='dark'] :is(.riran, .routes-page--glass .routes-vtimeline__cp.is-medium .routes-vtimeline__score) {
+  background: var(--ext-status-warning-bg);
+  color: var(--ext-status-warning-fg);
+}
+:root[data-theme='dark'] .rchange.is-up {
+  color: var(--ext-status-danger-fg);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-hero-country__port {
+  color: var(--color-foreground);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-switcher__nav {
+  background: var(--ext-surface-elevated);
+  color: var(--color-foreground);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-switcher__nav:hover,
+:root[data-theme='dark'] .routes-page--glass .routes-switcher__pick:hover,
+:root[data-theme='dark'] .routes-page--glass .routes-switcher__pop li button.is-active,
+:root[data-theme='dark'] .routes-page--glass .routes-more-table-btn:hover {
+  background: var(--ext-primary-subtle);
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .routes-page--glass :is(
+  .routes-text-btn,
+  .routes-switcher__check,
+  .trends-legend-toggle__arrows,
+  .trends-crumbs__link:hover,
+  .trends-crumbs [aria-current]
+) {
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .routes-page--glass :is(.routes-more-icon, .routes-more-icon.is-open, .routes-more-icon.has-active),
+:root[data-theme='dark'] :is(.rpick button.is-current, .rkey--btn.is-active, .rchip--month, .rtable-csv, .rfield__pop li[aria-selected='true'] > button) {
+  background: var(--ext-primary-subtle);
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] :is(.rchip--month:hover, .rtable-csv:hover, .routes-page--glass .routes-more-icon:hover) {
+  background: color-mix(in srgb, var(--brand-shades-500) 28%, var(--color-card));
+}
+:root[data-theme='dark'] :is(.rfield__clear, .rfield__opt-check, .rfield.is-active .rfield__value) {
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .rfield__clear:hover {
+  background: var(--ext-primary-subtle);
+  color: var(--brand-shades-200);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-iran-badge {
+  background: var(--ext-status-warning-bg);
+  color: var(--ext-status-warning-fg);
+}
+:root[data-theme='dark'] :is(.ralt, .routes-page--glass .routes-alt-note) {
+  background: color-mix(in srgb, var(--raw-violet-500) 16%, var(--color-card));
+  color: var(--raw-violet-200);
+}
+:root[data-theme='dark'] .rinsights__icon {
+  background: var(--ext-surface-elevated);
+  color: var(--color-unofficial-foreground-alt);
+}
+:root[data-theme='dark'] .routes-page--glass :is(.routes-vtimeline__num, .routes-vtimeline__cp.is-high .routes-vtimeline__num, .routes-vtimeline__cp.is-medium .routes-vtimeline__num, .routes-vtimeline__score) {
+  background: var(--ext-surface-elevated);
+  color: var(--color-unofficial-foreground-alt);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-vtimeline__cp.is-high .routes-vtimeline__score {
+  background: var(--ext-status-danger-bg);
+  color: var(--ext-status-danger-fg);
+}
+:root[data-theme='dark'] .rport__name {
+  background: color-mix(in srgb, var(--color-card) 92%, transparent);
+  color: var(--color-foreground);
+}
+:root[data-theme='dark'] .rport:hover .rport__name {
+  background: var(--ext-surface-elevated);
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-canvas .rmap__country {
+  color: var(--brand-neutrals-200);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.85);
+}
+:root[data-theme='dark'] .rtime__m:hover:not(.is-on) {
+  background: var(--ext-primary-subtle);
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] :is(.rfield, .rpick, .routes-page--glass .routes-switcher__pick) {
+  background: var(--ext-control-bg);
+  border-color: transparent;
+  color: var(--color-foreground);
+  box-shadow: none;
+}
+:root[data-theme='dark'] :is(.rfield:hover, .rfield.is-open) {
+  background: var(--ext-control-hover);
+  border-color: transparent;
+}
+:root[data-theme='dark'] :is(.rfield__pop, .routes-page--glass .routes-switcher__pop, .routes-page--glass .routes-more-pop, .routes-page--glass .trends-legend-box) {
+  background: var(--ext-popover-bg);
+  border-color: var(--ext-popover-border);
+  box-shadow: var(--ext-popover-shadow);
+}
+:root[data-theme='dark'] :is(.rfield__search, .rsearch) {
+  background: var(--ext-tab-track);
+  border-color: var(--ext-control-border);
+}
+:root[data-theme='dark'] :is(.rfield__search:focus-within, .rsearch:focus-within) {
+  background: #141416;
+  border-color: var(--brand-shades-400);
+}
+:root[data-theme='dark'] :is(.rfield__pop li button:hover, .routes-page--glass .routes-switcher__pop li button:hover) {
+  background: var(--ext-control-hover);
+}
+:root[data-theme='dark'] :is(.rtabs, .rseg) {
+  background: var(--ext-tab-track);
+  border: 1px solid var(--ext-control-border);
+}
+:root[data-theme='dark'] :is(.rtabs button, .rseg button) {
+  color: var(--color-muted-foreground);
+}
+:root[data-theme='dark'] :is(.rtabs button[aria-selected='true'], .rtabs button.is-on, .rseg button[aria-pressed='true']) {
+  background: var(--ext-tab-active-bg);
+  border: 1px solid var(--ext-tab-active-border);
+  color: var(--color-foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+}
+:root[data-theme='dark'] .routes-page--glass :is(.routes-canvas, .routes-canvas__map) {
+  background: #090f18;
+}
+:root[data-theme='dark'] .routes-page--glass .routes-canvas__map.is-globe {
+  background: radial-gradient(circle at 50% 44%, #0f1b2e 0%, #090f18 58%, #05080f 100%);
+}
+:root[data-theme='dark'] .routes-page--glass .rswitch--outside {
+  color: var(--color-foreground);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+}
+:root[data-theme='dark'] .routes-page--glass .rswitch--outside .rswitch__track {
+  background: #273244;
+  box-shadow:
+    0 2px 8px -2px rgb(0 0 0 / 0.5),
+    inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+:root[data-theme='dark'] .routes-page--glass .rswitch--outside .rswitch__track[aria-checked='true'] {
+  background: var(--brand-shades-600);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-more-table-btn {
+  border-color: color-mix(in srgb, var(--brand-shades-400) 32%, transparent);
+  background: color-mix(in srgb, var(--brand-shades-500) 14%, var(--color-card));
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-more-table-btn:hover {
+  border-color: color-mix(in srgb, var(--brand-shades-400) 55%, transparent);
+  background: color-mix(in srgb, var(--brand-shades-500) 24%, var(--color-card));
+  color: var(--brand-shades-200);
+}
+:root[data-theme='dark'] .rcheck__box {
+  border-color: #52525b;
+  background: #1c1c20;
+  color: #ffffff;
+}
+:root[data-theme='dark'] .rcheck__input:checked + .rcheck__box {
+  border-color: var(--brand-shades-500);
+  background: var(--brand-shades-600);
+  color: #ffffff;
+}
+:root[data-theme='dark'] .routes-page--glass .routes-mini-seg {
+  background: var(--ext-tab-track);
+  border-color: var(--ext-control-border);
+  box-shadow: none;
+}
+:root[data-theme='dark'] .routes-page--glass .routes-mini-seg button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--brand-shades-400) 40%, transparent);
+  background: var(--ext-primary-subtle);
+  color: var(--ext-accent-blue-fg);
+}
+
 

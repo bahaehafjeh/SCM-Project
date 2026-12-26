@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowLeftRight, Banknote, ChevronDown, Clock, Gauge, Minus, Package, PackageX, Plus, ShieldAlert } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, Banknote, ChevronDown, Clock, Gauge, Minus, Package, PackageX, Plus, ShieldAlert } from '../../components/ui/icons'
 import type { Scenario } from '../../lib/alertStore'
 import { metricLabel, money, netCost } from '../../lib/engine'
 import type { Metric, ModelRun, ScenarioModel } from '../../lib/engine'

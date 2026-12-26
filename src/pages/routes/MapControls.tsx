@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Globe, LocateFixed, Map as MapIcon, Minus, Pause, Play, Plus, Table } from 'lucide-react'
+import { Globe, LocateFixed, Map as MapIcon, Minus, Pause, Play, Plus, Table } from '../../components/ui/icons'
 import { MONTHS } from '../../data/routes'
 import type { Month } from '../../data/routes'
 import { isIncompleteMonth } from '../../lib/routes/metrics'

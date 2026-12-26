@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { BarChart3, Globe2 } from 'lucide-react'
+import { BarChart3, Globe2 } from '../../components/ui/icons'
 import { routeById as routeConfigById } from '../../config/routes'
 import { PageHeader } from '../../components/PageHeader'
 import { AlertToast } from '../../components/overview/AlertRow'

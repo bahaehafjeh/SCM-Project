@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react'
+import { Info } from './ui/icons'
 import type { SourceRef } from '../domain/sources'
 import { datasets } from '../domain/sources'
 import './SourceNote.css'

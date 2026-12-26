@@ -13,7 +13,7 @@ import {
   Table,
   TrendingUp,
   X,
-} from 'lucide-react'
+} from '../../components/ui/icons'
 import { COUNTRY_FA, MODE_LABEL, MONTHS, TOTAL_MONTHLY, chokepointById, routeById } from '../../data/routes'
 import type { Chokepoint, Month, TradeRoute } from '../../data/routes'
 import {

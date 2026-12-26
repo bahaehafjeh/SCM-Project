@@ -547,7 +547,7 @@ export interface ShareSlice {
 }
 
 export const COMMODITY_COLOR_MAP = {
-  coffee: '#2563eb',
+  coffee: '#416dff',
   sugar: '#0d9488',
   rice: '#ea580c',
   riceLight: '#fb923c',
@@ -1025,7 +1025,7 @@ export const ALTERNATIVE_SCENARIOS = {
   uniqueModes: 1,
   maxPerTrade: 2,
   slices: [
-    { id: 'shortest', label: 'کوتاه‌ترین مسیر شبکه', share: 75.6, count: 167513, color: '#2563eb' },
+    { id: 'shortest', label: 'کوتاه‌ترین مسیر شبکه', share: 75.6, count: 167513, color: '#416dff' },
     { id: 'no-panama', label: 'جایگزین بدون کانال پاناما', share: 7.6, count: 16840, color: '#ea580c' },
     { id: 'no-suez', label: 'جایگزین بدون کانال سوئز', share: 7.3, count: 16175, color: '#0d9488' },
     { id: 'no-malacca', label: 'جایگزین بدون تنگه مالاکا', share: 5.8, count: 12852, color: '#65a30d' },
@@ -1257,7 +1257,7 @@ export const KNOWLEDGE_GRAPH_NODES: GraphNodeDef[] = [
     labelEn: 'TradeFlow',
     category: 'flow',
     zone: 'analytics',
-    color: '#2563eb',
+    color: '#416dff',
     description: 'تراکنش‌های ماهانه صادرات و واردات در بازه مه ۲۰۲۵ تا آوریل ۲۰۲۶ همراه با ارزش و وزن.',
     recordsHint: '۲۸۱٬۷۰۱ رکورد',
   },
@@ -1267,7 +1267,7 @@ export const KNOWLEDGE_GRAPH_NODES: GraphNodeDef[] = [
     labelEn: 'TradeRoute',
     category: 'network',
     zone: 'analytics',
-    color: '#2563eb',
+    color: '#416dff',
     description: 'گره رابط میان جریان تجارت، مسیر منتخب، سناریو و گلوگاه‌های عبوری.',
     recordsHint: '۱۶۵٬۵۳۶ نگاشت مسیر',
   },
@@ -1277,7 +1277,7 @@ export const KNOWLEDGE_GRAPH_NODES: GraphNodeDef[] = [
     labelEn: 'GlobalTradeFlow',
     category: 'flow',
     zone: 'analytics',
-    color: '#2563eb',
+    color: '#416dff',
     description: 'سری زمانی سالانه تجارت جهانی از ۲۰۱۹ تا ۲۰۲۴ به تفکیک کشور و گروه کالا.',
     recordsHint: '۷۹۰٬۷۷۹ رکورد',
   },
@@ -1287,7 +1287,7 @@ export const KNOWLEDGE_GRAPH_NODES: GraphNodeDef[] = [
     labelEn: 'RouteScenario',
     category: 'network',
     zone: 'analytics',
-    color: '#2563eb',
+    color: '#416dff',
     description: 'کوتاه‌ترین مسیر شبکه و ۵ سناریوی مسیر جایگزین بدون پاناما، سوئز، مالاکا، آفریقا و شیلی.',
     recordsHint: '۲۲۱٬۵۷۸ سناریو',
   },

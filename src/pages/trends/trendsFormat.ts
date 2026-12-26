@@ -19,17 +19,41 @@ export const CHOROPLETH_STEPS_WEIGHT = [
   { min: 0.000001, color: '#ffece6', label: '۱' },
 ] as const
 
-export const NO_DATA_COLOR = '#f4f6f9'
+export const CHOROPLETH_STEPS_DARK = [
+  { min: 50, color: '#60a5fa', label: '۱۰۰٪' },
+  { min: 20, color: '#3b82f6', label: '۵۰' },
+  { min: 10, color: '#2563eb', label: '۲۰' },
+  { min: 5, color: '#1d4ed8', label: '۱۰' },
+  { min: 1, color: '#1e3a8a', label: '۵' },
+  { min: 0.000001, color: '#172554', label: '۱' },
+] as const
 
-export function shareColor(sharePct: number, basis: CalcBasis = 'value'): string {
-  const steps = basis === 'weight' ? CHOROPLETH_STEPS_WEIGHT : CHOROPLETH_STEPS
+export const CHOROPLETH_STEPS_WEIGHT_DARK = [
+  { min: 50, color: '#fb923c', label: '۱۰۰٪' },
+  { min: 20, color: '#f97316', label: '۵۰' },
+  { min: 10, color: '#ea580c', label: '۲۰' },
+  { min: 5, color: '#c2410c', label: '۱۰' },
+  { min: 1, color: '#7c2d12', label: '۵' },
+  { min: 0.000001, color: '#431407', label: '۱' },
+] as const
+
+export const NO_DATA_COLOR = '#f4f6f9'
+export const NO_DATA_COLOR_DARK = '#161f2b'
+
+export function choroplethStepsFor(basis: CalcBasis, dark = false) {
+  if (dark) return basis === 'weight' ? CHOROPLETH_STEPS_WEIGHT_DARK : CHOROPLETH_STEPS_DARK
+  return basis === 'weight' ? CHOROPLETH_STEPS_WEIGHT : CHOROPLETH_STEPS
+}
+
+export function shareColor(sharePct: number, basis: CalcBasis = 'value', dark = false): string {
+  const steps = choroplethStepsFor(basis, dark)
   if (sharePct >= 50) return steps[0].color
   if (sharePct >= 20) return steps[1].color
   if (sharePct >= 10) return steps[2].color
   if (sharePct >= 5) return steps[3].color
   if (sharePct >= 1) return steps[4].color
   if (sharePct > 0) return steps[5].color
-  return NO_DATA_COLOR
+  return dark ? NO_DATA_COLOR_DARK : NO_DATA_COLOR
 }
 
 export function formatUsd(usd: number): { value: string; unit: string; compact: string } {

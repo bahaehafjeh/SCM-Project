@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Siren, PackageCheck, PackageMinus, CircleDollarSign, ArrowUpLeft } from 'lucide-react'
+import { Siren, PackageCheck, PackageMinus, CircleDollarSign, ArrowUpLeft } from '../ui/icons'
 import type { CSSProperties } from 'react'
 import { kpis } from '../../data/overview'
 import type { Kpi } from '../../data/overview'

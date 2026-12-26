@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from '../ui/icons'
 import { navTree, routeById } from '../../config/routes'
 import type { NavNode } from '../../config/routes'
 import { RouteStatusBadge } from '../Badge'

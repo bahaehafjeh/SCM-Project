@@ -2,51 +2,45 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import Map, { Layer, Marker, Source } from 'react-map-gl/maplibre'
 import type { MapLayerMouseEvent, MapRef } from 'react-map-gl/maplibre'
-import type { ExpressionSpecification, SkySpecification, StyleSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from 'lucide-react'
+import { BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from '../../components/ui/icons'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import type { CalcBasis, CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
-import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS, readMapBounds, selectVisibleCountryLabels } from '../routes/mapStyle'
+import { useIsDarkTheme } from '../../lib/useIsDarkTheme'
+import { GLOBE_CENTER, MAP_FILES, WORLD_BOUNDS, mapColorsFor, readMapBounds, selectVisibleCountryLabels, skyFor } from '../routes/mapStyle'
 import type { CountryLabel, MapBoundsBox } from '../routes/mapStyle'
 import { ViewBar } from '../routes/MapControls'
-import { CHOROPLETH_STEPS, CHOROPLETH_STEPS_WEIGHT, NO_DATA_COLOR, formatShare, formatUsd, formatWeight, shareColor } from './trendsFormat'
+import { NO_DATA_COLOR, NO_DATA_COLOR_DARK, choroplethStepsFor, formatShare, formatUsd, formatWeight, shareColor } from './trendsFormat'
 
 maplibregl.setWorkerUrl(workerUrl)
 
 const DESKTOP_CAMERA_PADDING = { top: 48, bottom: 48, left: 24, right: 410 }
 const COMPACT_CAMERA_PADDING = { top: 56, bottom: 56, left: 20, right: 20 }
 
-const GLOBE_SKY: SkySpecification = {
-  'sky-color': '#eef2f7',
-  'horizon-color': '#b4c6dc',
-  'fog-color': '#e2e8f0',
-  'sky-horizon-blend': 0.25,
-  'horizon-fog-blend': 0.25,
-  'atmosphere-blend': 0.12,
-}
-
-function choroplethStyle(view: '2d' | '3d'): StyleSpecification {
+function choroplethStyle(view: '2d' | '3d', dark = false): StyleSpecification {
+  const palette = mapColorsFor(dark)
+  const noData = dark ? NO_DATA_COLOR_DARK : NO_DATA_COLOR
   return {
     version: 8,
     projection: { type: view === '3d' ? 'globe' : 'mercator' },
-    ...(view === '3d' ? { sky: GLOBE_SKY } : {}),
+    ...(view === '3d' ? { sky: skyFor(dark) } : {}),
     sources: {
       countries: { type: 'geojson', data: MAP_FILES.countries },
       land: { type: 'geojson', data: MAP_FILES.land },
     },
     layers: [
-      { id: 'ocean', type: 'background', paint: { 'background-color': '#dfe7f0' } },
-      { id: 'land-base', type: 'fill', source: 'land', paint: { 'fill-color': NO_DATA_COLOR } },
+      { id: 'ocean', type: 'background', paint: { 'background-color': palette.ocean } },
+      { id: 'land-base', type: 'fill', source: 'land', paint: { 'fill-color': noData } },
       {
         id: 'countries-fill',
         type: 'fill',
         source: 'countries',
         paint: {
-          'fill-color': NO_DATA_COLOR,
+          'fill-color': noData,
           'fill-opacity': 0.96,
         },
       },
@@ -54,20 +48,20 @@ function choroplethStyle(view: '2d' | '3d'): StyleSpecification {
         id: 'countries-border',
         type: 'line',
         source: 'countries',
-        paint: { 'line-color': '#cbd5e1', 'line-width': 0.6 },
+        paint: { 'line-color': palette.border, 'line-width': dark ? 0.7 : 0.6 },
       },
       {
         id: 'coast',
         type: 'line',
         source: 'land',
-        paint: { 'line-color': '#b7c7d6', 'line-width': 0.65 },
+        paint: { 'line-color': palette.coast, 'line-width': dark ? 0.8 : 0.65 },
       },
       {
         id: 'countries-selected',
         type: 'line',
         source: 'countries',
         filter: ['==', ['get', 'iso'], ''],
-        paint: { 'line-color': '#1e293b', 'line-width': 2.2 },
+        paint: { 'line-color': dark ? '#f1f5f9' : '#1e293b', 'line-width': 2.2 },
       },
     ],
   }
@@ -113,7 +107,8 @@ export function TrendsMap({
   const [centroids, setCentroids] = useState<Record<string, [number, number]>>({})
   const [hover, setHover] = useState<{ x: number; y: number; iso: string; name: string; summary?: CountrySummary } | null>(null)
 
-  const style = useMemo(() => choroplethStyle(view), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const isDark = useIsDarkTheme()
+  const style = useMemo(() => choroplethStyle(view, isDark), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const getPad = () => {
     if (typeof window === 'undefined' || window.innerWidth < 1100) return COMPACT_CAMERA_PADDING
@@ -164,23 +159,44 @@ export function TrendsMap({
     const m = mapRef.current?.getMap()
     if (!loaded || !m) return
     m.setProjection({ type: view === '3d' ? 'globe' : 'mercator' })
-    m.setSky(view === '3d' ? GLOBE_SKY : {})
-  }, [view, loaded])
+    m.setSky(view === '3d' ? skyFor(isDark) : {})
+  }, [view, isDark, loaded])
+
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!loaded || !m) return
+    const palette = mapColorsFor(isDark)
+    const noData = isDark ? NO_DATA_COLOR_DARK : NO_DATA_COLOR
+    if (m.getLayer('ocean')) m.setPaintProperty('ocean', 'background-color', palette.ocean)
+    if (m.getLayer('land-base')) m.setPaintProperty('land-base', 'fill-color', noData)
+    if (m.getLayer('countries-border')) {
+      m.setPaintProperty('countries-border', 'line-color', palette.border)
+      m.setPaintProperty('countries-border', 'line-width', isDark ? 0.7 : 0.6)
+    }
+    if (m.getLayer('coast')) {
+      m.setPaintProperty('coast', 'line-color', palette.coast)
+      m.setPaintProperty('coast', 'line-width', isDark ? 0.8 : 0.65)
+    }
+    if (m.getLayer('countries-selected')) {
+      m.setPaintProperty('countries-selected', 'line-color', isDark ? '#f1f5f9' : '#1e293b')
+    }
+  }, [loaded, isDark])
 
   useEffect(() => {
     const m = mapRef.current?.getMap()
     if (!loaded || !m || !m.getLayer('countries-fill')) return
+    const noData = isDark ? NO_DATA_COLOR_DARK : NO_DATA_COLOR
     if (countries.length === 0) {
-      m.setPaintProperty('countries-fill', 'fill-color', NO_DATA_COLOR)
+      m.setPaintProperty('countries-fill', 'fill-color', noData)
       return
     }
     const pairs: string[] = []
     for (const c of countries) {
-      pairs.push(c.iso3, shareColor(c.sharePct, basis))
+      pairs.push(c.iso3, shareColor(c.sharePct, basis, isDark))
     }
-    const expr = ['match', ['get', 'iso'], ...pairs, NO_DATA_COLOR] as unknown as ExpressionSpecification
+    const expr = ['match', ['get', 'iso'], ...pairs, noData] as unknown as ExpressionSpecification
     m.setPaintProperty('countries-fill', 'fill-color', expr)
-  }, [loaded, countries, basis])
+  }, [loaded, countries, basis, isDark])
 
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -271,7 +287,7 @@ export function TrendsMap({
     }
   }
 
-  const legendSteps = basis === 'weight' ? CHOROPLETH_STEPS_WEIGHT : CHOROPLETH_STEPS
+  const legendSteps = choroplethStepsFor(basis, isDark)
 
   const legendBox = (
     <div className={`trends-legend-box ${legendOpen ? 'is-open' : ''} ${basis === 'weight' ? 'is-weight' : ''}`}>
@@ -321,7 +337,7 @@ export function TrendsMap({
 
   return (
     <section className="trends-canvas" aria-label="نقشه جریان تجارت">
-      <div ref={stageRef} className={`trends-canvas__map ${view === '3d' ? 'is-globe' : ''}`} style={{ ['--map-label' as string]: MAP_COLORS.countryLabel }}>
+      <div ref={stageRef} className={`trends-canvas__map ${view === '3d' ? 'is-globe' : ''}`} style={{ ['--map-label' as string]: mapColorsFor(isDark).countryLabel }}>
         {mapFailed ? (
           <div className="trends-map-fallback">نقشه در این مرورگر در دسترس نیست؛ می‌توانید از فهرست کشورها و نمودارها استفاده کنید.</div>
         ) : (
@@ -372,7 +388,14 @@ export function TrendsMap({
             style={{ position: 'absolute', inset: 0 }}
           >
             <Source id="hover-outline" type="geojson" data={{ type: 'FeatureCollection', features: [] }}>
-              <Layer id="hover-outline-line" type="line" paint={{ 'line-color': basis === 'weight' ? '#d93600' : '#375dd9', 'line-width': 1.5 }} />
+              <Layer
+                id="hover-outline-line"
+                type="line"
+                paint={{
+                  'line-color': basis === 'weight' ? (isDark ? '#fb923c' : '#d93600') : (isDark ? '#60a5fa' : '#375dd9'),
+                  'line-width': 1.6,
+                }}
+              />
             </Source>
             {selectVisibleCountryLabels(labels, { view, zoom, center, bounds }).map((l) => {
               const isDarkFill = (byIso[l.iso]?.sharePct ?? 0) >= 20

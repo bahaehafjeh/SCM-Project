@@ -11,8 +11,25 @@
 
   /* Surfaces: page canvas vs. content surfaces */
   --ext-canvas: var(--color-unofficial-accent-0);
+  --ext-heading: var(--brand-neutrals-800);
+  --ext-surface-elevated: var(--raw-white);
+  --ext-surface-hover: var(--color-unofficial-accent-0);
   --ext-primary-subtle: var(--brand-shades-100);
   --ext-primary-subtle-fg: var(--brand-shades-800);
+  --ext-accent-blue-fg: var(--brand-shades-700);
+  --ext-accent-orange-fg: var(--raw-orange-600);
+  --ext-accent-orange-bg: var(--raw-orange-100);
+
+  /* Controls, tabs, and popovers (high-contrast separation in dark mode) */
+  --ext-control-bg: var(--color-input);
+  --ext-control-border: var(--color-border);
+  --ext-control-hover: var(--color-muted);
+  --ext-tab-track: var(--color-muted);
+  --ext-tab-active-bg: var(--color-card);
+  --ext-tab-active-border: transparent;
+  --ext-popover-bg: var(--color-card);
+  --ext-popover-border: var(--color-border);
+  --ext-popover-shadow: var(--shadow-lg);
 
   /* Status (T1) — meaning, not decoration */
   --ext-status-success-fg: var(--raw-emerald-700);
@@ -87,54 +104,132 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
+    /* NN/g dark-mode readability: avoid pure #000000 / #ffffff halation, use soft tonal elevation */
+    --color-background: #0e0e11;
+    --color-foreground: #e6e6eb;
+    --color-card: #161619;
+    --color-card-foreground: #e6e6eb;
+    --color-muted-foreground: #a5a5af;
+    --color-border: #2c2c33;
+    --color-unofficial-body-background: #0e0e11;
+    --color-unofficial-foreground-alt: #d2d2d9;
+    --color-sidebar-sidebar: #111114;
+    --color-sidebar-sidebar-border: #242429;
+    --color-sidebar-unofficial-sidebar-muted: #9898a3;
+
     --ext-focus-ring: var(--brand-shades-400);
-    --ext-primary-strong: var(--brand-shades-400);
-    --ext-border-input: var(--color-unofficial-border-5);
+    --ext-primary-strong: var(--brand-shades-300);
+    --ext-border-input: #71717a;
     --ext-canvas: var(--color-unofficial-body-background);
-    --ext-primary-subtle: var(--brand-shades-950);
+    --ext-heading: var(--color-foreground);
+    --ext-surface-elevated: #212126;
+    --ext-surface-hover: #28282e;
+    --ext-primary-subtle: color-mix(in srgb, var(--brand-shades-500) 18%, var(--color-card));
     --ext-primary-subtle-fg: var(--brand-shades-200);
+    --ext-accent-blue-fg: var(--brand-shades-300);
+    --ext-accent-orange-fg: var(--raw-orange-300);
+    --ext-accent-orange-bg: color-mix(in srgb, var(--raw-orange-500) 14%, var(--color-card));
+
+    --ext-control-bg: #222226;
+    --ext-control-border: #32323a;
+    --ext-control-hover: #2c2c32;
+    --ext-tab-track: #101013;
+    --ext-tab-active-bg: #26262c;
+    --ext-tab-active-border: rgb(255 255 255 / 0.08);
+    --ext-popover-bg: #1b1b1f;
+    --ext-popover-border: rgb(255 255 255 / 0.09);
+    --ext-popover-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.38), 0 0 0 1px rgb(255 255 255 / 0.05);
     --ext-status-success-fg: var(--raw-emerald-300);
-    --ext-status-success-bg: var(--raw-emerald-950);
-    --ext-status-success-border: var(--raw-emerald-800);
+    --ext-status-success-bg: color-mix(in srgb, var(--raw-emerald-500) 15%, var(--color-card));
+    --ext-status-success-border: color-mix(in srgb, var(--raw-emerald-500) 32%, var(--color-card));
     --ext-status-warning-fg: var(--raw-amber-300);
-    --ext-status-warning-bg: var(--raw-amber-950);
-    --ext-status-warning-border: var(--raw-amber-800);
-    --ext-status-danger-border: var(--raw-red-800);
-    --ext-status-danger-fg: var(--color-unofficial-destructive-text);
+    --ext-status-warning-bg: color-mix(in srgb, var(--raw-amber-500) 15%, var(--color-card));
+    --ext-status-warning-border: color-mix(in srgb, var(--raw-amber-500) 32%, var(--color-card));
+    --ext-status-danger-bg: color-mix(in srgb, var(--raw-red-500) 15%, var(--color-card));
+    --ext-status-danger-border: color-mix(in srgb, var(--raw-red-500) 34%, var(--color-card));
+    --ext-status-danger-fg: var(--raw-red-300);
     --ext-status-info-fg: var(--brand-shades-200);
-    --ext-status-info-bg: var(--brand-shades-950);
-    --ext-status-info-border: var(--brand-shades-800);
+    --ext-status-info-bg: color-mix(in srgb, var(--brand-shades-500) 16%, var(--color-card));
+    --ext-status-info-border: color-mix(in srgb, var(--brand-shades-500) 32%, var(--color-card));
+    --ext-status-neutral-fg: #d2d2d9;
+    --ext-status-neutral-bg: #26262c;
+    --ext-status-neutral-border: rgb(255 255 255 / 0.08);
     --ext-chart-1: var(--raw-blue-400);
-    --ext-metric-value: var(--brand-shades-500);
-    --ext-metric-weight: var(--raw-orange-500);
-    --ext-metric-count: var(--raw-emerald-500);
+    --ext-metric-value: var(--brand-shades-400);
+    --ext-metric-weight: var(--raw-orange-400);
+    --ext-metric-count: var(--raw-emerald-400);
+    --ext-shadow-float: 0 2px 10px -4px rgb(0 0 0 / 0.24), 0 0 0 1px rgb(255 255 255 / 0.045);
+    --ext-shadow-hover: 0 6px 20px -8px rgb(0 0 0 / 0.30), 0 0 0 1px rgb(255 255 255 / 0.07);
     --ext-logo-word: var(--color-foreground);
     --ext-logo-sub: var(--color-muted-foreground);
+    --ext-page-bg:
+      radial-gradient(1100px 700px at 100% 0%, color-mix(in srgb, var(--brand-shades-600) 7%, transparent), transparent 70%),
+      radial-gradient(1000px 700px at 0% 100%, color-mix(in srgb, var(--raw-orange-600) 5%, transparent), transparent 70%),
+      var(--ext-canvas);
   }
 }
 
 :root[data-theme='dark'] {
+  /* NN/g dark-mode readability: avoid pure #000000 / #ffffff halation, use soft tonal elevation */
+  --color-background: #0e0e11;
+  --color-foreground: #e6e6eb;
+  --color-card: #161619;
+  --color-card-foreground: #e6e6eb;
+  --color-muted-foreground: #a5a5af;
+  --color-border: #2c2c33;
+  --color-unofficial-body-background: #0e0e11;
+  --color-unofficial-foreground-alt: #d2d2d9;
+  --color-sidebar-sidebar: #111114;
+  --color-sidebar-sidebar-border: #242429;
+  --color-sidebar-unofficial-sidebar-muted: #9898a3;
+
   --ext-focus-ring: var(--brand-shades-400);
-  --ext-primary-strong: var(--brand-shades-400);
-  --ext-border-input: var(--color-unofficial-border-5);
+  --ext-primary-strong: var(--brand-shades-300);
+  --ext-border-input: #71717a;
   --ext-canvas: var(--color-unofficial-body-background);
-  --ext-primary-subtle: var(--brand-shades-950);
+  --ext-heading: var(--color-foreground);
+  --ext-surface-elevated: #212126;
+  --ext-surface-hover: #28282e;
+  --ext-primary-subtle: color-mix(in srgb, var(--brand-shades-500) 18%, var(--color-card));
   --ext-primary-subtle-fg: var(--brand-shades-200);
+  --ext-accent-blue-fg: var(--brand-shades-300);
+  --ext-accent-orange-fg: var(--raw-orange-300);
+  --ext-accent-orange-bg: color-mix(in srgb, var(--raw-orange-500) 14%, var(--color-card));
+
+  --ext-control-bg: #222226;
+  --ext-control-border: #32323a;
+  --ext-control-hover: #2c2c32;
+  --ext-tab-track: #101013;
+  --ext-tab-active-bg: #26262c;
+  --ext-tab-active-border: rgb(255 255 255 / 0.08);
+  --ext-popover-bg: #1b1b1f;
+  --ext-popover-border: rgb(255 255 255 / 0.09);
+  --ext-popover-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.38), 0 0 0 1px rgb(255 255 255 / 0.05);
   --ext-status-success-fg: var(--raw-emerald-300);
-  --ext-status-success-bg: var(--raw-emerald-950);
-  --ext-status-success-border: var(--raw-emerald-800);
+  --ext-status-success-bg: color-mix(in srgb, var(--raw-emerald-500) 15%, var(--color-card));
+  --ext-status-success-border: color-mix(in srgb, var(--raw-emerald-500) 32%, var(--color-card));
   --ext-status-warning-fg: var(--raw-amber-300);
-  --ext-status-warning-bg: var(--raw-amber-950);
-  --ext-status-warning-border: var(--raw-amber-800);
-  --ext-status-danger-border: var(--raw-red-800);
-  --ext-status-danger-fg: var(--color-unofficial-destructive-text);
+  --ext-status-warning-bg: color-mix(in srgb, var(--raw-amber-500) 15%, var(--color-card));
+  --ext-status-warning-border: color-mix(in srgb, var(--raw-amber-500) 32%, var(--color-card));
+  --ext-status-danger-bg: color-mix(in srgb, var(--raw-red-500) 15%, var(--color-card));
+  --ext-status-danger-border: color-mix(in srgb, var(--raw-red-500) 34%, var(--color-card));
+  --ext-status-danger-fg: var(--raw-red-300);
   --ext-status-info-fg: var(--brand-shades-200);
-  --ext-status-info-bg: var(--brand-shades-950);
-  --ext-status-info-border: var(--brand-shades-800);
+  --ext-status-info-bg: color-mix(in srgb, var(--brand-shades-500) 16%, var(--color-card));
+  --ext-status-info-border: color-mix(in srgb, var(--brand-shades-500) 32%, var(--color-card));
+  --ext-status-neutral-fg: #d2d2d9;
+  --ext-status-neutral-bg: #26262c;
+  --ext-status-neutral-border: rgb(255 255 255 / 0.08);
   --ext-chart-1: var(--raw-blue-400);
-  --ext-metric-value: var(--brand-shades-500);
-  --ext-metric-weight: var(--raw-orange-500);
-  --ext-metric-count: var(--raw-emerald-500);
+  --ext-metric-value: var(--brand-shades-400);
+  --ext-metric-weight: var(--raw-orange-400);
+  --ext-metric-count: var(--raw-emerald-400);
+  --ext-shadow-float: 0 2px 10px -4px rgb(0 0 0 / 0.24), 0 0 0 1px rgb(255 255 255 / 0.045);
+  --ext-shadow-hover: 0 6px 20px -8px rgb(0 0 0 / 0.30), 0 0 0 1px rgb(255 255 255 / 0.07);
   --ext-logo-word: var(--color-foreground);
   --ext-logo-sub: var(--color-muted-foreground);
+  --ext-page-bg:
+    radial-gradient(1100px 700px at 100% 0%, color-mix(in srgb, var(--brand-shades-600) 7%, transparent), transparent 70%),
+    radial-gradient(1000px 700px at 0% 100%, color-mix(in srgb, var(--raw-orange-600) 5%, transparent), transparent 70%),
+    var(--ext-canvas);
 }

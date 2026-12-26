@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { MousePointerClick, X } from 'lucide-react'
+import { MousePointerClick, X } from '../../components/ui/icons'
 import { Select } from '../../components/ui/Select'
 import { fa, niceTicks } from '../../lib/industry/format'
 import { faDigits, monthOf } from '../../lib/industry/months'

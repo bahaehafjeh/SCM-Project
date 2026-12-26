@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Menu } from 'lucide-react'
+import { Menu } from '../ui/icons'
 import { routeByPath } from '../../config/routes'
 import { crumbsFor } from '../../lib/crumbs'
 import { usePageCrumbs } from '../../lib/pageCrumbs'

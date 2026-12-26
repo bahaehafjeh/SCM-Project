@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowDown, ArrowUp, MoreHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, MoreHorizontal } from '../../components/ui/icons'
 import type { AlertDetail } from '../../data/overview'
 import type { Scenario } from '../../lib/alertStore'
 import { metricLabel, money, moneyMetric, netCost } from '../../lib/engine'

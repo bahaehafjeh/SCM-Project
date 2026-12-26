@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type React from 'react'
 import type { CSSProperties } from 'react'
-import { TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowDown, ArrowUp } from '../ui/icons'
 import { commodityTrends } from '../../data/overview'
 import type { CommodityTrend } from '../../data/overview'
 import { formatNumber, formatSignedPercent } from '../../lib/format'
@@ -176,7 +176,7 @@ function TrendChart({ months, selected, onSelect }: { months: Window; selected: 
                   <span className="trend__tip-note">آغاز بازه</span>
                 ) : (
                   <span className={`trend__tip-change trend__tip-change--${change < 0 ? 'down' : 'up'}`}>
-                    {change < 0 ? <TrendingDown size={12} aria-hidden="true" /> : <TrendingUp size={12} aria-hidden="true" />}
+                    {change < 0 ? <ArrowDown size={12} aria-hidden="true" /> : <ArrowUp size={12} aria-hidden="true" />}
                     <span className="num">{formatSignedPercent(change)}</span>
                   </span>
                 )}
@@ -255,7 +255,7 @@ export function CommodityTrends() {
                     <span className="trend__head">
                       <span className="trend__name">{t.name}</span>
                       <span className={`trend__delta ${down ? 'trend__delta--down' : 'trend__delta--up'}`}>
-                        {down ? <TrendingDown size={13} aria-hidden="true" /> : <TrendingUp size={13} aria-hidden="true" />}
+                        {down ? <ArrowDown size={13} aria-hidden="true" /> : <ArrowUp size={13} aria-hidden="true" />}
                         {formatSignedPercent(fig.change)}
                       </span>
                     </span>

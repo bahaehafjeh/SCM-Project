@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { MapPin, Settings2, Split } from 'lucide-react'
+import { MapPin, Settings2, Split } from '../../components/ui/icons'
 import { alertDetails, allAlerts } from '../../data/overview'
 import type { Severity } from '../../data/overview'
 import { useAlertState } from '../../lib/alertStore'

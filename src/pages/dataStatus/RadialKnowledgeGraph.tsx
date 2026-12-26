@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode, WheelEvent as ReactWheelEvent } from 'react'
-import { LocateFixed, Minus, Plus } from 'lucide-react'
+import { LocateFixed, Minus, Plus } from '../../components/ui/icons'
 import { KNOWLEDGE_GRAPH_EDGES, KNOWLEDGE_GRAPH_NODES } from '../../data/dataStatus'
 import type { GraphEdgeDef, GraphNodeDef, GraphZoneId } from '../../data/dataStatus'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'

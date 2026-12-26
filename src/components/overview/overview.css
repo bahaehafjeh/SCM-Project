@@ -301,7 +301,7 @@
   color: var(--color-foreground);
   font-size: var(--type-paragraph-mini-size);
   line-height: 1.65;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
   white-space: normal;
   opacity: 0;
   transform: translateY(4px) scale(0.985);
@@ -1613,7 +1613,7 @@
 .stock-row__sep {
   margin-inline: var(--space-2);
   color: var(--color-muted-foreground);
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .stock-row__meter {
   width: 32%;
@@ -1784,16 +1784,16 @@
 /* ───────── Commodity trends ───────── */
 /* Commodity colours tied to the top 4 of the 18 commodity groups */
 .tc--palm-rbd {
-  --spark: #d97706;
+  --spark: var(--raw-amber-600);
 }
 .tc--raw-sugar {
-  --spark: #0d9488;
+  --spark: var(--raw-teal-600);
 }
 .tc--veal {
-  --spark: #be123c;
+  --spark: var(--raw-rose-700);
 }
 .tc--soy-oil {
-  --spark: #2563eb;
+  --spark: var(--brand-shades-600);
 }
 
 /* List of the four commodities (start side) beside one shared chart */
@@ -2198,7 +2198,7 @@
 }
 .trend__tip-note {
   color: var(--color-muted-foreground);
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 
 /* ───────── Panel states: loading, empty, error ───────── */
@@ -2706,7 +2706,7 @@
 .astep.is-current .astep__num {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--raw-white);
 }
 .astep.is-done .astep__num {
   border-color: transparent;
@@ -2959,7 +2959,7 @@
 .achart__val {
   fill: var(--spark);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .achart__axis {
   fill: var(--color-muted-foreground);
@@ -3150,7 +3150,7 @@
   border-radius: var(--rounded-md);
   background: var(--color-primary);
   box-shadow: 0 0 0 3px var(--color-card);
-  color: #fff;
+  color: var(--raw-white);
   font-size: 11px;
   font-weight: var(--type-paragraph-semibold-weight);
   line-height: 20px;
@@ -3207,7 +3207,7 @@
 }
 .adone__tick {
   fill: none;
-  stroke: #fff;
+  stroke: var(--raw-white);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -3333,10 +3333,10 @@
 .abtn--primary {
   flex: 1;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--raw-white);
 }
 .abtn--primary:hover {
-  background: color-mix(in srgb, var(--color-primary) 88%, #000);
+  background: color-mix(in srgb, var(--color-primary) 88%, var(--raw-black));
 }
 .abtn--ghost {
   border-color: var(--color-unofficial-border-1);
@@ -3349,7 +3349,7 @@
 .abtn--danger {
   flex: 1;
   background: var(--raw-red-600);
-  color: #fff;
+  color: var(--raw-white);
 }
 .abtn:disabled {
   opacity: 0.45;
@@ -3370,7 +3370,7 @@
   border-radius: var(--rounded-xl);
   background: var(--raw-slate-900);
   box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.35);
-  color: #fff;
+  color: var(--raw-white);
   font-size: var(--type-paragraph-small-size);
   transform: translateX(-50%);
   animation: atoast-in 220ms var(--ext-ease);
@@ -3660,3 +3660,49 @@
 .stock-table-wrap {
   position: relative;
 }
+
+/* ── shadcn-dark high-contrast overrides ── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .kpi__icon--red {
+    background: var(--ext-status-danger-bg);
+    color: var(--ext-status-danger-fg);
+  }
+  :root:not([data-theme='light']) .kpi__icon--blue {
+    background: var(--ext-status-info-bg);
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .kpi__icon--amber {
+    background: var(--ext-status-warning-bg);
+    color: var(--ext-status-warning-fg);
+  }
+  :root:not([data-theme='light']) .kpi__icon--green {
+    background: var(--ext-status-success-bg);
+    color: var(--ext-status-success-fg);
+  }
+  :root:not([data-theme='light']) :is(.status-chip, .aclose .chip[aria-checked='true']) {
+    background: var(--ext-primary-subtle);
+    color: var(--ext-accent-blue-fg);
+  }
+}
+
+:root[data-theme='dark'] .kpi__icon--red {
+  background: var(--ext-status-danger-bg);
+  color: var(--ext-status-danger-fg);
+}
+:root[data-theme='dark'] .kpi__icon--blue {
+  background: var(--ext-status-info-bg);
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .kpi__icon--amber {
+  background: var(--ext-status-warning-bg);
+  color: var(--ext-status-warning-fg);
+}
+:root[data-theme='dark'] .kpi__icon--green {
+  background: var(--ext-status-success-bg);
+  color: var(--ext-status-success-fg);
+}
+:root[data-theme='dark'] :is(.status-chip, .aclose .chip[aria-checked='true']) {
+  background: var(--ext-primary-subtle);
+  color: var(--ext-accent-blue-fg);
+}
+

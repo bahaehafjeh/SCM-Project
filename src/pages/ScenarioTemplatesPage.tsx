@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from '../components/ui/icons'
 import { alertDetails, allAlerts } from '../data/overview'
 import type { AlertItem } from '../data/overview'
 import { alertActions, defaultTemplateSettings, notify, useAlertState } from '../lib/alertStore'

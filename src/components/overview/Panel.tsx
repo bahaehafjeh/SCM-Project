@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useId } from 'react'
-import { CircleAlert, RotateCw } from 'lucide-react'
+import { CircleAlert, RotateCw } from '../ui/icons'
 import { InfoGuideTip } from '../ui/InfoGuideTip'
 
 export type PanelState = 'ready' | 'loading' | 'empty' | 'error'

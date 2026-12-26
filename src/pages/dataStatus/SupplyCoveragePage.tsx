@@ -9,7 +9,7 @@ import {
   Store,
   Truck,
   User,
-} from 'lucide-react'
+} from '../../components/ui/icons'
 import { routeById } from '../../config/routes'
 import type { DataDomainId } from '../../domain/supplyChain'
 import { MODULE_HEALTH_CARDS } from '../../data/dataStatus'

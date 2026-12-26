@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, LogOut, Moon, Settings, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, Moon, Settings, UserRound } from '../ui/icons'
 import { currentUser, initialsOf } from '../../config/user'
 import { signOut } from '../../lib/session'
 import { applyTheme, readTheme } from '../../lib/theme'
@@ -9,16 +10,20 @@ import type { Theme } from '../../lib/theme'
 
 /**
  * Profile pill with its menu: account, dark-mode switch, and sign-out set apart below a divider.
- * Escape or a click outside closes it and returns focus to the pill.
+ * Sign-out opens a confirmation modal; Escape or a click outside closes menus/modals and restores focus.
  */
 export function UserMenu() {
   const [open, setOpen] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(readTheme)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const cancelBtnRef = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
   const id = useId()
+  const modalTitleId = useId()
+  const modalDescId = useId()
 
   useEffect(() => {
     if (!open) return
@@ -40,6 +45,19 @@ export function UserMenu() {
     }
   }, [open])
 
+  useEffect(() => {
+    if (!confirmOpen) return
+    cancelBtnRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setConfirmOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [confirmOpen])
+
   // ↑/↓ move between the enabled items
   const onMenuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -53,6 +71,17 @@ export function UserMenu() {
     const next = theme === 'dark' ? 'light' : 'dark'
     applyTheme(next)
     setTheme(next)
+  }
+
+  const closeConfirm = () => {
+    setConfirmOpen(false)
+    buttonRef.current?.focus()
+  }
+
+  const handleConfirmSignOut = () => {
+    setConfirmOpen(false)
+    signOut()
+    navigate('/login')
   }
 
   return (
@@ -114,8 +143,8 @@ export function UserMenu() {
             role="menuitem"
             className="tb-menu__item tb-menu__item--danger"
             onClick={() => {
-              signOut()
-              navigate('/login')
+              setOpen(false)
+              setConfirmOpen(true)
             }}
           >
             <LogOut size={17} aria-hidden="true" />
@@ -123,6 +152,56 @@ export function UserMenu() {
           </button>
         </div>
       )}
+
+      {confirmOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="tb-logout-backdrop"
+            dir="rtl"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeConfirm()
+            }}
+          >
+            <div
+              className="tb-logout-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby={modalTitleId}
+              aria-describedby={modalDescId}
+            >
+              <div className="tb-logout-modal__icon" aria-hidden="true">
+                <LogOut size={20} />
+              </div>
+              <div className="tb-logout-modal__body">
+                <h2 id={modalTitleId} className="tb-logout-modal__title">
+                  خروج از حساب کاربری
+                </h2>
+                <p id={modalDescId} className="tb-logout-modal__desc">
+                  آیا مطمئن هستید که می‌خواهید از حساب کاربری خود خارج شوید؟
+                </p>
+              </div>
+              <div className="tb-logout-modal__actions">
+                <button
+                  ref={cancelBtnRef}
+                  type="button"
+                  className="tb-logout-btn tb-logout-btn--cancel"
+                  onClick={closeConfirm}
+                >
+                  انصراف
+                </button>
+                <button
+                  type="button"
+                  className="tb-logout-btn tb-logout-btn--danger"
+                  onClick={handleConfirmSignOut}
+                >
+                  خروج از حساب
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

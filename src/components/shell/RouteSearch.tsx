@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { Search } from '../ui/icons'
 import { CHOKEPOINTS, COUNTRY_FA, PORTS, ROUTES } from '../../data/routes'
 import { routes, sectionById, domainById, statusMeta } from '../../config/routes'
 import { useAlertState } from '../../lib/alertStore'

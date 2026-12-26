@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { ArrowLeftRight, ArrowRight, ChartColumn, ClipboardCheck, Package, Zap } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, ChartColumn, ClipboardCheck, Package, Zap } from '../../components/ui/icons'
 import { routeById } from '../../config/routes'
 import { PageHeader } from '../../components/PageHeader'
 import { Panel } from '../../components/overview/Panel'

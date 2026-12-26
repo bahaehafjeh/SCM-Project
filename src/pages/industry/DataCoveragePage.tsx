@@ -4,8 +4,6 @@ import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowUpDown,
-  Calendar,
   ChartLine,
   Check,
   ChevronDown,
@@ -23,7 +21,7 @@ import {
   Search,
   Table2,
   X,
-} from 'lucide-react'
+} from '../../components/ui/icons'
 import { Area, AreaChart, Bar, BarChart, Cell, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import type { Dataset } from '../../lib/industry/derive'
@@ -872,7 +870,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
           <p className="ind-kpi__label">گزارش‌ها</p>
           <p className="ind-kpi__value">
             <span className="ind-kpi__num n">{fa(summary.totalReports)}</span>
-            <span className="ind-kpi__unit">گزارش کدال</span>
+            <span className="ind-kpi__unit">کدال</span>
           </p>
           <div className="ind-kpi__foot">
             <p className="ind-kpi__caption">
@@ -897,7 +895,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                             ? [
                                 {
                                   key: 'reports',
-                                  name: 'گزارش کدال',
+                                  name: 'کدال',
                                   color: 'var(--raw-violet-500)',
                                   value: `${fa(row.reports)} گزارش`,
                                 },
@@ -1236,7 +1234,6 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                   aria-expanded={openMenu === 'sort'}
                   onClick={() => setOpenMenu((m) => (m === 'sort' ? null : 'sort'))}
                 >
-                  <ArrowUpDown size={14} className="ind-field__icon" aria-hidden="true" />
                   <span className="ind-field__label">مرتب‌سازی</span>
                   <span className="ind-field__value">{activeSortLabel}</span>
                   <ChevronDown size={16} className="ind-field__icon" aria-hidden="true" />
@@ -1274,8 +1271,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                   aria-expanded={openMenu === 'range'}
                   onClick={toggleRangeMenu}
                 >
-                  <Calendar size={15} className="ind-field__icon" aria-hidden="true" />
-                  <span className="ind-field__label">بازه</span>
+                  <span className="ind-field__label">بازه زمانی</span>
                   <span className="ind-field__value n">{rangeLabel}</span>
                   <ChevronDown size={16} className="ind-field__icon" aria-hidden="true" />
                 </button>
@@ -1760,7 +1756,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                       target="_blank"
                       rel="noreferrer"
                     >
-                      گزارش کدال
+                      کدال
                       <ExternalLink size={13} aria-hidden="true" />
                     </a>
                   </div>

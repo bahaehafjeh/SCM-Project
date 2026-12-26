@@ -1,4 +1,4 @@
-import { Wand2 } from 'lucide-react'
+import { Wand2 } from '../../components/ui/icons'
 import type { Scenario, ScenarioDraft } from '../../lib/alertStore'
 import type { ScenarioModel, VarDef } from '../../lib/engine'
 import { fa } from '../../components/overview/AlertParts'

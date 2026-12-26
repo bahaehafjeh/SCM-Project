@@ -33,7 +33,7 @@ import {
   UserRound,
   X,
   XCircle,
-} from 'lucide-react'
+} from '../ui/icons'
 import { alertByCode, slaPassed as slaPassedNow } from '../../data/alerts'
 import { markAlertRead } from '../../lib/notificationStore'
 import { REASSIGN_TARGETS, accessFor, currentUser, onlyHolder } from '../../lib/access'

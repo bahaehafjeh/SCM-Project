@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Info } from 'lucide-react'
+import { Info } from './icons'
 import { AnchoredPopoverPortal } from './FloatingPortal'
 
 /**

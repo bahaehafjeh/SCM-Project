@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, PieChart } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, PieChart } from '../../components/ui/icons'
 import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import type { CalcBasis, CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { fa } from '../routes/format'

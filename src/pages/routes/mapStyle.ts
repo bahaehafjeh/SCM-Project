@@ -16,6 +16,19 @@ export const MAP_COLORS = {
   horizon: '#b4c6dc',
 } as const
 
+export const MAP_COLORS_DARK = {
+  ocean: '#090f18',
+  land: '#161f2b',
+  coast: '#3c4e66',
+  border: '#2c3a4e',
+  countryLabel: '#cbd5e1',
+  horizon: '#1e314d',
+} as const
+
+export const mapColorsFor = (dark: boolean) => (dark ? MAP_COLORS_DARK : MAP_COLORS)
+
+export const iranFillFor = (dark: boolean) => (dark ? '#3b82f6' : token('--brand-shades-900', '#1e3a8a'))
+
 /** A design token's value (custom properties resolve their var() chains when computed) */
 export function token(name: string, fallback: string): string {
   if (typeof document === 'undefined') return fallback
@@ -47,8 +60,9 @@ export const MAP_FILES = { countries: `${base}map/countries-50m.geojson`, land: 
 /**
  * The base map from local GeoJSON (Natural Earth 1:50m): matches TrendsMap base palette.
  */
-export function baseStyle(iran: boolean): StyleSpecification {
-  const c = dataColors()
+export function baseStyle(iran: boolean, dark = false): StyleSpecification {
+  const palette = mapColorsFor(dark)
+  const iranColor = iranFillFor(dark)
   return {
     version: 8,
     sources: {
@@ -56,13 +70,13 @@ export function baseStyle(iran: boolean): StyleSpecification {
       land: { type: 'geojson', data: MAP_FILES.land },
     },
     layers: [
-      { id: 'ocean', type: 'background', paint: { 'background-color': MAP_COLORS.ocean } },
-      { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': MAP_COLORS.land } },
-      { id: 'countries-base', type: 'fill', source: 'countries', paint: { 'fill-color': MAP_COLORS.land, 'fill-opacity': 0.96 } },
+      { id: 'ocean', type: 'background', paint: { 'background-color': palette.ocean } },
+      { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': palette.land } },
+      { id: 'countries-base', type: 'fill', source: 'countries', paint: { 'fill-color': palette.land, 'fill-opacity': 0.96 } },
       // «به سمت ایران»: Iran filled
-      { id: 'iran', type: 'fill', source: 'countries', filter: ['==', ['get', 'iso'], 'IRN'], layout: { visibility: iran ? 'visible' : 'none' }, paint: { 'fill-color': c.iran, 'fill-opacity': 0.85 } },
-      { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': MAP_COLORS.border, 'line-width': 0.6 } },
-      { id: 'coast', type: 'line', source: 'land', paint: { 'line-color': MAP_COLORS.coast, 'line-width': 0.65 } },
+      { id: 'iran', type: 'fill', source: 'countries', filter: ['==', ['get', 'iso'], 'IRN'], layout: { visibility: iran ? 'visible' : 'none' }, paint: { 'fill-color': iranColor, 'fill-opacity': dark ? 0.55 : 0.85 } },
+      { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': palette.border, 'line-width': dark ? 0.7 : 0.6 } },
+      { id: 'coast', type: 'line', source: 'land', paint: { 'line-color': palette.coast, 'line-width': dark ? 0.8 : 0.65 } },
     ],
   }
 }
@@ -76,6 +90,17 @@ export const SKY: SkySpecification = {
   'horizon-fog-blend': 0.25,
   'atmosphere-blend': 0.12,
 }
+
+export const SKY_DARK: SkySpecification = {
+  'sky-color': '#05080f',
+  'horizon-color': MAP_COLORS_DARK.horizon,
+  'fog-color': '#0b1220',
+  'sky-horizon-blend': 0.28,
+  'horizon-fog-blend': 0.28,
+  'atmosphere-blend': 0.24,
+}
+
+export const skyFor = (dark: boolean): SkySpecification => (dark ? SKY_DARK : SKY)
 
 /** Overview camera: 2D bounds (§5-5) and the 3D centre */
 export const WORLD_BOUNDS: [[number, number], [number, number]] = [

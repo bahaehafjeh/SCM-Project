@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
-import { Layers, Factory, Package, Truck, Store, User, ArrowLeft } from 'lucide-react'
+import { Layers, Factory, Package, Truck, Store, User, ArrowLeft } from '../ui/icons'
 import { chain } from '../../data/overview'
 import type { ChainStep } from '../../data/overview'
 import { formatPercent } from '../../lib/format'

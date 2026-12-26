@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Inbox } from 'lucide-react'
+import { Inbox } from '../components/ui/icons'
 import { routeById } from '../config/routes'
 import { allAlerts as alerts } from '../data/overview'
 import type { AlertType, Severity } from '../data/overview'

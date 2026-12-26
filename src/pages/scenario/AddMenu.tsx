@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
-import { ChevronDown, Plus, RotateCcw } from 'lucide-react'
+import { ChevronDown, Plus, RotateCcw } from '../../components/ui/icons'
 import { Link } from 'react-router-dom'
 import type { AlertDetail } from '../../data/overview'
 import type { Scenario, ScenarioOrigin, TemplateEntry } from '../../lib/alertStore'

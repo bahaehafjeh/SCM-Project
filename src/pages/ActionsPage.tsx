@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CalendarClock, ChevronLeft, CircleUserRound, Clock, FileText, Inbox, ListFilter, OctagonAlert, Package, Search, ShoppingCart, Truck, UserRound, UsersRound, X } from 'lucide-react'
+import { CalendarClock, ChevronLeft, CircleUserRound, Clock, FileText, Inbox, ListFilter, OctagonAlert, Package, Search, ShoppingCart, Truck, UserRound, UsersRound, X } from '../components/ui/icons'
 import { routeById } from '../config/routes'
 import { PageHeader } from '../components/PageHeader'
 import { AnchoredPopoverPortal } from '../components/ui/FloatingPortal'

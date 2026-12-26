@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Mail } from 'lucide-react'
+import { Mail } from '../../components/ui/icons'
 import { Logo } from '../../components/shell/Logo'
 import { AuthErrors, AuthField, emailError } from './AuthCard'
 

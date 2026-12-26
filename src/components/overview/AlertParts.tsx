@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { ComponentType, CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { ChevronDown, Clock, Coins, Hourglass, MapPin, Package, TrendingUp, TriangleAlert, Truck, UserRound, Warehouse } from 'lucide-react'
+import { ChevronDown, Clock, Coins, Hourglass, MapPin, Package, TrendingUp, TriangleAlert, Truck, UserRound, Warehouse } from '../ui/icons'
 import type { AlertEvidence, AlertItem, AlertStat, Severity } from '../../data/alerts'
 import { formatNumber } from '../../lib/format'
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAxis } from 'recharts'
@@ -11,7 +11,7 @@ import type { useAlertState } from '../../lib/alertStore'
 
 export const severityLabel: Record<Severity, string> = { critical: 'بحرانی', high: 'زیاد', medium: 'متوسط' }
 export const typeLabel = { inventory: 'موجودی', shipment: 'محموله', supplier: 'تأمین‌کننده', demand: 'تقاضا', price: 'قیمت و ارز', incident: 'رویداد', data: 'داده و سیستم' } as const
-export type Icon = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' }>
+export type Icon = ComponentType<{ size?: number | string; 'aria-hidden'?: boolean | 'true' }>
 
 export const fa = (n: number, d = 0) => formatNumber(n, d)
 /** Confidence as «اطمینان: ۸۲٪» (owner, 2026-11-08: the number alone, no word) */

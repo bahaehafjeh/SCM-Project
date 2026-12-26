@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { CircleAlert, Info, Sparkles, X } from 'lucide-react'
+import { CircleAlert, Info, Sparkles, X } from '../ui/icons'
 import type { AlertDetail, AlertItem, AlertOption } from '../../data/alerts'
 import { modelFor, snoozeWindow } from '../../lib/engine'
 import { IconButton } from '../ui/IconButton'

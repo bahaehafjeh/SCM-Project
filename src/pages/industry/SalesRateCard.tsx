@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
-import { ChartLine, Table2 } from 'lucide-react'
+import { ChartLine, Table2 } from '../../components/ui/icons'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import { MAX_PRODUCTS, PRODUCT_UNIT, SALES_PRODUCTS, productRows, productSummary, salesMonthsIn, topProducts } from '../../lib/industry/sales'
 import type { ProductMode, SalesSet } from '../../lib/industry/sales'

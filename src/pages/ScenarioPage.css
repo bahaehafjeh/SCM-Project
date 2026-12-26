@@ -5,7 +5,7 @@
   padding-bottom: 96px;
 }
 .scn-code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-latin);
   font-size: 11px;
 }
 
@@ -1667,7 +1667,7 @@
 .scn-block h3 {
   margin: 0;
   font-size: var(--type-paragraph-medium-size, 15px);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .scn-block__head {
   display: flex;
@@ -1878,10 +1878,10 @@
   display: grid;
   margin: 0;
   text-align: end;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .scn-pop__facts .svar__source {
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .scn-pop__row {
   display: flex;
@@ -1919,7 +1919,7 @@
 .scn-results__head h3 {
   margin: 0;
   font-size: var(--type-paragraph-medium-size, 15px);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .scn-results__tools {
   display: flex;
@@ -1979,7 +1979,7 @@
   background: var(--color-muted);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   text-align: start;
 }
 .scn-table--v5 thead th:first-child,
@@ -2015,7 +2015,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .scn-table--v5 .scn-name__meta {
   display: flex;
@@ -2031,7 +2031,7 @@
   margin-top: var(--space-2, 2px);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .scn-table--v5 .scn-vs--better {
   color: var(--ext-status-success-fg);
@@ -2297,7 +2297,7 @@
   gap: var(--space-6, 6px);
   margin: 0;
   font-size: var(--type-paragraph-small-size);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .scn-cmp__sides {
   display: flex;
@@ -2368,7 +2368,7 @@
 }
 .scn-cmp__big {
   font-size: var(--type-paragraph-medium-size, 16px);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .scn-cmp__big.is-better {
   color: var(--ext-status-success-fg);
@@ -2450,7 +2450,7 @@
   color: var(--ext-status-warning-fg);
 }
 .scn-sev {
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .scn-sev--critical {
   color: var(--ext-status-danger-fg);
@@ -2516,7 +2516,7 @@
   color: var(--color-primary);
   font: inherit;
   font-size: var(--type-paragraph-small-size);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
   cursor: pointer;
 }
 .scn-cmp.is-open .scn-cmp__toggle {
@@ -2680,7 +2680,7 @@
   display: inline-block;
   margin-inline-start: var(--space-6, 6px);
   font-size: var(--type-paragraph-mini-size);
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   white-space: nowrap;
 }
 .scn-mark--better {
@@ -2698,7 +2698,7 @@
   margin-top: var(--space-2, 2px);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .scn-horizon {
   cursor: help;
@@ -2727,7 +2727,7 @@
     background: var(--color-muted);
     color: var(--color-foreground);
     font-size: var(--type-paragraph-mini-size);
-    font-weight: 500;
+    font-weight: var(--type-paragraph-medium-weight);
   }
   .scn-table--v5 thead th:first-child {
     border-start-start-radius: var(--rounded-lg);
@@ -2801,7 +2801,7 @@
   color: var(--color-primary);
   font: inherit;
   font-size: var(--type-paragraph-small-size);
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
   cursor: pointer;
 }
 .scn-back:hover {
@@ -2912,7 +2912,7 @@
   padding: var(--space-8) var(--space-12) var(--space-4);
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .scn-addmenu__none {
   margin: 0;
@@ -2950,14 +2950,14 @@
   align-items: center;
   gap: var(--space-6, 6px);
   font-size: var(--type-paragraph-small-size);
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .scn-addmenu__line {
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
 }
 .scn-addmenu__chip {
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .scn-addmenu__chev {
   flex: none;
@@ -3055,7 +3055,7 @@
 }
 /* The action in the footer: medium weight */
 .scn-foot__msg:not(.is-blocked) {
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 /* ⓘ in the chart title and the risk header, as on the dashboard */
 .scn-chart__head h3 {
@@ -3073,10 +3073,10 @@
 .scn-table--v5 tbody tr.is-reference .scn-name__label,
 .scn-table--v5 tbody tr.is-reference td {
   color: var(--color-muted-foreground);
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .scn-table--v5 tbody tr.is-reference td * {
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 /* Compare: dividers that can be seen on the grey surface */
 .scn-cmp__tile + .scn-cmp__tile {
@@ -3327,7 +3327,7 @@
   color: var(--color-muted-foreground);
 }
 .scn-costnet__total strong {
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 
 /* ───────── 2026-11-15 (2) ───────── */
@@ -3366,7 +3366,7 @@
     0 2px 6px rgb(16 24 40 / 0.06);
   color: var(--color-foreground);
   font-size: var(--type-paragraph-small-size);
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
   cursor: default;
 }
 /* A bridge over the gap, so the pointer can move into the box */
@@ -3408,11 +3408,11 @@
 }
 .scn-seek__row .scn-seek__goal strong,
 .scn-seek__goal > span:first-child {
-  font-weight: 500;
+  font-weight: var(--type-paragraph-medium-weight);
 }
 .scn-seek__val {
   margin-inline-start: auto;
-  font-weight: 600;
+  font-weight: var(--type-paragraph-semibold-weight);
 }
 .scn-seek .scn-pop__note {
   color: var(--color-muted-foreground);

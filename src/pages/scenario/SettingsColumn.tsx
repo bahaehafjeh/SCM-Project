@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, RotateCcw, X } from 'lucide-react'
+import { ChevronDown, RotateCcw, X } from '../../components/ui/icons'
 import type { Scenario, ScenarioDraft, TemplateEntry } from '../../lib/alertStore'
 import { val } from '../../lib/engine'
 import type { ScenarioModel, VarDef } from '../../lib/engine'

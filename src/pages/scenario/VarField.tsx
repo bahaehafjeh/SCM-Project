@@ -1,5 +1,5 @@
 import type { CSSProperties, KeyboardEvent } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw } from '../../components/ui/icons'
 import type { VarDef } from '../../lib/engine'
 import { fa } from '../../components/overview/AlertParts'
 

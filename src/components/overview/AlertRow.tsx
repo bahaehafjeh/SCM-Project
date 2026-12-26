@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRightLeft, Building2, ChevronLeft, Coins, DatabaseZap, Factory, MapPin, Package, RotateCcw, Server, TrendingUp, Truck, UsersRound, Waypoints, X } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Building2, ChevronLeft, MapPin, RotateCcw, Server, UsersRound, X } from '../ui/icons'
 import { alertDetails } from '../../data/alerts'
 import type { AlertFlag, AlertItem, AlertType, Severity } from '../../data/alerts'
 import { alertBucket, dismissToast, useAlertState } from '../../lib/alertStore'
@@ -8,7 +8,6 @@ import { formatNumber } from '../../lib/format'
 import { Select } from '../ui/Select'
 import type { AlertPanelProps, StepKey } from './AlertPanel'
 import { lifecycle, severityLabel, typeLabel } from './AlertParts'
-import { SeverityGauge } from './SeverityGauge'
 
 // Lifecycle flags (prompt §4), in words and colour
 const FLAG: Record<AlertFlag, { label: string; tone: string }> = {
@@ -20,8 +19,6 @@ const FLAG: Record<AlertFlag, { label: string; tone: string }> = {
   sync: { label: 'ارسال ناموفق', tone: 'status-chip--danger' },
   reopened: { label: 'بازگشایی‌شده', tone: 'status-chip--muted' },
 }
-
-const typeIcon = { inventory: Package, shipment: Truck, supplier: Factory, demand: TrendingUp, price: Coins, incident: Waypoints, data: DatabaseZap } as const
 
 /**
  * One alert, the same on the dashboard and on the alerts page. Title «نوع · موجودیت» with its time
@@ -45,7 +42,6 @@ export function AlertRow({
   const st = useAlertState()
   const closed = st.closed[alert.id]
   const state = lifecycle(st, alert)
-  const TypeIcon = typeIcon[alert.type]
   const unseen = state.label === 'جدید'
   // What the row tells beyond severity and place: its state (not «در حال رسیدگی», which the tab already
   // says) and its flags, as plain coloured text on the end side
@@ -58,9 +54,6 @@ export function AlertRow({
       {/* The whole row opens the panel; the arrow is the keyboard control and the visible cue */}
       <div className="alert__row" onClick={closed ? undefined : onOpen}>
         <span className={`alert__mark ov-dot--${alert.severity === 'critical' ? 'danger' : alert.severity}`} aria-hidden="true" />
-        <span className="alert__type" aria-hidden="true">
-          <TypeIcon size={16} />
-        </span>
         <div className="alert__text">
           <p className="alert__line">
             <span className="alert__title">{alert.title}</span>
@@ -68,7 +61,7 @@ export function AlertRow({
           </p>
           <ul className="alert__meta">
             <li className={`alert__sev alert__sev--${alert.severity}`}>
-              <SeverityGauge severity={alert.severity} />
+              <AlertTriangle size={12} aria-hidden="true" />
               {severityLabel[alert.severity]}
             </li>
             <li>

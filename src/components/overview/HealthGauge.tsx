@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CircleHelp, X } from 'lucide-react'
+import { CircleHelp, X } from '../ui/icons'
 import { alertCounts, chain, health, lowStockTotal, shipments } from '../../data/overview'
 import { formatNumber } from '../../lib/format'
 import { useCountUp } from '../../lib/useCountUp'

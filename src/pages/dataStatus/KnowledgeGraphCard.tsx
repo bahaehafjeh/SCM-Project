@@ -17,7 +17,7 @@ import {
   Plus,
   Search,
   X,
-} from 'lucide-react'
+} from '../../components/ui/icons'
 import { KNOWLEDGE_GRAPH_EDGES, KNOWLEDGE_GRAPH_NODES } from '../../data/dataStatus'
 import type { GraphEdgeDef, GraphNodeDef, GraphZoneId } from '../../data/dataStatus'
 import { routeById } from '../../config/routes'
@@ -26,6 +26,7 @@ import { AnchoredPopoverPortal, CursorTooltipPortal } from '../../components/ui/
 import { TablePager } from '../../components/ui/TablePager'
 import type { PageSize } from '../../components/ui/TablePager'
 import { formatNumber } from '../../lib/format'
+import { useIsDarkTheme } from '../../lib/useIsDarkTheme'
 import { RadialKnowledgeGraph } from './RadialKnowledgeGraph'
 import { SunburstKnowledgeGraph } from './SunburstKnowledgeGraph'
 import '../routes/RoutesPage.css'
@@ -94,7 +95,7 @@ const ZONES: ZoneConfig[] = [
     fill: '#f3f7fe',
     stroke: '#dce7fb',
     labelColor: '#6b7e9d',
-    dotColor: '#2563eb',
+    dotColor: '#416dff',
   },
   {
     id: 'transport',
@@ -109,6 +110,24 @@ const ZONES: ZoneConfig[] = [
     dotColor: '#0d9488',
   },
 ]
+
+const ZONES_DARK_STYLE: Record<GraphZoneId, { fill: string; stroke: string; labelColor: string }> = {
+  base: {
+    fill: '#171324',
+    stroke: '#2e274a',
+    labelColor: '#c4b5fd',
+  },
+  analytics: {
+    fill: '#111827',
+    stroke: '#24365c',
+    labelColor: '#93c5fd',
+  },
+  transport: {
+    fill: '#0e1d1c',
+    stroke: '#1e423e',
+    labelColor: '#5eead4',
+  },
+}
 
 const ZONE_MAP = Object.fromEntries(ZONES.map((z) => [z.id, z])) as Record<GraphZoneId, ZoneConfig>
 
@@ -398,6 +417,7 @@ export function KnowledgeGraphCard({
   standalone?: boolean
   onClose?: () => void
 }) {
+  const isDark = useIsDarkTheme()
   const [positions, setPositions] = useState<Record<string, Point>>(cloneInitialPositions)
   const [selectedId, setSelectedId] = useState<string | null>('TradeRoute')
   const [hoverId, setHoverId] = useState<string | null>(null)
@@ -901,8 +921,8 @@ export function KnowledgeGraphCard({
     }).filter((item): item is ComputedEdge => item !== null)
   }, [positions, focusNodeId])
 
-  const outgoingEdgeColor = '#2563eb'
-  const incomingEdgeColor = '#ea580c'
+  const outgoingEdgeColor = isDark ? '#60a5fa' : '#416dff'
+  const incomingEdgeColor = isDark ? '#fb923c' : '#ea580c'
 
   const inspectorCard = (
     <aside className="kg-inspector kg-glass-card" aria-label="جزئیات موجودیت انتخاب‌شده">
@@ -1216,28 +1236,32 @@ export function KnowledgeGraphCard({
 
               {/* 3 Architectural Domain Zones */}
               <g className="kg-zones">
-                {ZONES.map((zone) => (
-                  <g key={zone.id} className="kg-zone">
-                    <rect
-                      x={zone.x}
-                      y={zone.y}
-                      width={zone.w}
-                      height={zone.h}
-                      rx={16}
-                      fill={zone.fill}
-                      stroke="none"
-                    />
-                    <text
-                      x={zone.x + zone.w - 16}
-                      y={zone.y + 22}
-                      textAnchor="end"
-                      fill={zone.labelColor}
-                      className="kg-zone__label"
-                    >
-                      {zone.title}
-                    </text>
-                  </g>
-                ))}
+                {ZONES.map((zone) => {
+                  const darkZone = isDark ? ZONES_DARK_STYLE[zone.id] : null
+                  return (
+                    <g key={zone.id} className="kg-zone">
+                      <rect
+                        x={zone.x}
+                        y={zone.y}
+                        width={zone.w}
+                        height={zone.h}
+                        rx={16}
+                        fill={darkZone ? darkZone.fill : zone.fill}
+                        stroke={darkZone ? darkZone.stroke : 'none'}
+                        strokeWidth={darkZone ? 1 : 0}
+                      />
+                      <text
+                        x={zone.x + zone.w - 16}
+                        y={zone.y + 22}
+                        textAnchor="end"
+                        fill={darkZone ? darkZone.labelColor : zone.labelColor}
+                        className="kg-zone__label"
+                      >
+                        {zone.title}
+                      </text>
+                    </g>
+                  )
+                })}
               </g>
 
               {/* Inactive Edges First */}
@@ -1408,7 +1432,7 @@ export function KnowledgeGraphCard({
                       <circle
                         r={10.5}
                         fill={node.color}
-                        stroke="var(--color-card)"
+                        stroke={isDark ? '#18181b' : 'var(--color-card)'}
                         strokeWidth={2}
                         className="kg-node__core"
                       />
@@ -1416,7 +1440,7 @@ export function KnowledgeGraphCard({
                         y={26}
                         textAnchor="middle"
                         className={`kg-node__fa ${isSelected ? 'is-selected' : ''}`}
-                        style={isSelected ? { fill: node.color } : undefined}
+                        style={isSelected ? { fill: isDark ? '#ffffff' : node.color } : undefined}
                       >
                         {node.labelFa}
                       </text>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AlertTriangle, Download, Search, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, Download, Search, ShieldCheck } from '../../components/ui/icons'
 import { CHOKEPOINTS, COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, chokepointById } from '../../data/routes'
 import type { TradeRoute } from '../../data/routes'
 import { LEVEL_LABEL, cpMonthly, cpRoutesCount, cpTrades, cpValue, dependencyOf, filterRoutes, keptGoods, routePeriodScale, routeValue, shareOf } from '../../lib/routes/metrics'

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown, Filter, Search, SlidersHorizontal } from 'lucide-react'
+import { Check, ChevronDown, Filter, Search, SlidersHorizontal } from '../../components/ui/icons'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { CHOKEPOINTS, COUNTRY_FA, GOODS, MODE_LABEL, MONTHS, ROUTES } from '../../data/routes'
 import type { Mode, Port } from '../../data/routes'

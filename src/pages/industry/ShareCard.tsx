@@ -69,7 +69,7 @@ export function ShareCard({ ctx }: { ctx: CardCtx }) {
                         <span role="columnheader" className="ind-srow__bar">
                           {/* Same layout as the rows (an invisible bar first), so «سهم» stands over the percents */}
                           <span className="ind-share__track is-ghost" aria-hidden="true" />
-                          <span className="ind-srow__pct">سهم از مبلغ خرید</span>
+                          <span className="ind-srow__pct">سهم</span>
                         </span>
                         <span role="columnheader">{unit}</span>
                       </div>

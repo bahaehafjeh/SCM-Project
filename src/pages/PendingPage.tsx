@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Hourglass, ArrowLeft } from 'lucide-react'
+import { Hourglass, ArrowLeft } from '../components/ui/icons'
 import type { AppRoute } from '../config/routes'
 import { statusMeta, routeById } from '../config/routes'
 import { PageHeader } from '../components/PageHeader'

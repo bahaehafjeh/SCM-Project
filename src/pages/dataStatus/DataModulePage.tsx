@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { BarChart3, ShieldCheck } from 'lucide-react'
+import { BarChart3, ShieldCheck } from '../../components/ui/icons'
 import { PageHeader } from '../../components/PageHeader'
 import { routeById } from '../../config/routes'
 import { ReadinessQualityView } from './ReadinessQualityView'

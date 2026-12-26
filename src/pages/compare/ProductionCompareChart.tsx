@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Inbox } from 'lucide-react'
+import { Inbox } from '../../components/ui/icons'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { Panel } from '../../components/overview/Panel'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
@@ -217,7 +217,7 @@ export function ProductionCompareChart({
                         return {
                           key: id,
                           name: prod?.nameFa ?? id,
-                          color: prod?.color ?? '#2563eb',
+                          color: prod?.color ?? '#416dff',
                           numVal,
                           value: `${fa(numVal, metricMeta.decimals)} ${metricMeta.unitLabel}`,
                         }

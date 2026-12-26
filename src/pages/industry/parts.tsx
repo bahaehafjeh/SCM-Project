@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp } from '../../components/ui/icons'
 import { Panel } from '../../components/overview/Panel'
 import type { PanelState } from '../../components/overview/Panel'
 import type { Dataset, Range, Unit } from '../../lib/industry/derive'

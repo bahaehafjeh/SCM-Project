@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { X } from 'lucide-react'
+import { X } from '../ui/icons'
 // The AI mark from iconsax (owner request): «magic-star»
 import { MagicStar } from 'iconsax-react'
 import { LAST_COMPUTED, alerts, lowStock, lowStockTotal, shipments } from '../../data/overview'

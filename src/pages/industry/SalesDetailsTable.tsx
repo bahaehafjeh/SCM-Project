@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Download } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Download } from '../../components/ui/icons'
 import { salesRecords, salesRecordsCsv, salesYearCounts } from '../../lib/industry/sales'
 import type { SalesRecord, SalesSet } from '../../lib/industry/sales'
 import { fa } from '../../lib/industry/format'

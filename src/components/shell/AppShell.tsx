@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
-import { X, Sparkles, ChevronRight } from 'lucide-react'
+import { X, Sparkles, ChevronRight } from '../ui/icons'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { REQUIRE_LOGIN } from '../../config/user'

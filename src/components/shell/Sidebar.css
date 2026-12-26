@@ -127,7 +127,7 @@
 .sb-children > li:has([aria-current='page'])::before {
   border-color: var(--color-primary);
   /* Fades in from the trunk's top (white) to full blue at the branch */
-  mask-image: linear-gradient(to bottom, transparent, #000 85%);
+  mask-image: linear-gradient(to bottom, transparent, var(--raw-black) 85%);
 }
 .sb-children > li::before {
   transition: border-color 200ms var(--ext-ease);
@@ -222,7 +222,7 @@
 /* «به‌زودی» reads as a quiet note, not a label */
 .sb-link .badge {
   border: 0;
-  font-weight: 400;
+  font-weight: var(--type-paragraph-weight);
 }
 .sb-link--soon .sb-link__label,
 .sb-link--soon .sb-link__icon {
@@ -282,3 +282,60 @@
     margin-block: 6px 4px;
   }
 }
+
+/* Dark mode: --color-accent matches the #171717 surface and --color-primary is white in shadcn-dark,
+   so give sidebar hover a distinct elevated tint and keep active states on brand blue. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sb-link:hover {
+    background: #26262a;
+    color: var(--color-foreground);
+  }
+  :root:not([data-theme='light']) .sb-link:hover .sb-link__icon {
+    color: var(--color-foreground);
+  }
+  :root:not([data-theme='light']) .sb-link[aria-current='page'],
+  :root:not([data-theme='light']) .sb-link--child[aria-current='page'] {
+    --sb-sel-bg: var(--ext-primary-subtle);
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--sb-sel-bg), var(--sb-sel-bg)) padding-box,
+      linear-gradient(to left, color-mix(in srgb, var(--brand-shades-500) 75%, transparent), transparent 75%) border-box;
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .sb-link[aria-current='page']:hover,
+  :root:not([data-theme='light']) .sb-link--child[aria-current='page']:hover {
+    --sb-sel-bg: color-mix(in srgb, var(--brand-shades-500) 20%, transparent);
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .sb-link[aria-current='page'] .sb-link__icon,
+  :root:not([data-theme='light']) .sb-link--child[aria-current='page'] .sb-link__icon {
+    color: var(--brand-shades-400);
+  }
+}
+
+:root[data-theme='dark'] .sb-link:hover {
+  background: #26262a;
+  color: var(--color-foreground);
+}
+:root[data-theme='dark'] .sb-link:hover .sb-link__icon {
+  color: var(--color-foreground);
+}
+:root[data-theme='dark'] .sb-link[aria-current='page'],
+:root[data-theme='dark'] .sb-link--child[aria-current='page'] {
+  --sb-sel-bg: var(--ext-primary-subtle);
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--sb-sel-bg), var(--sb-sel-bg)) padding-box,
+    linear-gradient(to left, color-mix(in srgb, var(--brand-shades-500) 75%, transparent), transparent 75%) border-box;
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .sb-link[aria-current='page']:hover,
+:root[data-theme='dark'] .sb-link--child[aria-current='page']:hover {
+  --sb-sel-bg: color-mix(in srgb, var(--brand-shades-500) 20%, transparent);
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .sb-link[aria-current='page'] .sb-link__icon,
+:root[data-theme='dark'] .sb-link--child[aria-current='page'] .sb-link__icon {
+  color: var(--brand-shades-400);
+}
+

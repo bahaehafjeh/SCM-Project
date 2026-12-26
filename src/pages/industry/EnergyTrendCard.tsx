@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
-import { ChartLine, Table2 } from 'lucide-react'
+import { ChartLine, Table2 } from '../../components/ui/icons'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import {
   DEFAULT_ENERGY_KEYS,

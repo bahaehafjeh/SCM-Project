@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import type { LucideIcon } from '../components/ui/icons'
 import {
   LayoutDashboard,
   Boxes,
@@ -27,7 +27,7 @@ import {
   Settings,
   SlidersHorizontal,
   UsersRound,
-} from 'lucide-react'
+} from '../components/ui/icons'
 
 /**
  * Single registry for navigation, headers, breadcrumbs and page status.

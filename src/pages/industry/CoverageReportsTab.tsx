@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, MoreHorizontal, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Search, SlidersHorizontal, X } from '../../components/ui/icons'
 import { Panel } from '../../components/overview/Panel'
 import type { CoverageModel } from '../../lib/industry/coverage'
 import { buildCoverageReportsModel } from '../../lib/industry/coverageReports'
@@ -1054,7 +1054,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                   </td>
                   <td>
                     <a className="ind-link ind-cov-codal" href={r.codalUrl} target="_blank" rel="noreferrer">
-                      گزارش کدال
+                      کدال
                       <ExternalLink size={13} aria-hidden="true" />
                     </a>
                   </td>
@@ -1341,7 +1341,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                   </td>
                   <td>
                     <a className="ind-link ind-cov-codal" href={r.codalUrl} target="_blank" rel="noreferrer">
-                      گزارش کدال
+                      کدال
                       <ExternalLink size={12} aria-hidden="true" />
                     </a>
                   </td>
@@ -1356,7 +1356,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                         setActiveCheckRow(r)
                       }}
                     >
-                      <MoreHorizontal size={15} aria-hidden="true" />
                       <span>جزئیات</span>
                     </button>
                   </td>

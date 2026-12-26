@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Download } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Download } from '../../components/ui/icons'
 import { energyRecords, energyRecordsCsv, energyYearCounts } from '../../lib/industry/energy'
 import type { EnergyCategory, EnergyRecord, EnergySet } from '../../lib/industry/energy'
 import { fa } from '../../lib/industry/format'

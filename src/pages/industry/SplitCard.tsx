@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MousePointerClick, X } from 'lucide-react'
+import { MousePointerClick, X } from '../../components/ui/icons'
 import { Bar, BarChart, CartesianGrid, ReferenceArea, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import { BY_YEAR_AFTER, UNIT_LABEL, dataMonthsIn, splitAxis, splitRows, splitYears } from '../../lib/industry/derive'

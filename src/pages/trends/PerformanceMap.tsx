@@ -2,18 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import Map, { Layer, Marker, Source } from 'react-map-gl/maplibre'
 import type { MapLayerMouseEvent, MapRef } from 'react-map-gl/maplibre'
-import type { ExpressionSpecification, SkySpecification, StyleSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { ArrowLeft, BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from 'lucide-react'
+import { ArrowLeft, BarChart2, ChevronDown, ChevronsRight, LocateFixed, Minus, MousePointerClick, Plus, TrendingUp } from '../../components/ui/icons'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import type { CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'
 import { COUNTRY_META } from '../../data/tradeFlows'
-import { GLOBE_CENTER, MAP_COLORS, MAP_FILES, WORLD_BOUNDS, readMapBounds, selectVisibleCountryLabels } from '../routes/mapStyle'
+import { useIsDarkTheme } from '../../lib/useIsDarkTheme'
+import { GLOBE_CENTER, MAP_FILES, WORLD_BOUNDS, mapColorsFor, readMapBounds, selectVisibleCountryLabels, skyFor } from '../routes/mapStyle'
 import type { CountryLabel, MapBoundsBox } from '../routes/mapStyle'
 import { ViewBar } from '../routes/MapControls'
-import { CHOROPLETH_STEPS, NO_DATA_COLOR, formatShare, formatUsd, shareColor } from './trendsFormat'
+import { NO_DATA_COLOR, NO_DATA_COLOR_DARK, choroplethStepsFor, formatShare, formatUsd, shareColor } from './trendsFormat'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -22,6 +23,7 @@ const COMPACT_CAMERA_PADDING = { top: 56, bottom: 56, left: 20, right: 20 }
 const DEG = Math.PI / 180
 const RAD = 180 / Math.PI
 const FOCUS_COUNTRY_COLOR = '#ff4000'
+const FOCUS_COUNTRY_COLOR_DARK = '#ea580c'
 
 function computeBearing(a: [number, number], b: [number, number]): number {
   const phi1 = a[1] * DEG
@@ -110,7 +112,7 @@ function sampleTrackAt(raw: [number, number][], t: number): { coord: [number, nu
   return { coord: [lng, lat], bearing: computeBearing(a, b) }
 }
 
-function createFlowChevronImage(): ImageData {
+function createFlowChevronImage(dark = false): ImageData {
   const size = 28
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -125,41 +127,34 @@ function createFlowChevronImage(): ImageData {
   ctx.closePath()
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)'
+  ctx.strokeStyle = dark ? 'rgba(9, 15, 24, 0.94)' : 'rgba(255, 255, 255, 0.96)'
   ctx.lineWidth = 3.8
   ctx.stroke()
-  ctx.fillStyle = '#1d3173'
+  ctx.fillStyle = dark ? '#93c5fd' : '#1d3173'
   ctx.fill()
   return ctx.getImageData(0, 0, size, size)
 }
 
-const GLOBE_SKY: SkySpecification = {
-  'sky-color': '#eef2f7',
-  'horizon-color': '#b4c6dc',
-  'fog-color': '#e2e8f0',
-  'sky-horizon-blend': 0.25,
-  'horizon-fog-blend': 0.25,
-  'atmosphere-blend': 0.12,
-}
-
-function performanceMapStyle(view: '2d' | '3d'): StyleSpecification {
+function performanceMapStyle(view: '2d' | '3d', dark = false): StyleSpecification {
+  const palette = mapColorsFor(dark)
+  const noData = dark ? NO_DATA_COLOR_DARK : NO_DATA_COLOR
   return {
     version: 8,
     projection: { type: view === '3d' ? 'globe' : 'mercator' },
-    ...(view === '3d' ? { sky: GLOBE_SKY } : {}),
+    ...(view === '3d' ? { sky: skyFor(dark) } : {}),
     sources: {
       countries: { type: 'geojson', data: MAP_FILES.countries },
       land: { type: 'geojson', data: MAP_FILES.land },
     },
     layers: [
-      { id: 'ocean', type: 'background', paint: { 'background-color': '#dfe7f0' } },
-      { id: 'land-base', type: 'fill', source: 'land', paint: { 'fill-color': NO_DATA_COLOR } },
+      { id: 'ocean', type: 'background', paint: { 'background-color': palette.ocean } },
+      { id: 'land-base', type: 'fill', source: 'land', paint: { 'fill-color': noData } },
       {
         id: 'countries-fill',
         type: 'fill',
         source: 'countries',
         paint: {
-          'fill-color': NO_DATA_COLOR,
+          'fill-color': noData,
           'fill-opacity': 0.96,
         },
       },
@@ -167,27 +162,27 @@ function performanceMapStyle(view: '2d' | '3d'): StyleSpecification {
         id: 'countries-border',
         type: 'line',
         source: 'countries',
-        paint: { 'line-color': '#cbd5e1', 'line-width': 0.6 },
+        paint: { 'line-color': palette.border, 'line-width': dark ? 0.7 : 0.6 },
       },
       {
         id: 'coast',
         type: 'line',
         source: 'land',
-        paint: { 'line-color': '#b7c7d6', 'line-width': 0.65 },
+        paint: { 'line-color': palette.coast, 'line-width': dark ? 0.8 : 0.65 },
       },
       {
         id: 'countries-partner-hover',
         type: 'line',
         source: 'countries',
         filter: ['==', ['get', 'iso'], ''],
-        paint: { 'line-color': '#1d3173', 'line-width': 1.8 },
+        paint: { 'line-color': dark ? '#60a5fa' : '#1d3173', 'line-width': 1.8 },
       },
       {
         id: 'countries-selected',
         type: 'line',
         source: 'countries',
         filter: ['==', ['get', 'iso'], ''],
-        paint: { 'line-color': '#912400', 'line-width': 2.2 },
+        paint: { 'line-color': dark ? '#fb923c' : '#912400', 'line-width': 2.2 },
       },
     ],
   }
@@ -243,7 +238,8 @@ export function PerformanceMap({
     globalSummary?: CountrySummary
   } | null>(null)
 
-  const style = useMemo(() => performanceMapStyle(view), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const isDark = useIsDarkTheme()
+  const style = useMemo(() => performanceMapStyle(view, isDark), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const partnerMap = useMemo(() => Object.fromEntries(visiblePartners.map((p) => [p.iso3, p])), [visiblePartners])
 
@@ -293,20 +289,46 @@ export function PerformanceMap({
     const m = mapRef.current?.getMap()
     if (!loaded || !m) return
     m.setProjection({ type: view === '3d' ? 'globe' : 'mercator' })
-    m.setSky(view === '3d' ? GLOBE_SKY : {})
-  }, [view, loaded])
+    m.setSky(view === '3d' ? skyFor(isDark) : {})
+  }, [view, isDark, loaded])
+
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!loaded || !m) return
+    const palette = mapColorsFor(isDark)
+    const noData = isDark ? NO_DATA_COLOR_DARK : NO_DATA_COLOR
+    if (m.getLayer('ocean')) m.setPaintProperty('ocean', 'background-color', palette.ocean)
+    if (m.getLayer('land-base')) m.setPaintProperty('land-base', 'fill-color', noData)
+    if (m.getLayer('countries-border')) {
+      m.setPaintProperty('countries-border', 'line-color', palette.border)
+      m.setPaintProperty('countries-border', 'line-width', isDark ? 0.7 : 0.6)
+    }
+    if (m.getLayer('coast')) {
+      m.setPaintProperty('coast', 'line-color', palette.coast)
+      m.setPaintProperty('coast', 'line-width', isDark ? 0.8 : 0.65)
+    }
+    if (m.getLayer('countries-partner-hover')) {
+      m.setPaintProperty('countries-partner-hover', 'line-color', isDark ? '#60a5fa' : '#1d3173')
+    }
+    if (m.getLayer('countries-selected')) {
+      m.setPaintProperty('countries-selected', 'line-color', isDark ? '#fb923c' : '#912400')
+    }
+    if (m.hasImage('flow-chevron')) m.removeImage('flow-chevron')
+    m.addImage('flow-chevron', createFlowChevronImage(isDark), { pixelRatio: 2 })
+  }, [loaded, isDark])
 
   useEffect(() => {
     const m = mapRef.current?.getMap()
     if (!loaded || !m || !m.getLayer('countries-fill')) return
-    const pairs: string[] = [country.iso3, FOCUS_COUNTRY_COLOR]
+    const noData = isDark ? NO_DATA_COLOR_DARK : NO_DATA_COLOR
+    const pairs: string[] = [country.iso3, isDark ? FOCUS_COUNTRY_COLOR_DARK : FOCUS_COUNTRY_COLOR]
     for (const p of visiblePartners) {
       if (p.iso3 === country.iso3) continue
-      pairs.push(p.iso3, shareColor(p.sharePct, 'value'))
+      pairs.push(p.iso3, shareColor(p.sharePct, 'value', isDark))
     }
-    const expr = ['match', ['get', 'iso'], ...pairs, NO_DATA_COLOR] as unknown as ExpressionSpecification
+    const expr = ['match', ['get', 'iso'], ...pairs, noData] as unknown as ExpressionSpecification
     m.setPaintProperty('countries-fill', 'fill-color', expr)
-  }, [loaded, country.iso3, visiblePartners])
+  }, [loaded, country.iso3, visiblePartners, isDark])
 
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -371,7 +393,7 @@ export function PerformanceMap({
     const m = mapRef.current?.getMap()
     if (!loaded || !m) return
     if (!m.hasImage('flow-chevron')) {
-      m.addImage('flow-chevron', createFlowChevronImage(), { pixelRatio: 2 })
+      m.addImage('flow-chevron', createFlowChevronImage(isDark), { pixelRatio: 2 })
     }
 
     let raf = 0
@@ -504,7 +526,7 @@ export function PerformanceMap({
             </span>
             <div className="trends-legend__scale">
               <div className="trends-legend__steps">
-                {[...CHOROPLETH_STEPS].reverse().map((step) => (
+                {[...choroplethStepsFor('value', isDark)].reverse().map((step) => (
                   <span key={step.label} className="trends-legend__step" style={{ background: step.color }} />
                 ))}
               </div>
@@ -540,7 +562,7 @@ export function PerformanceMap({
 
   return (
     <section className="trends-canvas" aria-label={`نقشه شرکای تجاری ${country.nameFa}`}>
-      <div ref={stageRef} className={`trends-canvas__map ${view === '3d' ? 'is-globe' : ''}`} style={{ ['--map-label' as string]: MAP_COLORS.countryLabel }}>
+      <div ref={stageRef} className={`trends-canvas__map ${view === '3d' ? 'is-globe' : ''}`} style={{ ['--map-label' as string]: mapColorsFor(isDark).countryLabel }}>
         {mapFailed ? (
           <div className="trends-map-fallback">نقشه در این مرورگر در دسترس نیست؛ می‌توانید از فهرست شرکا و نمودارها استفاده کنید.</div>
         ) : (
@@ -595,9 +617,9 @@ export function PerformanceMap({
                 type="line"
                 layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                 paint={{
-                  'line-color': '#ffffff',
+                  'line-color': isDark ? '#090f18' : '#ffffff',
                   'line-width': ['case', ['==', ['get', 'hovered'], 1], 5.2, ['interpolate', ['linear'], ['get', 'share'], 1, 2.8, 40, 4.8]],
-                  'line-opacity': ['case', ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 0.88, 0.14], 0.55],
+                  'line-opacity': ['case', ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 0.88, 0.14], isDark ? 0.7 : 0.55],
                 }}
               />
               <Layer
@@ -605,9 +627,9 @@ export function PerformanceMap({
                 type="line"
                 layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                 paint={{
-                  'line-color': ['case', ['==', ['get', 'hovered'], 1], '#1d3173', '#375dd9'],
+                  'line-color': ['case', ['==', ['get', 'hovered'], 1], isDark ? '#93c5fd' : '#1d3173', isDark ? '#60a5fa' : '#375dd9'],
                   'line-width': ['case', ['==', ['get', 'hovered'], 1], 3.1, ['interpolate', ['linear'], ['get', 'share'], 1, 1.3, 15, 2.1, 40, 3]],
-                  'line-opacity': ['case', ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 0.92, 0.16], 0.58],
+                  'line-opacity': ['case', ['==', ['get', 'anyHover'], 1], ['case', ['==', ['get', 'hovered'], 1], 0.96, 0.16], isDark ? 0.76 : 0.58],
                 }}
               />
             </Source>

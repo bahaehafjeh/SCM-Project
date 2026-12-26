@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Download } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Download } from '../../components/ui/icons'
 import { SALES_UNIT_LABEL, salesCsv, salesTableRows } from '../../lib/industry/sales'
 import type { SalesSet, SalesTableMode, SalesTableRow } from '../../lib/industry/sales'
 import { fa } from '../../lib/industry/format'

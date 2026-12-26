@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
-import { Database, MapPinOff, X } from 'lucide-react'
+import { Database, MapPinOff, X } from '../../components/ui/icons'
 import { routeById as routeConfigById } from '../../config/routes'
 import { PageHeader } from '../../components/PageHeader'
 import { AlertToast } from '../../components/overview/AlertRow'

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Funnel, Info, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Funnel, Info, Search, X } from '../../components/ui/icons'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import { DEFAULT_RANGE, PRESETS, UNIT_LABEL, presetOf } from '../../lib/industry/derive'
 import type { Dataset, Range, Unit } from '../../lib/industry/derive'
@@ -254,7 +254,6 @@ export function FilterBar({
         {showRange && (
           <div ref={rngRef} className="ind-pos ind-field-wrap--rng">
             <button ref={rngBtn} type="button" title={`از ${monthName(AXIS[range.from])} تا ${monthName(AXIS[range.to])}`} className={`ind-field ${pickerOpen ? 'is-open' : ''}`} aria-haspopup="dialog" aria-expanded={pickerOpen} onClick={() => onPicker(!pickerOpen)}>
-              <Calendar size={16} className="ind-field__icon" aria-hidden="true" />
               <span className="ind-field__label">از ماه تا ماه</span>
               <span className="ind-field__value">
                 {monthName(AXIS[range.from])} تا {monthName(AXIS[range.to])}
@@ -386,7 +385,7 @@ export function SymbolInfo({
         )}
       </div>
       <a className="ind-link" href={CODAL_URL} target="_blank" rel="noreferrer">
-        گزارش کدال
+        کدال
         <ExternalLink size={13} aria-hidden="true" />
       </a>
     </div>

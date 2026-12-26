@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink } from '../../components/ui/icons'
 import { codalEnergyForecast } from '../../lib/industry/energy'
 import type { EnergyKey, EnergySet } from '../../lib/industry/energy'
 import { fa } from '../../lib/industry/format'

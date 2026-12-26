@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowDown, ArrowUp, MousePointerClick, PieChart, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, MousePointerClick, PieChart, X } from '../../components/ui/icons'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import type { CountrySummary, TradeFlow, TradeTimeHorizon } from '../../data/tradeFlows'

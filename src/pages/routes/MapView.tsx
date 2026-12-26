@@ -8,14 +8,15 @@ import * as maplibregl from 'maplibre-gl'
 // MapLibre finds its worker next to its own module; Vite's pre-bundled copy has none there, so the
 // worker is bundled by Vite (with what it imports) and its address given explicitly, in dev and build
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { Anchor, MousePointerClick } from 'lucide-react'
+import { Anchor, MousePointerClick } from '../../components/ui/icons'
 import { CHOKEPOINTS, COUNTRY_FA, ROUTES, routeById } from '../../data/routes'
 import type { TradeRoute } from '../../data/routes'
 import { LEVEL_LABEL, cpValue, dependencyOf, keptGoods, routeValue, shareOf } from '../../lib/routes/metrics'
 import type { Filters } from '../../lib/routes/metrics'
 import type { Layer as LayerKey, View } from '../../lib/routes/url'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
-import { CAMERA_PADDING, GLOBE_CENTER, MAP_COLORS, MAP_FILES, SKY, WORLD_BOUNDS, baseStyle, chokepointSize, corridorWidth, dataColors, isFrontHemisphere, readMapBounds, selectVisibleCountryLabels } from './mapStyle'
+import { useIsDarkTheme } from '../../lib/useIsDarkTheme'
+import { CAMERA_PADDING, GLOBE_CENTER, MAP_FILES, WORLD_BOUNDS, baseStyle, chokepointSize, corridorWidth, dataColors, iranFillFor, isFrontHemisphere, mapColorsFor, readMapBounds, selectVisibleCountryLabels, skyFor } from './mapStyle'
 import type { CountryLabel, MapBoundsBox } from './mapStyle'
 import { fa, fa1, money } from './format'
 
@@ -337,7 +338,7 @@ function sampleRouteTrack(track: SampledTrack, t: number): { coord: [number, num
 }
 
 /** Minimal crisp directional chevron matching PerformanceMap's flow arrows */
-function createFlowChevronImage(): ImageData {
+function createFlowChevronImage(dark = false): ImageData {
   const size = 28
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -352,10 +353,10 @@ function createFlowChevronImage(): ImageData {
   ctx.closePath()
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)'
+  ctx.strokeStyle = dark ? 'rgba(9, 15, 24, 0.94)' : 'rgba(255, 255, 255, 0.96)'
   ctx.lineWidth = 3.8
   ctx.stroke()
-  ctx.fillStyle = '#9a3412'
+  ctx.fillStyle = dark ? '#fb923c' : '#9a3412'
   ctx.fill()
   return ctx.getImageData(0, 0, size, size)
 }
@@ -407,13 +408,14 @@ export function MapView(p: MapViewProps) {
   const [labels, setLabels] = useState<CountryLabel[]>([])
   const [hover, setHover] = useState<{ x: number; y: number; routeId: string; amount: number } | null>(null)
   const [cpTip, setCpTip] = useState<{ cp: (typeof CHOKEPOINTS)[number]; x: number; y: number } | null>(null)
+  const isDark = useIsDarkTheme()
   const colors = useMemo(dataColors, [])
   // The projection the map starts with is part of the style; later switches wait for the style (below)
   const style = useMemo(
     () => ({
-      ...baseStyle(p.iran),
+      ...baseStyle(p.iran, isDark),
       projection: { type: p.view === '3d' ? 'globe' : 'mercator' },
-      ...(p.view === '3d' ? { sky: SKY } : {}),
+      ...(p.view === '3d' ? { sky: skyFor(isDark) } : {}),
     }),
     [], // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -552,7 +554,7 @@ export function MapView(p: MapViewProps) {
     const m = mapRef.current?.getMap()
     if (!loaded || !m) return
     if (!m.hasImage('route-flow-chevron')) {
-      m.addImage('route-flow-chevron', createFlowChevronImage(), { pixelRatio: 2 })
+      m.addImage('route-flow-chevron', createFlowChevronImage(isDark), { pixelRatio: 2 })
     }
     const arrowSrc = m.getSource('selected-flow-arrows') as maplibregl.GeoJSONSource | undefined
     if (!selectedTrack) {
@@ -636,8 +638,32 @@ export function MapView(p: MapViewProps) {
     const m = mapRef.current?.getMap()
     if (!loaded || !m) return
     m.setProjection({ type: p.view === '3d' ? 'globe' : 'mercator' })
-    m.setSky(p.view === '3d' ? SKY : {})
-  }, [p.view, loaded])
+    m.setSky(p.view === '3d' ? skyFor(isDark) : {})
+  }, [p.view, isDark, loaded])
+
+  // ── Live theme switch for base cartography & flow arrows ──
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!loaded || !m) return
+    const palette = mapColorsFor(isDark)
+    if (m.getLayer('ocean')) m.setPaintProperty('ocean', 'background-color', palette.ocean)
+    if (m.getLayer('land')) m.setPaintProperty('land', 'fill-color', palette.land)
+    if (m.getLayer('countries-base')) m.setPaintProperty('countries-base', 'fill-color', palette.land)
+    if (m.getLayer('iran')) {
+      m.setPaintProperty('iran', 'fill-color', iranFillFor(isDark))
+      m.setPaintProperty('iran', 'fill-opacity', isDark ? 0.55 : 0.85)
+    }
+    if (m.getLayer('borders')) {
+      m.setPaintProperty('borders', 'line-color', palette.border)
+      m.setPaintProperty('borders', 'line-width', isDark ? 0.7 : 0.6)
+    }
+    if (m.getLayer('coast')) {
+      m.setPaintProperty('coast', 'line-color', palette.coast)
+      m.setPaintProperty('coast', 'line-width', isDark ? 0.8 : 0.65)
+    }
+    if (m.hasImage('route-flow-chevron')) m.removeImage('route-flow-chevron')
+    m.addImage('route-flow-chevron', createFlowChevronImage(isDark), { pixelRatio: 2 })
+  }, [isDark, loaded])
 
   // ── «به سمت ایران»: fill Iran ──
   useEffect(() => {
@@ -874,7 +900,7 @@ export function MapView(p: MapViewProps) {
   const hoveredRoute = hover ? routeById(hover.routeId) : undefined
 
   return (
-    <div ref={wrapRef} className={`rmap ${p.view === '3d' ? 'is-globe' : ''}`} style={{ ['--map-label' as string]: MAP_COLORS.countryLabel }}>
+    <div ref={wrapRef} className={`rmap ${p.view === '3d' ? 'is-globe' : ''}`} style={{ ['--map-label' as string]: mapColorsFor(isDark).countryLabel }}>
       <Map
         ref={mapRef}
         mapLib={maplibregl}
@@ -890,7 +916,7 @@ export function MapView(p: MapViewProps) {
         attributionControl={false}
         onLoad={(e) => {
           const m = e.target
-          if (!m.hasImage('route-flow-chevron')) m.addImage('route-flow-chevron', createFlowChevronImage(), { pixelRatio: 2 })
+          if (!m.hasImage('route-flow-chevron')) m.addImage('route-flow-chevron', createFlowChevronImage(isDark), { pixelRatio: 2 })
           m.setTransformConstrain((lngLat, z) => {
             const isGlobe = m.getProjection()?.type === 'globe'
             return {

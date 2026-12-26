@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
-import { ArrowLeft, Calendar, ChevronDown, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Calendar, ChevronDown } from '../../components/ui/icons'
 import { InfoGuideTip } from '../../components/ui/InfoGuideTip'
 import { Select } from '../../components/ui/Select'
 import { BRIDGE_GROUP_LABEL, computeBridge, defaultBridgeMonths } from '../../lib/industry/derive'
@@ -110,7 +110,7 @@ function Summary({ bridge }: { bridge: Bridge }) {
         {pc != null && (
           <span className={`ind-bsum__pct ${t}`}>
             <span className="n">{signedPct(pc, 1)}</span>
-            {t === 'is-zero' ? null : d > 0 ? <TrendingUp size={14} aria-hidden="true" /> : <TrendingDown size={14} aria-hidden="true" />}
+            {t === 'is-zero' ? null : d > 0 ? <ArrowUp size={14} aria-hidden="true" /> : <ArrowDown size={14} aria-hidden="true" />}
           </span>
         )}
       </div>

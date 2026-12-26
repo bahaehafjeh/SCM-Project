@@ -7,7 +7,7 @@ import {
   Eye,
   Lightbulb,
   X,
-} from 'lucide-react'
+} from '../../components/ui/icons'
 import { Bar, BarChart, Cell, YAxis } from 'recharts'
 import {
   DATASET_PROFILES,

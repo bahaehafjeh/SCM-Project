@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { AlertTriangle, CheckCircle2, Clock, Database, FileCheck2, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, Database, FileCheck2, X } from '../../components/ui/icons'
 import { dataMonthsIn, reportVersionOf, totalsOf } from '../../lib/industry/derive'
 import type { Dataset, Range } from '../../lib/industry/derive'
 import { fa } from '../../lib/industry/format'

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronsRight } from 'lucide-react'
+import { Check, ChevronsRight } from '../../components/ui/icons'
 import type { Layer } from '../../lib/routes/url'
 import { MODE_LABEL } from '../../data/routes'
 import type { Mode } from '../../data/routes'

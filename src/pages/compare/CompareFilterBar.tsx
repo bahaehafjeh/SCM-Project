@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown, Filter, Search } from 'lucide-react'
+import { Check, ChevronDown, Filter, Search } from '../../components/ui/icons'
 import { AnchoredPopoverPortal } from '../../components/ui/FloatingPortal'
 import {
   COMPARE_COUNTRIES,
@@ -92,7 +92,8 @@ function RouteStyleField({
         prefer="bottom"
         align="start"
         offset={4}
-        matchWidth
+        matchWidth={!popClassName}
+        matchMinWidth={Boolean(popClassName)}
         popRef={popRef}
         className="routes-page routes-page--glass"
         interactive
@@ -198,7 +199,7 @@ export function CompareFilterBar({
         popClassName="cmp-rfield-pop--wide"
       />
       <RouteStyleField
-        label="بازه"
+        label="بازه زمانی"
         opts={RANGE_OPTS}
         value={rangeId}
         defaultValue="20y"

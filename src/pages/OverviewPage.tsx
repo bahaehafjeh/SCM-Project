@@ -1,4 +1,4 @@
-import { Clock } from 'lucide-react'
+import { Clock } from '../components/ui/icons'
 import { routeById } from '../config/routes'
 import { LAST_COMPUTED } from '../data/overview'
 import { PageHeader } from '../components/PageHeader'

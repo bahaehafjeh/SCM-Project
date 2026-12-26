@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Download } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Download, ExternalLink } from '../../components/ui/icons'
 import { tableRowsOf, toCsv, yearCounts } from '../../lib/industry/derive'
 import type { PurchaseRecord } from '../../lib/industry/data'
 import { fa } from '../../lib/industry/format'
@@ -76,8 +76,9 @@ const COLUMNS: { label: string; sort?: SortKey; num?: boolean; w: string; cell: 
           —
         </span>
       ) : (
-        <a className="ind-link" href={CODAL_URL} target="_blank" rel="noreferrer" aria-label={`گزارش کدال ${r.item} ${r.source} ${r.month}`}>
-          کدال ↗
+        <a className="ind-link" href={CODAL_URL} target="_blank" rel="noreferrer" aria-label={`کدال ${r.item} ${r.source} ${r.month}`}>
+          کدال
+          <ExternalLink size={13} aria-hidden="true" />
         </a>
       ),
   },
