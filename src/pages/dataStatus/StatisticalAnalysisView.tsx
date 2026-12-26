@@ -419,11 +419,11 @@ function CommoditiesSemiDonutCard({
   const [selectedId, setSelectedId] = useState<string>('coffee')
   const [hoverId, setHoverId] = useState<string | null>(null)
 
-  const cx = 440
-  const cy = 282
-  const rIn = 98
-  const rOut = 192
-  const rOutHover = 200
+  const cx = 460
+  const cy = 328
+  const rIn = 104
+  const rOut = 204
+  const rOutHover = 212
 
   // Balance share weight between the left and right quadrants so labels never cross the crown
   const ordered = useMemo(() => {
@@ -457,10 +457,10 @@ function CommoditiesSemiDonutCard({
     })
 
     const rElbow = rOut + 14
-    const busOff = rOut + 22
-    const colOff = rOut + 52
-    const yTop = cy - rOut - 40
-    const yBot = cy - 16
+    const busOff = rOut + 24
+    const colOff = rOut + 64
+    const yTop = 48
+    const yBot = cy - 10
 
     const layoutSide = (items: typeof raw, side: 'left' | 'right') => {
       const isLeft = side === 'left'
@@ -545,14 +545,14 @@ function CommoditiesSemiDonutCard({
       <div className="st-semi-stage">
         <div className="st-semi-svg-wrap">
           <svg
-            viewBox="0 0 880 306"
+            viewBox="0 0 920 348"
             className="st-semi-svg"
             role="img"
             aria-label="نمودار نیم‌دایره سهم ۱۴ کالای اساسی"
           >
             {/* Subtle inner decorative baseline & architectural arch */}
             <path
-              d={`M ${cx - 88} ${cy} A 88 88 0 0 1 ${cx + 88} ${cy}`}
+              d={`M ${cx - 94} ${cy} A 94 94 0 0 1 ${cx + 94} ${cy}`}
               fill="none"
               stroke="var(--color-unofficial-border-2, var(--color-border))"
               strokeWidth="1"
@@ -1224,6 +1224,7 @@ function PortTypesSunburstCard() {
       <header className="st-card-head">
         <div>
           <h3 className="st-card-title">انواع بنادر</h3>
+          <p className="st-card-sub">توزیع بنادر ثبت‌شده بر اساس نوع، کشور و ناحیه بندری</p>
         </div>
       </header>
 
@@ -1771,26 +1772,34 @@ export function StatisticalAnalysisView() {
             <div className="st-cp-kpi">
               <div className="st-cp-kpi__info">
                 <span className="st-cp-kpi__label">تجارت‌های دارای مسیر مشخص</span>
-                <small className="st-cp-kpi__sub">
-                  {formatPercent(CHOKEPOINT_STATS_SUMMARY.eligiblePct)} از کل{' '}
-                  {formatNumber(CHOKEPOINT_STATS_SUMMARY.totalTradesBase)} تجارت
-                </small>
+                <span className="st-cp-kpi__chip">
+                  {formatPercent(CHOKEPOINT_STATS_SUMMARY.eligiblePct)} از کل
+                </span>
               </div>
-              <strong className="st-cp-kpi__val">
-                {formatNumber(CHOKEPOINT_STATS_SUMMARY.eligibleCount)}
-              </strong>
+              <div className="st-cp-kpi__figures">
+                <strong className="st-cp-kpi__val">
+                  {formatNumber(CHOKEPOINT_STATS_SUMMARY.eligibleCount)}
+                </strong>
+                <span className="st-cp-kpi__denom">
+                  / {formatNumber(CHOKEPOINT_STATS_SUMMARY.totalTradesBase)} تجارت
+                </span>
+              </div>
             </div>
             <div className="st-cp-kpi">
               <div className="st-cp-kpi__info">
                 <span className="st-cp-kpi__label">تجارت‌های عبوری از گلوگاه</span>
-                <small className="st-cp-kpi__sub">
-                  {formatPercent(CHOKEPOINT_STATS_SUMMARY.calculatedPct)} از کل{' '}
-                  {formatNumber(CHOKEPOINT_STATS_SUMMARY.totalTradesBase)} تجارت
-                </small>
+                <span className="st-cp-kpi__chip">
+                  {formatPercent(CHOKEPOINT_STATS_SUMMARY.calculatedPct)} از کل
+                </span>
               </div>
-              <strong className="st-cp-kpi__val">
-                {formatNumber(CHOKEPOINT_STATS_SUMMARY.calculatedCount)}
-              </strong>
+              <div className="st-cp-kpi__figures">
+                <strong className="st-cp-kpi__val">
+                  {formatNumber(CHOKEPOINT_STATS_SUMMARY.calculatedCount)}
+                </strong>
+                <span className="st-cp-kpi__denom">
+                  / {formatNumber(CHOKEPOINT_STATS_SUMMARY.totalTradesBase)} تجارت
+                </span>
+              </div>
             </div>
           </div>
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Anchor, Flag, ListChecks, Search, Waypoints } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { CHOKEPOINTS, COUNTRY_FA, PORTS, ROUTES } from '../../data/routes'
 import { routes, sectionById, domainById, statusMeta } from '../../config/routes'
 import { useAlertState } from '../../lib/alertStore'
@@ -40,20 +40,20 @@ export function RouteSearch() {
   const results = useMemo(() => {
     const words = norm(query).trim().split(/\s+/).filter(Boolean)
     if (!words.length) return []
-    const pages = index.filter((e) => words.every((w) => e.text.includes(w))).map((e) => ({ key: e.route.id, to: e.route.path, icon: e.route.icon, title: e.route.label, parent: `${e.parent}${statusMeta[e.route.status].label ? ` · ${statusMeta[e.route.status].label}` : ''}` }))
+    const pages = index.filter((e) => words.every((w) => e.text.includes(w))).map((e) => ({ key: e.route.id, to: e.route.path, title: e.route.label, parent: `${e.parent}${statusMeta[e.route.status].label ? ` · ${statusMeta[e.route.status].label}` : ''}` }))
     const q = normSearch(query)
     const acts = Object.values(actions)
       .filter((a) => normSearch(a.id).includes(q) || (!!a.externalRef && normSearch(a.externalRef).includes(q)))
-      .map((a) => ({ key: a.id, to: `/planning/actions/${a.id}`, icon: ListChecks, title: a.title, parent: `اقدام‌ها · ${a.id}${a.externalRef ? ` · ${a.externalRef}` : ''}` }))
+      .map((a) => ({ key: a.id, to: `/planning/actions/${a.id}`, title: a.title, parent: `اقدام‌ها · ${a.id}${a.externalRef ? ` · ${a.externalRef}` : ''}` }))
     // «نقشه مسیرها»: a chokepoint opens its panel; a port and a country set the matching filter
     const has = (t: string) => words.every((w) => norm(t).includes(w))
-    const cps = CHOKEPOINTS.filter((c) => has(`${c.name} ${c.short}`)).map((c) => ({ key: `cp-${c.id}`, to: `/trade/routes?cp=${c.id}`, icon: Waypoints, title: c.name, parent: 'نقشه مسیرها · گلوگاه' }))
+    const cps = CHOKEPOINTS.filter((c) => has(`${c.name} ${c.short}`)).map((c) => ({ key: `cp-${c.id}`, to: `/trade/routes?cp=${c.id}`, title: c.name, parent: 'نقشه مسیرها · گلوگاه' }))
     const ports = Object.values(PORTS)
       .filter((x) => ROUTES.some((r) => r.from.id === x.id || r.to.id === x.id) && has(`${x.name} ${x.code}`))
-      .map((x) => ({ key: `port-${x.id}`, to: `/trade/routes?${ROUTES.some((r) => r.from.id === x.id) ? 'lp' : 'up'}=${x.id}`, icon: Anchor, title: x.name, parent: `نقشه مسیرها · بندر · ${x.code}` }))
+      .map((x) => ({ key: `port-${x.id}`, to: `/trade/routes?${ROUTES.some((r) => r.from.id === x.id) ? 'lp' : 'up'}=${x.id}`, title: x.name, parent: `نقشه مسیرها · بندر · ${x.code}` }))
     const countries = Object.entries(COUNTRY_FA)
       .filter(([iso, name]) => ROUTES.some((r) => r.originCountry === iso || r.destCountry === iso) && has(name))
-      .map(([iso, name]) => ({ key: `country-${iso}`, to: `/trade/routes?${ROUTES.some((r) => r.originCountry === iso) ? 'origin' : 'dest'}=${iso}`, icon: Flag, title: name, parent: 'نقشه مسیرها · کشور' }))
+      .map(([iso, name]) => ({ key: `country-${iso}`, to: `/trade/routes?${ROUTES.some((r) => r.originCountry === iso) ? 'origin' : 'dest'}=${iso}`, title: name, parent: 'نقشه مسیرها · کشور' }))
     return [...pages, ...cps, ...ports, ...countries, ...acts].slice(0, 8)
   }, [query, actions])
 
@@ -170,10 +170,9 @@ export function RouteSearch() {
         <div className="route-search__panel">
           {results.length ? (
             <ul ref={listRef} onKeyDown={onListKey}>
-              {results.map(({ key, to, icon: Icon, title, parent }) => (
+              {results.map(({ key, to, title, parent }) => (
                 <li key={key}>
                   <Link to={to} onClick={() => collapse()}>
-                    <Icon size={16} aria-hidden="true" />
                     <span className="route-search__text">
                       <span className="route-search__title">{title}</span>
                       <span className="route-search__parent">{parent}</span>
