@@ -464,6 +464,18 @@ export const routes: AppRoute[] = [
     description: 'نقش هر کاربر و کارهایی که در هشدارها و سناریوها مجاز است.',
     spec: 'fix-login-alerts-settings §د',
   },
+  {
+    id: 'settings-states',
+    path: '/settings/states',
+    label: 'وضعیت‌های رابط',
+    icon: Layers,
+    domain: 'utility',
+    section: 'settings',
+    status: 'available',
+    question: 'هر وضعیت سامانه (بارگذاری، خطا، آفلاین، نبود داده، خروجی و …) چگونه نمایش داده می‌شود؟',
+    description: 'مجموعه استاندارد ۱۵ وضعیت تعاملی و نمایشی سامانه با پیش‌نمایش زنده و رفتار پیشنهادی.',
+    spec: 'ui-states-spec',
+  },
 ]
 
 export const routeById = (id: string) => {

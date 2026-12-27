@@ -1235,7 +1235,7 @@ button.ind-field:focus-visible {
   font-weight: var(--type-paragraph-bold-weight);
 }
 .ind-sgroup__count {
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: 12px;
   font-weight: var(--type-paragraph-weight);
 }
@@ -1593,7 +1593,7 @@ button.ind-field:focus-visible {
   padding: 1px 7px;
   border-radius: 6px;
   background: var(--color-muted);
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -1779,7 +1779,7 @@ button.ind-field:focus-visible {
   color: var(--color-foreground);
 }
 .ind-sort__idle {
-  opacity: 0.45;
+  color: var(--raw-neutral-500);
 }
 .ind-tactions {
   display: flex;
@@ -2074,11 +2074,11 @@ button.ind-field:focus-visible {
 }
 .ind-div .is-down,
 .ind-bsum .is-down {
-  color: var(--raw-red-600);
+  color: var(--ext-status-danger-fg);
 }
 .ind-div .is-up,
 .ind-bsum .is-up {
-  color: var(--raw-emerald-600);
+  color: var(--ext-status-success-fg);
 }
 .ind-div__row {
   display: grid;
@@ -2625,8 +2625,8 @@ button.ind-field:focus-visible {
 }
 /* Currency sources (منابع): green, beside uses (مصارف, orange) */
 .ind-src.is-source {
-  background: var(--raw-emerald-50);
-  color: var(--raw-emerald-700);
+  background: var(--ext-status-success-bg);
+  color: var(--ext-status-success-fg);
 }
 
 /* ── Header action button («پوشش داده و کنترل کیفیت» — secondary brand orange) ── */
@@ -3163,7 +3163,7 @@ button.ind-field:focus-visible {
 .ind-dq-checks li.is-ok > svg {
   flex: none;
   margin-top: 2px;
-  color: var(--raw-emerald-600);
+  color: var(--ext-status-success-fg);
 }
 .ind-dq-checks li.is-warn {
   border-color: var(--ext-status-warning-border);
@@ -3857,7 +3857,7 @@ button.ind-field:focus-visible {
     background-color 160ms var(--ext-ease);
 }
 .ind-cov-fsearch__input::placeholder {
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
 }
 .ind-cov-fsearch__input:hover:not(:focus) {
   background: color-mix(in srgb, var(--brand-neutrals-200) 22%, var(--color-muted));
@@ -3945,7 +3945,7 @@ button.ind-field:focus-visible {
   background: color-mix(in srgb, var(--brand-neutrals-200) 38%, var(--color-muted));
 }
 .ind-cov-symdrop__sinput::placeholder {
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
 }
 .ind-page .ind-cov-symdrop__sinput:focus,
 .ind-page .ind-cov-symdrop__sinput:focus-visible {
@@ -4252,7 +4252,7 @@ button.ind-field:focus-visible {
   line-height: 1;
 }
 .ind-cov-uhead__yearhint {
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: 11.5px;
   line-height: 1.3;
   white-space: nowrap;
@@ -4797,7 +4797,7 @@ button.ind-field:focus-visible {
   min-width: 0;
 }
 .ind-cov-mdetail__status {
-  color: var(--raw-emerald-700);
+  color: var(--ext-status-success-fg);
 }
 .ind-cov-codal {
   flex: none;
@@ -4823,12 +4823,12 @@ button.ind-field:focus-visible {
 .ind-cov-mdetail__box.is-warn {
   border-color: var(--ext-status-warning-border);
   background: var(--ext-status-warning-bg);
-  color: var(--raw-amber-500);
+  color: var(--ext-status-warning-fg);
 }
 .ind-cov-mdetail__box.is-danger {
-  border-color: var(--raw-red-200);
-  background: var(--raw-red-50);
-  color: var(--raw-red-600);
+  border-color: var(--ext-status-danger-border);
+  background: var(--ext-status-danger-bg);
+  color: var(--ext-status-danger-fg);
 }
 .ind-cov-mdetail__warnicon {
   flex: none;
@@ -5403,7 +5403,7 @@ button.ind-field:focus-visible {
   display: flex;
   align-items: flex-start;
   gap: var(--space-8);
-  color: var(--raw-amber-500);
+  color: var(--ext-status-warning-fg);
 }
 .ind-cov-dpanel__multidesc svg {
   flex: none;
@@ -6132,8 +6132,6 @@ button.ind-field:focus-visible {
 .ind-cov-chkmodal__metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding-block-end: var(--space-12);
-  border-block-end: 1px solid var(--color-unofficial-border-1, var(--color-border));
 }
 .ind-cov-chkmodal__metric {
   display: flex;
@@ -6162,10 +6160,10 @@ button.ind-field:focus-visible {
   line-height: 1.3;
 }
 .ind-cov-chkmodal__mval.is-warn {
-  color: var(--raw-amber-600);
+  color: var(--ext-status-warning-fg);
 }
 .ind-cov-chkmodal__mval.is-ok {
-  color: var(--raw-emerald-700);
+  color: var(--ext-status-success-fg);
 }
 .ind-cov-chkmodal__result {
   display: flex;
@@ -6228,11 +6226,11 @@ button.ind-field:focus-visible {
   word-break: break-word;
 }
 .ind-cov-chkmodal__row dd.is-current {
-  color: var(--raw-emerald-700);
+  color: var(--ext-status-success-fg);
   font-weight: var(--type-paragraph-semibold-weight);
 }
 .ind-cov-chkmodal__row dd.is-prev {
-  color: var(--raw-amber-600);
+  color: var(--ext-status-warning-fg);
   font-weight: var(--type-paragraph-semibold-weight);
 }
 .ind-cov-chkmodal__track {
@@ -6445,7 +6443,7 @@ button.ind-field:focus-visible {
     background-color 160ms var(--ext-ease);
 }
 .ind-cov-tsearch__input::placeholder {
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
 }
 .ind-cov-tsearch__input:hover:not(:disabled):not(:focus) {
   background: color-mix(in srgb, var(--brand-neutrals-200) 22%, var(--color-muted));
@@ -7299,6 +7297,62 @@ button.ind-field:focus-visible {
   :root:not([data-theme='light']) :is(.ind-cov-chkmodal__mval.is-warn, .ind-cov-chkmodal__row dd.is-prev) {
     color: var(--ext-status-warning-fg);
   }
+  :root:not([data-theme='light']) :is(
+    .ind-sgroup__count,
+    .ind-meta,
+    .ind-cov-uhead__yearhint,
+    .ind-cov-fsearch__input::placeholder,
+    .ind-cov-symdrop__sinput::placeholder,
+    .ind-cov-tsearch__input::placeholder
+  ) {
+    color: var(--color-muted-foreground);
+  }
+  :root:not([data-theme='light']) .ind-sort__idle {
+    color: var(--raw-neutral-400);
+  }
+  :root:not([data-theme='light']) .ind-cov-statcell.is-zero {
+    opacity: 1;
+    color: var(--brand-neutrals-400);
+  }
+  :root:not([data-theme='light']) .ind-dq-btn:not([aria-pressed='true']),
+  :root:not([data-theme='light']) .ind-dq-btn:not([aria-pressed='true']):hover {
+    color: var(--brand-neutrals-900);
+  }
+  :root:not([data-theme='light']) .ind-sgroup__badge {
+    color: var(--brand-neutrals-900);
+  }
+  :root:not([data-theme='light']) svg.ind-nav__svg path[fill='none'] {
+    stroke: var(--brand-shades-400);
+    stroke-opacity: 0.72;
+  }
+  :root:not([data-theme='light']) svg.ind-nav__svg g path[fill='none'] {
+    stroke-opacity: 0.95;
+  }
+  :root:not([data-theme='light']) g.ind-ps-col path[fill='var(--raw-indigo-600)'] {
+    fill: var(--raw-indigo-400);
+    stroke: var(--raw-indigo-400);
+  }
+  :root:not([data-theme='light']) :is(
+    path.recharts-line-curve[stroke='var(--raw-blue-950)'],
+    path.recharts-line-curve[stroke='#1d3173'],
+    path.recharts-line-curve[stroke='#1D3173']
+  ) {
+    stroke: var(--brand-shades-400);
+  }
+  :root:not([data-theme='light']) :is(
+    path.recharts-line-curve[stroke='#4f46e5'],
+    path.recharts-line-curve[stroke='#4F46E5'],
+    circle[stroke='#4f46e5'],
+    circle[stroke='#4F46E5']
+  ) {
+    stroke: var(--raw-indigo-400);
+  }
+  :root:not([data-theme='light']) .ind-cov-ucell {
+    border-color: rgb(255 255 255 / 0.14);
+  }
+  :root:not([data-theme='light']) .ind-cov-ucell[style*='slate-600'] {
+    border-color: var(--brand-neutrals-300);
+  }
 }
 
 :root[data-theme='dark'] :is(
@@ -7355,6 +7409,19 @@ button.ind-field:focus-visible {
   background: var(--ext-popover-bg);
   border-color: var(--ext-popover-border);
   box-shadow: var(--ext-popover-shadow);
+}
+:root[data-theme='dark'] :is(
+  .ind-sgroup__count,
+  .ind-meta,
+  .ind-cov-uhead__yearhint,
+  .ind-cov-fsearch__input::placeholder,
+  .ind-cov-symdrop__sinput::placeholder,
+  .ind-cov-tsearch__input::placeholder
+) {
+  color: var(--color-muted-foreground);
+}
+:root[data-theme='dark'] .ind-sort__idle {
+  color: var(--raw-neutral-400);
 }
 :root[data-theme='dark'] :is(.ind-field, .ind-cov-fwrap > .ind-field, .ind-cov-nonext__tdrop > .ind-field) {
   background: var(--ext-control-bg);
@@ -7426,5 +7493,48 @@ button.ind-field:focus-visible {
 }
 :root[data-theme='dark'] :is(.ind-cov-chkmodal__mval.is-warn, .ind-cov-chkmodal__row dd.is-prev) {
   color: var(--ext-status-warning-fg);
+}
+:root[data-theme='dark'] .ind-cov-statcell.is-zero {
+  opacity: 1;
+  color: var(--brand-neutrals-400);
+}
+:root[data-theme='dark'] .ind-dq-btn:not([aria-pressed='true']),
+:root[data-theme='dark'] .ind-dq-btn:not([aria-pressed='true']):hover {
+  color: var(--brand-neutrals-900);
+}
+:root[data-theme='dark'] .ind-sgroup__badge {
+  color: var(--brand-neutrals-900);
+}
+:root[data-theme='dark'] svg.ind-nav__svg path[fill='none'] {
+  stroke: var(--brand-shades-400);
+  stroke-opacity: 0.72;
+}
+:root[data-theme='dark'] svg.ind-nav__svg g path[fill='none'] {
+  stroke-opacity: 0.95;
+}
+:root[data-theme='dark'] g.ind-ps-col path[fill='var(--raw-indigo-600)'] {
+  fill: var(--raw-indigo-400);
+  stroke: var(--raw-indigo-400);
+}
+:root[data-theme='dark'] :is(
+  path.recharts-line-curve[stroke='var(--raw-blue-950)'],
+  path.recharts-line-curve[stroke='#1d3173'],
+  path.recharts-line-curve[stroke='#1D3173']
+) {
+  stroke: var(--brand-shades-400);
+}
+:root[data-theme='dark'] :is(
+  path.recharts-line-curve[stroke='#4f46e5'],
+  path.recharts-line-curve[stroke='#4F46E5'],
+  circle[stroke='#4f46e5'],
+  circle[stroke='#4F46E5']
+) {
+  stroke: var(--raw-indigo-400);
+}
+:root[data-theme='dark'] .ind-cov-ucell {
+  border-color: rgb(255 255 255 / 0.14);
+}
+:root[data-theme='dark'] .ind-cov-ucell[style*='slate-600'] {
+  border-color: var(--brand-neutrals-300);
 }
 

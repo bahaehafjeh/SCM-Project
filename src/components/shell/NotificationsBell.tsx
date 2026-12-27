@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AlarmClock, Bell, Check, CheckCheck, CircleCheck, Clock, History, ListChecks, OctagonAlert, Pencil, RefreshCw, Scale, Settings, TrendingUp, TriangleAlert, UserRound, UserRoundCheck, XCircle } from '../ui/icons'
+import { AlarmClock, Bell, Check, CheckCheck, CircleCheck, Clock, History, ListChecks, OctagonAlert, Pencil, RefreshCw, Scale, TrendingUp, TriangleAlert, UserRound, UserRoundCheck, XCircle } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
 import { alerts as dashboardAlerts } from '../../data/overview'
 import { formatNumber } from '../../lib/format'
@@ -193,11 +193,6 @@ export function NotificationsBell() {
                 همه خوانده شد
               </button>
             )}
-            <span className="npanel__gear-wrap" data-tip="تنظیمات اعلان · به‌زودی">
-              <button type="button" className="npanel__gear" aria-disabled="true" aria-label="تنظیمات اعلان · به‌زودی" onClick={(e) => e.preventDefault()}>
-                <Settings size={16} aria-hidden="true" />
-              </button>
-            </span>
           </div>
 
           <div className="npanel__tabs" role="tablist" aria-label="نوع اعلان" onKeyDown={onTabKey}>

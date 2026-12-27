@@ -170,9 +170,6 @@ export function UserMenu() {
               aria-labelledby={modalTitleId}
               aria-describedby={modalDescId}
             >
-              <div className="tb-logout-modal__icon" aria-hidden="true">
-                <LogOut size={20} />
-              </div>
               <div className="tb-logout-modal__body">
                 <h2 id={modalTitleId} className="tb-logout-modal__title">
                   خروج از حساب کاربری

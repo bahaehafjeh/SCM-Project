@@ -58,6 +58,9 @@ const DataModulePage = lazyWithRetry(() =>
 const KnowledgeBasePage = lazyWithRetry(() =>
   import('./pages/dataStatus/KnowledgeGraphCard').then((m) => ({ default: m.KnowledgeBasePage })),
 )
+const SystemStatesPage = lazyWithRetry(() =>
+  import('./pages/SystemStatesPage').then((m) => ({ default: m.SystemStatesPage })),
+)
 
 // Pages built in later phases replace PendingPage here, keyed by route id.
 const built: Record<string, () => React.JSX.Element> = {
@@ -65,6 +68,11 @@ const built: Record<string, () => React.JSX.Element> = {
   alerts: () => <AlertsPage />,
   'planning-scenarios': () => <ScenarioPage />,
   'settings-templates': () => <ScenarioTemplatesPage />,
+  'settings-states': () => (
+    <Suspense fallback={<div className="ov-skel" style={{ height: 480 }} aria-label="در حال بارگذاری وضعیت‌های رابط" />}>
+      <SystemStatesPage />
+    </Suspense>
+  ),
   'planning-actions': () => <ActionsPage />,
   'supply-coverage': () => <SupplyCoveragePage />,
   'rm-overview': () => (

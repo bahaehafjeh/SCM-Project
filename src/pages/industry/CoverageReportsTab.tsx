@@ -850,6 +850,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
   const [contSyms, setContSyms] = useState<string[]>([])
   const [contTables, setContTables] = useState<string[]>([])
   const [contItems, setContItems] = useState<string[]>([])
+  const [contMetrics, setContMetrics] = useState<string[]>([])
   const [contSort, setContSort] = useState<Sort<ContSortKey>>(null)
   const [contPage, setContPage] = useState(1)
   const [contSize, setContSize] = useState<PageSize>(10)
@@ -861,6 +862,10 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
     () => buildOptions(reports.continuity.filter((r) => r.item !== '—'), (r) => r.item),
     [reports.continuity],
   )
+  const contMetricOpts = useMemo(
+    () => buildOptions(reports.continuity.filter((r) => r.metric !== '—'), (r) => r.metric),
+    [reports.continuity],
+  )
 
   const contRows = useMemo(() => {
     const q = normSearch(contQuery.trim())
@@ -868,6 +873,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
       if (contSyms.length && !contSyms.includes(r.shortName)) return false
       if (contTables.length && !contTables.includes(r.tableLabel)) return false
       if (contItems.length && !contItems.includes(r.item)) return false
+      if (contMetrics.length && !contMetrics.includes(r.metric)) return false
       if (q) {
         const hay = normSearch(`${r.shortName} ${r.tableLabel} ${r.month} ${faDigits(r.month)} ${r.item} ${r.section} ${r.metric} ${r.trackingNo}`)
         if (!hay.includes(q)) return false
@@ -880,7 +886,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
       if (contSort.key === 'diff') return (Math.abs(a.diff) - Math.abs(b.diff)) * k
       return a[contSort.key].localeCompare(b[contSort.key], 'fa') * k
     })
-  }, [reports.continuity, contQuery, contSyms, contTables, contItems, contSort])
+  }, [reports.continuity, contQuery, contSyms, contTables, contItems, contMetrics, contSort])
 
   const contPages = Math.max(1, Math.ceil(contRows.length / contSize))
   const contCurPage = Math.min(contPage, contPages)
@@ -1466,7 +1472,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
             setContQuery(q)
             setContPage(1)
           }}
-          activeFilterCount={contSyms.length + contTables.length + contItems.length}
+          activeFilterCount={contSyms.length + contTables.length + contItems.length + contMetrics.length}
           chips={[
             ...contSyms.map((sym) => ({
               key: `sym:${sym}`,
@@ -1495,12 +1501,22 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                 setContPage(1)
               },
             })),
+            ...contMetrics.map((metric) => ({
+              key: `metric:${metric}`,
+              label: 'شاخص',
+              value: metric,
+              onRemove: () => {
+                setContMetrics((prev) => prev.filter((x) => x !== metric))
+                setContPage(1)
+              },
+            })),
           ]}
           onClearAll={() => {
             setContQuery('')
             setContSyms([])
             setContTables([])
             setContItems([])
+            setContMetrics([])
             setContPage(1)
           }}
         >
@@ -1530,6 +1546,15 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
             searchable
             onChange={(next) => {
               setContItems(next)
+              setContPage(1)
+            }}
+          />
+          <MultiFilterDropdown
+            label="شاخص"
+            options={contMetricOpts}
+            selected={contMetrics}
+            onChange={(next) => {
+              setContMetrics(next)
               setContPage(1)
             }}
           />
@@ -1630,6 +1655,7 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                 setContSyms([])
                 setContTables([])
                 setContItems([])
+                setContMetrics([])
                 setContPage(1)
               }}
             >
@@ -1850,13 +1876,6 @@ export function CoverageReportsTab({ model }: { model: CoverageModel }) {
                       {activeCheckRow.diff == null ? '—' : signed(activeCheckRow.diff)}
                     </strong>
                   </div>
-                </div>
-
-                <div className="ind-cov-chkmodal__result">
-                  <span className="ind-cov-chkmodal__lbl">شرح نتیجه</span>
-                  <p className="ind-cov-chkmodal__desc" dir="auto">
-                    {activeCheckRow.detail}
-                  </p>
                 </div>
               </div>
 

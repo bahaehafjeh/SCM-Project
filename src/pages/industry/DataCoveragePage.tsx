@@ -1738,7 +1738,7 @@ export function DataCoveragePage({ ds, refreshing = false, onRefresh, onJumpToTa
                             activeMonthCell.status === 'extracted'
                               ? 'var(--raw-emerald-700)'
                               : activeMonthCell.status === 'needs_review'
-                                ? 'var(--raw-amber-500)'
+                                ? 'var(--raw-amber-700)'
                                 : activeMonthCell.status === 'no_table'
                                   ? 'var(--raw-orange-500)'
                                   : activeMonthCell.status === 'failed'

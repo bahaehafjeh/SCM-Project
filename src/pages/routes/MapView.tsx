@@ -1196,7 +1196,7 @@ export function MapView(p: MapViewProps) {
                 <span className="chart-tip__value">{fa1(shareOf(cpTip.cp, p.f))}٪</span>
               </li>
               <li>
-                <span className="chart-tip__name">امتیاز مواجهه</span>
+                <span className="chart-tip__name">میزان مواجهه با ریسک</span>
                 <span className="chart-tip__value">
                   {fa(dependencyOf(cpTip.cp).score)}٪ · {LEVEL_LABEL[dependencyOf(cpTip.cp).level]}
                 </span>

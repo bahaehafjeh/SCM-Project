@@ -36,12 +36,12 @@ import {
   Category,
   Chart,
   Chart1,
-  Chart2,
   Chart21,
   ClipboardText,
   ClipboardTick,
   Clock,
   CloseCircle,
+  CloudCross,
   Copy,
   Danger,
   Data,
@@ -51,6 +51,7 @@ import {
   DocumentDownload,
   DocumentFilter,
   DocumentText,
+  Import,
   Driver,
   Driver2,
   DriverRefresh,
@@ -84,7 +85,6 @@ import {
   Magicpen,
   Map1,
   Maximize2,
-  MessageQuestion,
   MessageText,
   Minus,
   Money,
@@ -109,6 +109,7 @@ import {
   Routing2,
   RowVertical,
   SearchNormal1,
+  SearchStatus,
   Send2,
   Setting2,
   Setting4,
@@ -250,7 +251,36 @@ export const ArrowRightLeft = wrap(ArrowSwapHorizontal)
 export const ArrowUpIcon = wrap(ArrowUp)
 export { ArrowUpIcon as ArrowUp }
 export const ArrowUpDown = wrap(ArrowSwapVertical)
-export const ArrowUpLeft = wrap(ArrowUp)
+/** Bare diagonal up-left arrow matching Iconsax Linear geometry (1.5px stroke, no box) */
+export const ArrowUpLeft: AppIcon = ({
+  color = 'currentColor',
+  size = 20,
+  className,
+  style,
+  variant: _v,
+  strokeWidth: _sw,
+  absoluteStrokeWidth: _asw,
+  ...rest
+}) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+    style={style}
+    {...rest}
+  >
+    <path
+      d="M17 17 7 7M7 15V7h8"
+      stroke={color}
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
 /** Bare diagonal up-right arrow matching Iconsax Linear geometry (1.5px stroke, no box) */
 export const ArrowUpRight: AppIcon = ({
   color = 'currentColor',
@@ -282,7 +312,36 @@ export const ArrowUpRight: AppIcon = ({
   </svg>
 )
 export const Banknote = wrap(Money)
-export const BarChart2 = wrap(Chart2)
+/** Bare borderless 3-bar chart icon matching Iconsax Linear geometry */
+export const BarChart2: AppIcon = ({
+  color = 'currentColor',
+  size = 20,
+  className,
+  style,
+  variant: _v,
+  strokeWidth: _sw,
+  absoluteStrokeWidth: _asw,
+  ...rest
+}) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+    style={style}
+    {...rest}
+  >
+    <path
+      d="M5 20V13M12 20V4M19 20V9"
+      stroke={color}
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
 export const BarChart3 = wrap(Chart21)
 export const Bell = wrap(Notification)
 export const BookmarkIcon = wrap(Bookmark)
@@ -334,18 +393,77 @@ export const CircleAlert = wrap(InfoCircle)
 export const CircleCheck = wrap(TickCircle)
 export const CircleDollarSign = wrap(DollarCircle)
 export const CircleDot = wrap(RecordCircle)
-export const CircleHelp = wrap(MessageQuestion)
+/** Clean bare question mark (no speech bubble or outer frame) */
+export const CircleHelp: AppIcon = ({
+  color = 'currentColor',
+  size = 20,
+  className,
+  style,
+  variant: _v,
+  strokeWidth: _sw,
+  absoluteStrokeWidth: _asw,
+  ...rest
+}) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+    style={style}
+    {...rest}
+  >
+    <path
+      d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 2.75-3 4.5M12 18.25h.01"
+      stroke={color}
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
 export const CircleUserRound = wrap(ProfileCircle)
 export const CircleX = wrap(CloseCircle)
 export const ClipboardCheck = wrap(ClipboardTick)
 export const ClipboardList = wrap(ClipboardText)
 export const ClockIcon = wrap(Clock)
 export { ClockIcon as Clock }
+export const CloudOff = wrap(CloudCross)
 export const Coins = wrap(Moneys)
 export const CopyIcon = wrap(Copy)
 export { CopyIcon as Copy }
 export const Database = wrap(Driver)
 export const DatabaseZap = wrap(DriverRefresh)
+/** Minimal circular arc spinner matching Iconsax Linear stroke weight */
+export const Loader2: AppIcon = ({
+  color = 'currentColor',
+  size = 20,
+  className,
+  style,
+  variant: _v,
+  strokeWidth: _sw,
+  absoluteStrokeWidth: _asw,
+  ...rest
+}) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+    style={style}
+    {...rest}
+  >
+    <path
+      d="M12 3a9 9 0 1 0 9 9"
+      stroke={color}
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    />
+  </svg>
+)
 /** Bare dollar sign matching Iconsax Linear geometry (1.5px stroke, no box/circle) */
 export const DollarSign: AppIcon = ({
   color = 'currentColor',
@@ -376,7 +494,8 @@ export const DollarSign: AppIcon = ({
     />
   </svg>
 )
-export const Download = wrap(DocumentDownload)
+export const Download = wrap(Import)
+export const DocumentDownloadIcon = wrap(DocumentDownload)
 export const ExternalLink = wrap(ExportSquare)
 export const EyeIcon = wrap(Eye)
 export { EyeIcon as Eye }
@@ -482,6 +601,7 @@ export const RotateCw = wrap(RotateRight)
 export const Route = wrap(Routing2)
 export const Scale = wrap(Weight)
 export const Search = wrap(SearchNormal1)
+export const SearchX = wrap(SearchStatus)
 export const Send = wrap(Send2)
 export const Server = wrap(Driver2)
 export const Settings = wrap(Setting2)
@@ -514,8 +634,36 @@ export const Wand2 = wrap(Magicpen)
 export const Warehouse = wrap(House2)
 export const Waypoints = wrap(Routing)
 export const Workflow = wrap(HierarchySquare2)
-/** Clean bare close cross (Iconsax `Add` rotated 45°) */
-export const X = wrap(Add, 45)
+/** Crisp bare close cross sized to fill the 24x24 viewBox comfortably */
+export const X: AppIcon = ({
+  color = 'currentColor',
+  size = 20,
+  className,
+  style,
+  variant: _v,
+  strokeWidth: _sw,
+  absoluteStrokeWidth: _asw,
+  ...rest
+}) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+    style={style}
+    {...rest}
+  >
+    <path
+      d="M5.5 5.5 18.5 18.5M18.5 5.5 5.5 18.5"
+      stroke={color}
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
 export const XCircle = wrap(CloseCircle)
 export const Zap = wrap(Flash)
 // Unused Chart1 import safety check kept out; re-export for new charts

@@ -55,7 +55,7 @@
 }
 
 .page-header__description {
-  max-width: 72ch;
+  max-width: none;
   margin-block-start: var(--space-4);
   color: var(--color-muted-foreground);
 }

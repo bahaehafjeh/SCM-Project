@@ -946,3 +946,17 @@
   outline: none;
   resize: none;
 }
+
+/* ── dark-mode contrast overrides ── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .afilters__search input::placeholder {
+    color: var(--brand-neutrals-400);
+    opacity: 1;
+  }
+}
+
+:root[data-theme='dark'] .afilters__search input::placeholder {
+  color: var(--brand-neutrals-400);
+  opacity: 1;
+}
+

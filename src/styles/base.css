@@ -156,3 +156,12 @@ body > .floating-portal-wrap > .kg-edge-tooltip {
   display: grid;
 }
 
+/* Dark-mode readable neutral fill for Recharts axis tick labels */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .recharts-cartesian-axis-tick-value {
+    fill: var(--raw-neutral-400);
+  }
+}
+:root[data-theme='dark'] .recharts-cartesian-axis-tick-value {
+  fill: var(--raw-neutral-400);
+}

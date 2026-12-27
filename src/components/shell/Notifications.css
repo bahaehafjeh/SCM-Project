@@ -370,3 +370,15 @@
     animation: none;
   }
 }
+
+/* ── dark-mode contrast overrides ── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .nbell__badge {
+    color: var(--brand-neutrals-900);
+  }
+}
+
+:root[data-theme='dark'] .nbell__badge {
+  color: var(--brand-neutrals-900);
+}
+

@@ -3418,3 +3418,25 @@
   color: var(--color-muted-foreground);
   font-size: var(--type-paragraph-mini-size);
 }
+
+/* ── dark-mode contrast overrides ── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .tpl-kind.is-on {
+    background: var(--ext-primary-subtle);
+    color: var(--ext-accent-blue-fg);
+  }
+  :root:not([data-theme='light']) .tpl-kind.is-on .tpl-kind__count {
+    background: var(--color-card);
+    color: var(--ext-accent-blue-fg);
+  }
+}
+
+:root[data-theme='dark'] .tpl-kind.is-on {
+  background: var(--ext-primary-subtle);
+  color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] .tpl-kind.is-on .tpl-kind__count {
+  background: var(--color-card);
+  color: var(--ext-accent-blue-fg);
+}
+

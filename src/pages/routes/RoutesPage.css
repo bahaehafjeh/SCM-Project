@@ -5,8 +5,8 @@
   --s14: calc(var(--space-12) + var(--space-2));
   --s18: calc(var(--space-16) + var(--space-2));
   --rcard: var(--color-card);
-  --dep-high: var(--raw-red-600);
-  --dep-medium: var(--raw-yellow-500);
+  --dep-high: var(--ext-status-danger-fg);
+  --dep-medium: var(--ext-status-warning-fg);
   --dep-low: var(--raw-neutral-400);
   font-size: 13px;
 }
@@ -281,7 +281,7 @@
 }
 .rfield__value {
   overflow: hidden;
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -553,8 +553,8 @@
   margin-block-end: var(--space-8);
   padding: var(--space-8) var(--space-16);
   border-radius: var(--rounded-xl);
-  background: var(--raw-amber-50);
-  color: var(--raw-amber-800);
+  background: var(--ext-status-warning-bg);
+  color: var(--ext-status-warning-fg);
   font-size: 12px;
   font-weight: var(--type-paragraph-semibold-weight);
 }
@@ -735,7 +735,7 @@
   border: 0;
   border-radius: var(--rounded-md);
   background: none;
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font: inherit;
   font-size: 12.5px;
   font-weight: var(--type-paragraph-semibold-weight);
@@ -1640,7 +1640,7 @@
   font-weight: var(--type-paragraph-weight);
 }
 .rchange.is-up {
-  color: var(--raw-red-700);
+  color: var(--ext-status-danger-fg);
 }
 .rchange.is-down {
   color: var(--ext-status-success-fg);
@@ -2551,7 +2551,7 @@
 }
 .routes-page--glass .trends-viewbar-wrap .rseg__item {
   font-weight: var(--type-paragraph-weight);
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
 }
 .routes-page--glass .trends-viewbar-wrap .rseg__item[aria-checked='true'] {
   font-weight: var(--type-paragraph-semibold-weight);
@@ -2604,8 +2604,8 @@
   padding: 5px 12px;
   border: 0;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--raw-amber-50) 94%, transparent);
-  color: var(--raw-amber-800);
+  background: color-mix(in srgb, var(--ext-status-warning-bg) 94%, transparent);
+  color: var(--ext-status-warning-fg);
   font-size: 11.5px;
   font-weight: var(--type-paragraph-semibold-weight);
   box-shadow: 0 8px 20px -12px rgb(15 23 42 / 0.16);
@@ -4372,8 +4372,8 @@
   height: 18px;
   padding: 2px 6px 0;
   border-radius: 5px;
-  background: var(--raw-neutral-100);
-  color: var(--raw-neutral-700);
+  background: var(--ext-status-success-bg);
+  color: var(--ext-status-success-fg);
   font-family: var(--font-sans);
   font-size: 9.5px;
   font-weight: var(--type-paragraph-semibold-weight);
@@ -4382,12 +4382,12 @@
   font-variant-numeric: tabular-nums;
 }
 .routes-page--glass .routes-vtimeline__cp.is-high .routes-vtimeline__score {
-  background: var(--raw-red-100);
-  color: var(--raw-red-700);
+  background: var(--ext-status-danger-bg);
+  color: var(--ext-status-danger-fg);
 }
 .routes-page--glass .routes-vtimeline__cp.is-medium .routes-vtimeline__score {
-  background: var(--raw-yellow-100);
-  color: var(--raw-yellow-800);
+  background: var(--ext-status-warning-bg);
+  color: var(--ext-status-warning-fg);
 }
 .routes-page--glass .routes-vtimeline__dot {
   position: relative;
@@ -4529,6 +4529,23 @@
       inset 0 1px 0 rgb(255 255 255 / 0.035),
       0 8px 22px -12px rgb(0 0 0 / 0.34);
   }
+  :root:not([data-theme='light']) .routes-page--glass .routes-float-side--stack > .routes-hero-card {
+    background: var(--color-card);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-stack-launcher {
+    background: color-mix(in srgb, #18181c 86%, transparent);
+    border-color: rgb(255 255 255 / 0.07);
+    box-shadow: 0 8px 22px -12px rgb(0 0 0 / 0.34);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-hero-title {
+    color: var(--color-foreground);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-kicker {
+    color: var(--raw-neutral-300);
+  }
+  :root:not([data-theme='light']) .rfield__value {
+    color: var(--color-muted-foreground);
+  }
   :root:not([data-theme='light']) .routes-page--glass :is(.trends-kpi-tile, .routes-hero-card .trends-kpi-tile) {
     background: var(--ext-surface-elevated);
     border-color: rgb(255 255 255 / 0.06);
@@ -4598,9 +4615,13 @@
     background: var(--ext-surface-elevated);
     color: var(--color-unofficial-foreground-alt);
   }
-  :root:not([data-theme='light']) .routes-page--glass :is(.routes-vtimeline__num, .routes-vtimeline__cp.is-high .routes-vtimeline__num, .routes-vtimeline__cp.is-medium .routes-vtimeline__num, .routes-vtimeline__score) {
+  :root:not([data-theme='light']) .routes-page--glass :is(.routes-vtimeline__num, .routes-vtimeline__cp.is-high .routes-vtimeline__num, .routes-vtimeline__cp.is-medium .routes-vtimeline__num) {
     background: var(--ext-surface-elevated);
     color: var(--color-unofficial-foreground-alt);
+  }
+  :root:not([data-theme='light']) .routes-page--glass .routes-vtimeline__score {
+    background: var(--ext-status-success-bg);
+    color: var(--ext-status-success-fg);
   }
   :root:not([data-theme='light']) .routes-page--glass .routes-vtimeline__cp.is-high .routes-vtimeline__score {
     background: var(--ext-status-danger-bg);
@@ -4668,8 +4689,13 @@
     background: radial-gradient(circle at 50% 44%, #0f1b2e 0%, #090f18 58%, #05080f 100%);
   }
   :root:not([data-theme='light']) .routes-page--glass .rswitch--outside {
+    padding: 4px 10px;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    border-radius: var(--rounded-full);
+    background: var(--color-card);
     color: var(--color-foreground);
-    text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+    box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.45);
+    text-shadow: none;
   }
   :root:not([data-theme='light']) .routes-page--glass .rswitch--outside .rswitch__track {
     background: #273244;
@@ -4710,6 +4736,10 @@
     background: var(--ext-primary-subtle);
     color: var(--ext-accent-blue-fg);
   }
+  :root:not([data-theme='light']) :is(.rfield__search input::placeholder, .rsearch input::placeholder) {
+    color: var(--brand-neutrals-400);
+    opacity: 1;
+  }
 }
 
 :root[data-theme='dark'] .routes-page--glass .routes-glass-card,
@@ -4720,6 +4750,23 @@
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.035),
     0 8px 22px -12px rgb(0 0 0 / 0.34);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-float-side--stack > .routes-hero-card {
+  background: var(--color-card);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-stack-launcher {
+  background: color-mix(in srgb, #18181c 86%, transparent);
+  border-color: rgb(255 255 255 / 0.07);
+  box-shadow: 0 8px 22px -12px rgb(0 0 0 / 0.34);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-hero-title {
+  color: var(--color-foreground);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-kicker {
+  color: var(--raw-neutral-300);
+}
+:root[data-theme='dark'] .rfield__value {
+  color: var(--color-muted-foreground);
 }
 :root[data-theme='dark'] .routes-page--glass :is(.trends-kpi-tile, .routes-hero-card .trends-kpi-tile) {
   background: var(--ext-surface-elevated);
@@ -4789,9 +4836,13 @@
   background: var(--ext-surface-elevated);
   color: var(--color-unofficial-foreground-alt);
 }
-:root[data-theme='dark'] .routes-page--glass :is(.routes-vtimeline__num, .routes-vtimeline__cp.is-high .routes-vtimeline__num, .routes-vtimeline__cp.is-medium .routes-vtimeline__num, .routes-vtimeline__score) {
+:root[data-theme='dark'] .routes-page--glass :is(.routes-vtimeline__num, .routes-vtimeline__cp.is-high .routes-vtimeline__num, .routes-vtimeline__cp.is-medium .routes-vtimeline__num) {
   background: var(--ext-surface-elevated);
   color: var(--color-unofficial-foreground-alt);
+}
+:root[data-theme='dark'] .routes-page--glass .routes-vtimeline__score {
+  background: var(--ext-status-success-bg);
+  color: var(--ext-status-success-fg);
 }
 :root[data-theme='dark'] .routes-page--glass .routes-vtimeline__cp.is-high .routes-vtimeline__score {
   background: var(--ext-status-danger-bg);
@@ -4859,8 +4910,13 @@
   background: radial-gradient(circle at 50% 44%, #0f1b2e 0%, #090f18 58%, #05080f 100%);
 }
 :root[data-theme='dark'] .routes-page--glass .rswitch--outside {
+  padding: 4px 10px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: var(--rounded-full);
+  background: var(--color-card);
   color: var(--color-foreground);
-  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+  box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.45);
+  text-shadow: none;
 }
 :root[data-theme='dark'] .routes-page--glass .rswitch--outside .rswitch__track {
   background: #273244;
@@ -4900,6 +4956,10 @@
   border-color: color-mix(in srgb, var(--brand-shades-400) 40%, transparent);
   background: var(--ext-primary-subtle);
   color: var(--ext-accent-blue-fg);
+}
+:root[data-theme='dark'] :is(.rfield__search input::placeholder, .rsearch input::placeholder) {
+  color: var(--brand-neutrals-400);
+  opacity: 1;
 }
 
 

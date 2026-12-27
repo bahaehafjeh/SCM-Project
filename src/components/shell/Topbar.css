@@ -371,22 +371,15 @@
   border-radius: var(--rounded-2xl);
   background: var(--color-card);
   color: var(--color-foreground);
+  text-align: center;
   box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.28);
   animation: tb-pop 200ms var(--ext-ease);
 }
-.tb-logout-modal__icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--rounded-xl);
-  background: var(--ext-status-danger-bg);
-  color: var(--ext-status-danger-fg);
-  border: 1px solid var(--ext-status-danger-border);
-}
 .tb-logout-modal__body {
   display: grid;
+  justify-items: center;
   gap: var(--space-6);
+  text-align: center;
 }
 .tb-logout-modal__title {
   margin: 0;
@@ -404,7 +397,7 @@
 .tb-logout-modal__actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: var(--space-8);
   padding-top: var(--space-4);
 }

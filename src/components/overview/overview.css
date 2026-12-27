@@ -579,7 +579,7 @@
 }
 .gauge__scale {
   margin-inline-start: 2px;
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: var(--type-paragraph-mini-size);
   font-weight: var(--type-paragraph-medium-weight);
   line-height: 1;
@@ -695,7 +695,7 @@
 .gauge__end {
   position: absolute;
   bottom: -12px;
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: var(--type-paragraph-mini-size);
 }
 .gauge__end--min {
@@ -800,9 +800,9 @@
   border-color: transparent;
   color: var(--ext-primary-strong);
 }
-/* A link without data: the whole step at half opacity, no hatching */
+/* A link without data: muted step */
 .chain__step:has(.chain__disc--missing) {
-  opacity: 0.5;
+  opacity: 0.6;
 }
 .chain__disc--missing .chain__icon {
   color: var(--color-muted-foreground);
@@ -834,6 +834,9 @@
   background: var(--ext-primary-subtle);
   color: var(--ext-primary-subtle-fg);
   font-weight: var(--type-paragraph-medium-weight);
+}
+.chain__pill--missing {
+  color: var(--color-muted-foreground);
 }
 .chain__note {
   color: var(--color-muted-foreground);
@@ -1870,7 +1873,7 @@
   font-weight: var(--type-paragraph-semibold-weight);
 }
 .trend__cat {
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: var(--type-paragraph-mini-size);
 }
 .trend__delta {
@@ -1901,7 +1904,7 @@
   font-weight: var(--type-heading-4-weight);
 }
 .trend__unit {
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: var(--type-paragraph-mini-size);
 }
 /* Chart: value axis on the left (time runs left → right), months along the bottom */
@@ -1962,7 +1965,7 @@
   top: calc(100% + var(--space-6));
   left: 50%;
   transform: translateX(-50%);
-  color: var(--color-muted-foreground);
+  color: var(--raw-neutral-600);
   font-size: var(--type-paragraph-mini-size);
   line-height: 1.4;
   white-space: nowrap;
@@ -3683,6 +3686,30 @@
     background: var(--ext-primary-subtle);
     color: var(--ext-accent-blue-fg);
   }
+  :root:not([data-theme='light']) :is(.gauge__scale, .gauge__end, .trend__cat, .trend__unit) {
+    color: var(--color-muted-foreground);
+  }
+  :root:not([data-theme='light']) .tchart__xlabel {
+    color: var(--raw-neutral-300);
+  }
+  :root:not([data-theme='light']) .tc--palm-rbd {
+    --spark: var(--raw-amber-400);
+  }
+  :root:not([data-theme='light']) .tc--raw-sugar {
+    --spark: var(--raw-teal-400);
+  }
+  :root:not([data-theme='light']) .tc--veal {
+    --spark: var(--raw-rose-400);
+  }
+  :root:not([data-theme='light']) .tc--soy-oil {
+    --spark: var(--brand-shades-400);
+  }
+  :root:not([data-theme='light']) .tchart__line {
+    opacity: 0.65;
+  }
+  :root:not([data-theme='light']) .tchart__series.is-on .tchart__line--incomplete {
+    opacity: 0.85;
+  }
 }
 
 :root[data-theme='dark'] .kpi__icon--red {
@@ -3705,4 +3732,27 @@
   background: var(--ext-primary-subtle);
   color: var(--ext-accent-blue-fg);
 }
-
+:root[data-theme='dark'] :is(.gauge__scale, .gauge__end, .trend__cat, .trend__unit) {
+  color: var(--color-muted-foreground);
+}
+:root[data-theme='dark'] .tchart__xlabel {
+  color: var(--raw-neutral-300);
+}
+:root[data-theme='dark'] .tc--palm-rbd {
+  --spark: var(--raw-amber-400);
+}
+:root[data-theme='dark'] .tc--raw-sugar {
+  --spark: var(--raw-teal-400);
+}
+:root[data-theme='dark'] .tc--veal {
+  --spark: var(--raw-rose-400);
+}
+:root[data-theme='dark'] .tc--soy-oil {
+  --spark: var(--brand-shades-400);
+}
+:root[data-theme='dark'] .tchart__line {
+  opacity: 0.65;
+}
+:root[data-theme='dark'] .tchart__series.is-on .tchart__line--incomplete {
+  opacity: 0.85;
+}

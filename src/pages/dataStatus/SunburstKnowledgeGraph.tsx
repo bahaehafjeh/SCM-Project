@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode, WheelEvent as ReactWheelEvent } from 'react'
-import { Eye, EyeOff, LocateFixed, Minus, Plus } from '../../components/ui/icons'
+import { LocateFixed, Minus, Plus } from '../../components/ui/icons'
 import { KNOWLEDGE_GRAPH_EDGES, KNOWLEDGE_GRAPH_NODES } from '../../data/dataStatus'
 import type { GraphEdgeDef, GraphNodeDef, GraphZoneId } from '../../data/dataStatus'
 import { CursorTooltipPortal } from '../../components/ui/FloatingPortal'
 import { formatNumber } from '../../lib/format'
+import { useIsDarkTheme } from '../../lib/useIsDarkTheme'
 
 interface Point {
   x: number
@@ -24,7 +25,6 @@ const CENTER: Point = { x: 800, y: 482 }
 const R_ROOT = 24
 const R_HUB = 96
 const R_ENTITY = 228
-const R_OUTER_DOT = 368
 
 const MIN_ZOOM = 0.6
 const MAX_ZOOM = 2.2
@@ -32,7 +32,6 @@ const MAX_ZOOM = 2.2
 interface SectorMeta {
   id: GraphZoneId
   title: string
-  color: string
   hubAngleDeg: number
 }
 
@@ -40,19 +39,16 @@ const SECTORS: Record<GraphZoneId, SectorMeta> = {
   analytics: {
     id: 'analytics',
     title: 'تجارت و تحلیل',
-    color: '#3730a3',
     hubAngleDeg: -50,
   },
   base: {
     id: 'base',
     title: 'داده‌های پایه',
-    color: '#c2510c',
     hubAngleDeg: -140,
   },
   transport: {
     id: 'transport',
     title: 'حمل‌ونقل',
-    color: '#0f766e',
     hubAngleDeg: 98,
   },
 }
@@ -61,18 +57,18 @@ const SECTOR_ORDER: GraphZoneId[] = ['analytics', 'base', 'transport']
 
 // Carefully balanced angles matching the organic sunburst composition (no vertical crowding)
 const ENTITY_ANGLES_DEG: Record<string, number> = {
-  // Top-right indigo sector (analytics): 4 entities
+  // Top-right sector (analytics): 4 entities
   GlobalTradeFlow: -78,
   TradeFlow: -55,
   TradeRoute: -32,
   RouteScenario: -9,
 
-  // Top-left burnt-orange sector (base): 3 entities
+  // Top-left sector (base): 3 entities
   CommodityGroup: -112,
   Commodity: -138,
   Country: -165,
 
-  // Bottom deep-teal sector (transport): 5 entities
+  // Bottom sector (transport): 5 entities
   Port: 22,
   Route: 52,
   Chokepoint: 84,
@@ -89,6 +85,13 @@ function polar(deg: number, r: number): Point {
     x: CENTER.x + Math.cos(rad) * r,
     y: CENTER.y + Math.sin(rad) * r,
   }
+}
+
+function offsetPointAlong(from: Point, toward: Point, dist: number): Point {
+  const dx = toward.x - from.x
+  const dy = toward.y - from.y
+  const len = Math.hypot(dx, dy) || 1
+  return { x: from.x + (dx / len) * dist, y: from.y + (dy / len) * dist }
 }
 
 function normAngleDeg(deg: number): number {
@@ -125,29 +128,37 @@ function makeOrganicBranch(hubDeg: number, entityDeg: number): string {
   return `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`
 }
 
-function makeCrossLink(edge: GraphEdgeDef, pA: Point, pB: Point, idx: number): string {
+function makeCrossLink(edge: GraphEdgeDef, pA: Point, pB: Point, idx: number): { d: string; mid: Point } {
   if (edge.from === edge.to) {
     const deg = ENTITY_ANGLES_DEG[edge.from] ?? 0
-    const c1 = polar(deg - 10, R_ENTITY - 52)
-    const c2 = polar(deg + 10, R_ENTITY - 52)
-    return `M ${pA.x.toFixed(1)} ${pA.y.toFixed(1)} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${pB.x.toFixed(1)} ${pB.y.toFixed(1)}`
+    const sPt = polar(deg - 3, R_ENTITY - 6)
+    const ePt = polar(deg + 3, R_ENTITY - 8.5)
+    const c1 = polar(deg - 11, R_ENTITY - 56)
+    const c2 = polar(deg + 11, R_ENTITY - 56)
+    const mid = polar(deg, R_ENTITY - 44)
+    return {
+      d: `M ${sPt.x.toFixed(1)} ${sPt.y.toFixed(1)} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${ePt.x.toFixed(1)} ${ePt.y.toFixed(1)}`,
+      mid,
+    }
   }
   const mx = (pA.x + pB.x) / 2
   const my = (pA.y + pB.y) / 2
   const pull = 0.62 + ((idx % 5) - 2) * 0.06
-  const cx = mx + (CENTER.x - mx) * pull
-  const cy = my + (CENTER.y - my) * pull
-  return `M ${pA.x.toFixed(1)} ${pA.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${pB.x.toFixed(1)} ${pB.y.toFixed(1)}`
-}
-
-interface OuterRelItem {
-  id: string
-  nodeId: string
-  edgeId: string
-  label: string
-  direction: 'out' | 'in'
-  angleDeg: number
-  pos: Point
+  const ctrl: Point = {
+    x: mx + (CENTER.x - mx) * pull,
+    y: my + (CENTER.y - my) * pull,
+  }
+  // Offset slightly outside dot radius so directional arrowheads sit cleanly at dot edge
+  const sPt = offsetPointAlong(pA, ctrl, 7.5)
+  const ePt = offsetPointAlong(pB, ctrl, 9.5)
+  const mid: Point = {
+    x: 0.25 * sPt.x + 0.5 * ctrl.x + 0.25 * ePt.x,
+    y: 0.25 * sPt.y + 0.5 * ctrl.y + 0.25 * ePt.y,
+  }
+  return {
+    d: `M ${sPt.x.toFixed(1)} ${sPt.y.toFixed(1)} Q ${ctrl.x.toFixed(1)} ${ctrl.y.toFixed(1)} ${ePt.x.toFixed(1)} ${ePt.y.toFixed(1)}`,
+    mid,
+  }
 }
 
 export function SunburstKnowledgeGraph({
@@ -169,7 +180,10 @@ export function SunburstKnowledgeGraph({
   sideReopen: ReactNode
   compactLayout: boolean
 }) {
-  const [showOuterLayer, setShowOuterLayer] = useState(true)
+  const isDark = useIsDarkTheme()
+  const outgoingEdgeColor = isDark ? '#60a5fa' : '#416dff'
+  const incomingEdgeColor = isDark ? '#fb923c' : '#ea580c'
+
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null)
   const [hoverZoneId, setHoverZoneId] = useState<GraphZoneId | null>(null)
   const [hoverEdge, setHoverEdge] = useState<{ id: string; x: number; y: number } | null>(null)
@@ -183,6 +197,8 @@ export function SunburstKnowledgeGraph({
   const lastFrameRef = useRef<number>(0)
   const panRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null)
   const suppressClickRef = useRef(false)
+
+  const focusNodeId = hoverNodeId ?? selectedId
 
   const nodeMap = useMemo(
     () => Object.fromEntries(KNOWLEDGE_GRAPH_NODES.map((n) => [n.id, n])) as Record<string, GraphNodeDef>,
@@ -198,6 +214,19 @@ export function SunburstKnowledgeGraph({
     }
     return map
   }, [])
+
+  const focusNodeDirMap = useMemo(() => {
+    const map = new Map<string, 'in' | 'out' | 'both'>()
+    if (!focusNodeId) return map
+    for (const e of KNOWLEDGE_GRAPH_EDGES) {
+      if (e.from === focusNodeId && e.to !== focusNodeId) {
+        map.set(e.to, map.get(e.to) === 'in' ? 'both' : 'out')
+      } else if (e.to === focusNodeId && e.from !== focusNodeId) {
+        map.set(e.from, map.get(e.from) === 'out' ? 'both' : 'in')
+      }
+    }
+    return map
+  }, [focusNodeId])
 
   const firstNodeByZone = useMemo(() => {
     const out: Partial<Record<GraphZoneId, string>> = {}
@@ -223,42 +252,14 @@ export function SunburstKnowledgeGraph({
     [entityItems],
   )
 
-  // Real connected edges fanned softly on the outer ghost ring around each entity
-  const outerItems = useMemo(() => {
-    const list: OuterRelItem[] = []
-    for (const node of KNOWLEDGE_GRAPH_NODES) {
-      const baseDeg = ENTITY_ANGLES_DEG[node.id] ?? 0
-      const rels: { edge: GraphEdgeDef; direction: 'out' | 'in' }[] = []
-      for (const e of KNOWLEDGE_GRAPH_EDGES) {
-        if (e.from === node.id) rels.push({ edge: e, direction: 'out' })
-        else if (e.to === node.id) rels.push({ edge: e, direction: 'in' })
-      }
-      const shown = rels.slice(0, 6)
-      const step = shown.length > 1 ? Math.min(3.7, 17 / (shown.length - 1)) : 0
-      const startDeg = baseDeg - ((shown.length - 1) * step) / 2
-      shown.forEach((rel, idx) => {
-        const a = startDeg + idx * step
-        list.push({
-          id: `${node.id}-${rel.edge.id}-${idx}`,
-          nodeId: node.id,
-          edgeId: rel.edge.id,
-          label: rel.edge.labelFa,
-          direction: rel.direction,
-          angleDeg: a,
-          pos: polar(a, R_OUTER_DOT),
-        })
-      })
-    }
-    return list
-  }, [])
-
   const crossLinks = useMemo(() => {
     return KNOWLEDGE_GRAPH_EDGES.map((edge, idx) => {
       const pA = entityPosMap[edge.from]
       const pB = entityPosMap[edge.to]
       if (!pA || !pB) return null
-      return { edge, d: makeCrossLink(edge, pA, pB, idx) }
-    }).filter((x): x is { edge: GraphEdgeDef; d: string } => x !== null)
+      const { d, mid } = makeCrossLink(edge, pA, pB, idx)
+      return { edge, d, mid }
+    }).filter((x): x is { edge: GraphEdgeDef; d: string; mid: Point } => x !== null)
   }, [entityPosMap])
 
   const trunks = useMemo(
@@ -364,10 +365,20 @@ export function SunburstKnowledgeGraph({
     animateCamera({ zoom: targetCamRef.current.zoom + (e.deltaY < 0 ? 0.16 : -0.16) })
   }
 
-  const focusNodeId = hoverNodeId ?? selectedId
   const hoveredEdgeObj = hoverEdge
     ? (KNOWLEDGE_GRAPH_EDGES.find((e) => e.id === hoverEdge.id) ?? null)
     : null
+  const hoveredEdgeIsIncoming =
+    hoveredEdgeObj !== null &&
+    matchedEdgeIds === null &&
+    focusNodeId !== null &&
+    hoveredEdgeObj.to === focusNodeId &&
+    hoveredEdgeObj.from !== focusNodeId
+  const hoveredEdgeIsOutgoing =
+    hoveredEdgeObj !== null &&
+    matchedEdgeIds === null &&
+    focusNodeId !== null &&
+    hoveredEdgeObj.from === focusNodeId
   const isAnyFocus = matchedIds !== null || focusNodeId !== null || hoverZoneId !== null
 
   const vbW = WORLD_W / camera.zoom
@@ -403,53 +414,33 @@ export function SunburstKnowledgeGraph({
             onSelectNode(null)
           }}
         >
-          {/* Toggleable Outer Ghost Relation Ring */}
-          <g
-            className={`kg-sb-outer ${showOuterLayer ? 'is-shown' : 'is-hidden'}`}
-            aria-hidden={!showOuterLayer}
-          >
-            {outerItems.map((item) => {
-              const parentNode = nodeMap[item.nodeId]
-              const sectorColor = parentNode ? SECTORS[parentNode.zone].color : '#64748b'
-              const isParentFocus =
-                focusNodeId === item.nodeId ||
-                hoverEdge?.id === item.edgeId ||
-                (hoverZoneId !== null && parentNode?.zone === hoverZoneId) ||
-                (matchedEdgeIds !== null && matchedEdgeIds.has(item.edgeId))
-              const { rot, isRight } = radialTextTransform(item.angleDeg)
-              const dx = isRight ? 8 : -8
-              return (
-                <g
-                  key={item.id}
-                  transform={`translate(${item.pos.x.toFixed(1)} ${item.pos.y.toFixed(1)}) rotate(${rot.toFixed(1)})`}
-                  className={`kg-sb-outer-item ${isParentFocus ? 'is-focus' : ''} ${
-                    isAnyFocus && !isParentFocus ? 'is-quiet' : ''
-                  }`}
-                >
-                  <circle
-                    r={2.8}
-                    fill={item.direction === 'out' ? '#fafbfd' : sectorColor}
-                    fillOpacity={item.direction === 'out' ? 1 : isParentFocus ? 0.85 : 0.32}
-                    stroke={sectorColor}
-                    strokeWidth={isParentFocus ? 1.3 : 1}
-                    strokeOpacity={isParentFocus ? 0.85 : 0.28}
-                  />
-                  <text
-                    x={dx}
-                    y={3.4}
-                    textAnchor={isRight ? 'start' : 'end'}
-                    className={`kg-sb-outer-label ${isParentFocus ? 'is-focus' : ''}`}
-                    style={isParentFocus ? { fill: sectorColor } : undefined}
-                  >
-                    {item.label}
-                  </text>
-                </g>
-              )
-            })}
-          </g>
+          <defs>
+            <marker
+              id="kg-sb-arrow-out"
+              viewBox="0 0 10 10"
+              refX="8.2"
+              refY="5"
+              markerWidth="6.2"
+              markerHeight="6.2"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0.5 1.5 L 9.2 5 L 0.5 8.5 L 2.2 5 z" fill={outgoingEdgeColor} />
+            </marker>
+            <marker
+              id="kg-sb-arrow-in"
+              viewBox="0 0 10 10"
+              refX="8.2"
+              refY="5"
+              markerWidth="6.2"
+              markerHeight="6.2"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0.5 1.5 L 9.2 5 L 0.5 8.5 L 2.2 5 z" fill={incomingEdgeColor} />
+            </marker>
+          </defs>
 
-          {/* Soft Dashed Coral Cross-Entity Links */}
-          <g className="kg-sb-cross-layer">
+          {/* Inactive Cross-Entity Links (Neutral) */}
+          <g className="kg-sb-cross-layer kg-sb-cross-base">
             {crossLinks.map(({ edge, d }) => {
               const isHoverEdge = hoverEdge?.id === edge.id
               const isSearchMatch = matchedEdgeIds !== null && matchedEdgeIds.has(edge.id)
@@ -457,10 +448,9 @@ export function SunburstKnowledgeGraph({
                 matchedEdgeIds === null &&
                 focusNodeId !== null &&
                 (edge.from === focusNodeId || edge.to === focusNodeId)
-              const isActive = isHoverEdge || isSearchMatch || isNodeMatch
-              const isIncoming =
-                focusNodeId !== null && edge.to === focusNodeId && edge.from !== focusNodeId
-              const isDim = isAnyFocus && !isActive && hoverZoneId === null
+              if (isHoverEdge || isSearchMatch || isNodeMatch) return null
+
+              const isDim = isAnyFocus && hoverZoneId === null
 
               return (
                 <g
@@ -481,17 +471,15 @@ export function SunburstKnowledgeGraph({
                   <path
                     d={d}
                     fill="none"
-                    className={`kg-sb-cross ${isActive ? 'is-active' : ''} ${
-                      isActive ? (isIncoming ? 'is-in' : 'is-out') : ''
-                    } ${isDim ? 'is-dim' : ''}`}
+                    className={`kg-sb-cross ${isDim ? 'is-dim' : ''}`}
                   />
-                  <path d={d} fill="none" stroke="transparent" strokeWidth={10} />
+                  <path d={d} fill="none" stroke="transparent" strokeWidth={12} />
                 </g>
               )
             })}
           </g>
 
-          {/* Primary Trunk Curves: Center Root → 3 Domain Hubs */}
+          {/* Primary Trunk Curves: Center Root → 3 Domain Hubs (Neutral) */}
           <g className="kg-sb-trunks">
             {trunks.map(({ sector, d }) => {
               const isZoneActive =
@@ -503,18 +491,17 @@ export function SunburstKnowledgeGraph({
                   key={`trunk-${sector.id}`}
                   d={d}
                   fill="none"
-                  stroke={sector.color}
-                  strokeWidth={isZoneActive ? 2.4 : 1.75}
+                  strokeWidth={isZoneActive ? 2.2 : 1.6}
                   strokeLinecap="round"
-                  className={`kg-sb-branch ${isDim ? 'is-dim' : ''}`}
+                  className={`kg-sb-branch kg-sb-trunk ${isZoneActive ? 'is-active' : ''} ${isDim ? 'is-dim' : ''}`}
                 />
               )
             })}
           </g>
 
-          {/* Organic Sweeping Branches: Hub → Entity Dots */}
+          {/* Organic Sweeping Branches: Hub → Entity Dots (Neutral) */}
           <g className="kg-sb-branches">
-            {entityItems.map(({ node, sector, branchD }) => {
+            {entityItems.map(({ node, branchD }) => {
               const isSelected = selectedId === node.id
               const isHovered = hoverNodeId === node.id
               const isConnected = focusNodeId ? connectedMap.get(focusNodeId)?.has(node.id) : false
@@ -527,17 +514,61 @@ export function SunburstKnowledgeGraph({
                   key={`br-${node.id}`}
                   d={branchD}
                   fill="none"
-                  stroke={sector.color}
-                  strokeWidth={isSelected || isHovered ? 2.25 : 1.3}
-                  strokeOpacity={isSelected || isHovered ? 1 : 0.78}
+                  strokeWidth={isSelected || isHovered ? 2 : 1.25}
                   strokeLinecap="round"
-                  className={`kg-sb-branch ${isDim ? 'is-dim' : ''}`}
+                  className={`kg-sb-branch ${isActive ? 'is-active' : ''} ${isDim ? 'is-dim' : ''}`}
                 />
               )
             })}
           </g>
 
-          {/* 3 Solid Domain Hub Nodes */}
+          {/* Active / Directional Cross-Entity Links Layer (On Top of Trunks & Branches) */}
+          <g className="kg-sb-cross-layer kg-sb-cross-active">
+            {crossLinks.map(({ edge, d }) => {
+              const isHoverEdge = hoverEdge?.id === edge.id
+              const isSearchMatch = matchedEdgeIds !== null && matchedEdgeIds.has(edge.id)
+              const isNodeMatch =
+                matchedEdgeIds === null &&
+                focusNodeId !== null &&
+                (edge.from === focusNodeId || edge.to === focusNodeId)
+              if (!isHoverEdge && !isSearchMatch && !isNodeMatch) return null
+
+              const isIncoming =
+                matchedEdgeIds === null &&
+                focusNodeId !== null &&
+                edge.to === focusNodeId &&
+                edge.from !== focusNodeId
+              const dirClass = isIncoming ? 'is-in' : 'is-out'
+
+              return (
+                <g
+                  key={`${edge.id}-active`}
+                  className={`kg-sb-cross-group is-active ${dirClass}`}
+                  onMouseEnter={(ev) => {
+                    if (!panRef.current) setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })
+                  }}
+                  onMouseMove={(ev) => {
+                    if (!panRef.current) setHoverEdge({ id: edge.id, x: ev.clientX, y: ev.clientY })
+                  }}
+                  onMouseLeave={() => setHoverEdge(null)}
+                  onClick={(ev) => {
+                    ev.stopPropagation()
+                    onSelectNode(edge.from)
+                  }}
+                >
+                  <path
+                    d={d}
+                    fill="none"
+                    className={`kg-sb-cross is-active ${dirClass} ${isHoverEdge ? 'is-hovered' : ''}`}
+                    markerEnd={isIncoming ? 'url(#kg-sb-arrow-in)' : 'url(#kg-sb-arrow-out)'}
+                  />
+                  <path d={d} fill="none" stroke="transparent" strokeWidth={13} />
+                </g>
+              )
+            })}
+          </g>
+
+          {/* 3 Solid Domain Hub Nodes (Neutral) */}
           <g className="kg-sb-hubs">
             {trunks.map(({ sector, pos }) => {
               const isZoneActive =
@@ -548,7 +579,7 @@ export function SunburstKnowledgeGraph({
                 <g
                   key={`hub-${sector.id}`}
                   transform={`translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`}
-                  className={`kg-sb-hub ${isDim ? 'is-dim' : ''}`}
+                  className={`kg-sb-hub ${isZoneActive ? 'is-active' : ''} ${isDim ? 'is-dim' : ''}`}
                   onMouseEnter={() => setHoverZoneId(sector.id)}
                   onMouseLeave={() => setHoverZoneId(null)}
                   onClick={(ev) => {
@@ -558,7 +589,7 @@ export function SunburstKnowledgeGraph({
                   }}
                 >
                   <circle r={15} fill="transparent" />
-                  <circle r={isZoneActive ? 9 : 7.2} fill={sector.color} />
+                  <circle r={isZoneActive ? 8.2 : 6.6} className="kg-sb-hub__dot" />
                   <text y={-12} textAnchor="middle" className="kg-sb-hub__label">
                     {sector.title}
                   </text>
@@ -569,7 +600,7 @@ export function SunburstKnowledgeGraph({
 
           {/* 12 Entity Dots + Radially Aligned Upright Labels */}
           <g className="kg-sb-entities">
-            {entityItems.map(({ node, sector, pos, rot, isRight }) => {
+            {entityItems.map(({ node, pos, rot, isRight }) => {
               const isSelected = selectedId === node.id
               const isHovered = hoverNodeId === node.id
               const isConnected = focusNodeId ? connectedMap.get(focusNodeId)?.has(node.id) : true
@@ -584,14 +615,27 @@ export function SunburstKnowledgeGraph({
                     ? node.zone !== hoverZoneId && !isHovered
                     : focusNodeId !== null && !isConnected && !hoveredEdgeTouches
 
-              const dotR = isSelected ? 7.2 : isHovered ? 6.5 : 5.4
+              const relDir =
+                matchedEdgeIds === null && focusNodeId !== null && node.id !== focusNodeId
+                  ? focusNodeDirMap.get(node.id)
+                  : undefined
+              const dirDotColor =
+                relDir === 'in'
+                  ? incomingEdgeColor
+                  : relDir === 'out'
+                    ? outgoingEdgeColor
+                    : undefined
+
+              const dotR = isSelected ? 7.2 : isHovered ? 6.5 : relDir ? 6.0 : 5.4
               const labelX = isRight ? 12 : -12
 
               return (
                 <g
                   key={node.id}
                   transform={`translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`}
-                  className={`kg-sb-entity ${isSelected ? 'is-selected' : ''} ${isDim ? 'is-dim' : ''}`}
+                  className={`kg-sb-entity ${isSelected ? 'is-selected' : ''} ${
+                    relDir === 'in' ? 'is-in' : relDir === 'out' ? 'is-out' : ''
+                  } ${isDim ? 'is-dim' : ''}`}
                   role="button"
                   tabIndex={0}
                   aria-label={`${node.labelFa} (${node.labelEn})`}
@@ -612,17 +656,24 @@ export function SunburstKnowledgeGraph({
                   }}
                 >
                   <circle r={15} fill="transparent" />
-                  {(isSelected || isHovered) && (
-                    <circle r={dotR + 5.5} fill={sector.color} opacity={isSelected ? 0.16 : 0.1} />
+                  {(isSelected || isHovered || dirDotColor) && (
+                    <circle
+                      r={dotR + 5}
+                      className="kg-sb-entity__halo"
+                      style={dirDotColor ? { fill: dirDotColor, opacity: 0.16 } : undefined}
+                    />
                   )}
-                  <circle r={dotR} fill={sector.color} />
+                  <circle
+                    r={dotR}
+                    className="kg-sb-entity__dot"
+                    style={dirDotColor ? { fill: dirDotColor } : undefined}
+                  />
                   <g transform={`rotate(${rot.toFixed(1)})`}>
                     <text
                       x={labelX}
                       y={4.2}
                       textAnchor={isRight ? 'start' : 'end'}
                       className={`kg-sb-entity__label ${isSelected ? 'is-selected' : ''}`}
-                      style={isSelected ? { fill: sector.color } : undefined}
                     >
                       {node.labelFa}
                     </text>
@@ -632,16 +683,33 @@ export function SunburstKnowledgeGraph({
             })}
           </g>
 
-          {/* Dark Solid Central Root Node */}
+          {/* Central Root Node (Neutral) */}
           <g className="kg-sb-root" pointerEvents="none">
-            <circle cx={CENTER.x} cy={CENTER.y} r={R_ROOT} fill="#131b2e" />
+            <circle cx={CENTER.x} cy={CENTER.y} r={R_ROOT} className="kg-sb-root__dot" />
             <text x={CENTER.x} y={CENTER.y - R_ROOT - 9} textAnchor="middle" className="kg-sb-root__label">
               گراف دانش
             </text>
           </g>
+
+          {/* Hovered Active Edge Label (mirrors simple graph view) */}
+          {hoveredEdgeObj && (() => {
+            const found = crossLinks.find((item) => item.edge.id === hoveredEdgeObj.id)
+            if (!found) return null
+            const dirClass = hoveredEdgeIsIncoming ? 'is-in' : 'is-out'
+            return (
+              <text
+                x={found.mid.x}
+                y={found.mid.y - 7}
+                textAnchor="middle"
+                className={`kg-edge-label ${dirClass}`}
+              >
+                {hoveredEdgeObj.labelFa}
+              </text>
+            )
+          })()}
         </svg>
 
-        {/* Top-left (RTL end): View Switcher + Layer Toggle + Vertical Zoom Controls */}
+        {/* Top-left (RTL end): View Switcher + Vertical Zoom Controls */}
         <div
           className="kg-float-left-stack"
           onMouseEnter={() => {
@@ -651,15 +719,6 @@ export function SunburstKnowledgeGraph({
           }}
         >
           {viewSwitch}
-          <button
-            type="button"
-            className={`kg-sb-layer-btn ${showOuterLayer ? 'is-on' : ''}`}
-            aria-pressed={showOuterLayer}
-            onClick={() => setShowOuterLayer((v) => !v)}
-          >
-            {showOuterLayer ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-            <span>{showOuterLayer ? 'بستن لایه روابط' : 'نمایش لایه روابط'}</span>
-          </button>
           <div className="kg-zoom-vertical" role="group" aria-label="بزرگ‌نمایی">
             <button
               type="button"
@@ -691,20 +750,25 @@ export function SunburstKnowledgeGraph({
           </div>
         </div>
 
-        {/* Minimal Bottom Legend Bar (matching reference layout) */}
-        <div className="kg-sb-legend" aria-label="راهنمای رنگ حوزه‌ها">
-          {SECTOR_ORDER.map((zId) => {
-            const sector = SECTORS[zId]
-            return (
-              <span key={zId} className="kg-sb-legend__item">
-                <span className="kg-sb-legend__dot" style={{ background: sector.color }} aria-hidden="true" />
-                <span>{sector.title}</span>
-              </span>
-            )
-          })}
+        {/* Bottom Legend Bar: Incoming & Outgoing only */}
+        <div className="kg-sb-legend" aria-label="راهنمای روابط ورودی و خروجی">
+          <span className="kg-sb-legend__item">
+            <svg width="26" height="10" viewBox="0 0 26 10" className="kg-sb-legend__arrow" aria-hidden="true">
+              <line x1="2" y1="5" x2="20" y2="5" stroke={outgoingEdgeColor} strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M 16.5 1.5 L 24.5 5 L 16.5 8.5 L 18.4 5 z" fill={outgoingEdgeColor} />
+            </svg>
+            <span>خروجی</span>
+          </span>
+          <span className="kg-sb-legend__item">
+            <svg width="26" height="10" viewBox="0 0 26 10" className="kg-sb-legend__arrow" aria-hidden="true">
+              <line x1="2" y1="5" x2="20" y2="5" stroke={incomingEdgeColor} strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M 16.5 1.5 L 24.5 5 L 16.5 8.5 L 18.4 5 z" fill={incomingEdgeColor} />
+            </svg>
+            <span>ورودی</span>
+          </span>
           <span className="kg-sb-legend__item">
             <span className="kg-sb-legend__dash" aria-hidden="true" />
-            <span>پیوند داده‌ای میان موجودیت‌ها ({formatNumber(KNOWLEDGE_GRAPH_EDGES.length)})</span>
+            <span>پیوندهای موجود ({formatNumber(KNOWLEDGE_GRAPH_EDGES.length)})</span>
           </span>
         </div>
 
@@ -716,7 +780,17 @@ export function SunburstKnowledgeGraph({
       {hoveredEdgeObj && hoverEdge && hoverEdge.x > 0 && (
         <CursorTooltipPortal x={hoverEdge.x} y={hoverEdge.y}>
           <div className="kg-edge-tooltip">
-            <div className="kg-edge-tooltip__title">{hoveredEdgeObj.labelFa}</div>
+            <div className="kg-edge-tooltip__title">
+              <span>{hoveredEdgeObj.labelFa}</span>
+              {(hoveredEdgeIsIncoming || hoveredEdgeIsOutgoing) && (
+                <span
+                  className={`kg-edge-tooltip__dir ${hoveredEdgeIsIncoming ? 'is-in' : 'is-out'}`}
+                  style={{ color: hoveredEdgeIsIncoming ? incomingEdgeColor : outgoingEdgeColor }}
+                >
+                  {hoveredEdgeIsIncoming ? 'ورودی' : 'خروجی'}
+                </span>
+              )}
+            </div>
             <div className="kg-edge-tooltip__path">
               <span>{nodeMap[hoveredEdgeObj.from]?.labelFa}</span>
               <span className="kg-edge-tooltip__arrow" aria-hidden="true">

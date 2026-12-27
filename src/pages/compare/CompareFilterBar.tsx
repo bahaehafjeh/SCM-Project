@@ -31,6 +31,7 @@ function RouteStyleField({
   onChange,
   search = false,
   popClassName,
+  alwaysActive = false,
 }: {
   label: string
   opts: Opt[]
@@ -39,13 +40,14 @@ function RouteStyleField({
   onChange: (next: string) => void
   search?: boolean
   popClassName?: string
+  alwaysActive?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
   const id = useId()
-  const active = value !== defaultValue
+  const active = alwaysActive || value !== defaultValue
   const currentLabel = opts.find((o) => o.value === value)?.label ?? '—'
 
   useEffect(() => {
@@ -189,6 +191,7 @@ export function CompareFilterBar({
         defaultValue="IRN"
         onChange={onCountry}
         search
+        alwaysActive
       />
       <RouteStyleField
         label="شاخص"
@@ -197,6 +200,7 @@ export function CompareFilterBar({
         defaultValue="production"
         onChange={(v) => onMetric(v as ProductionMetricId)}
         popClassName="cmp-rfield-pop--wide"
+        alwaysActive
       />
       <RouteStyleField
         label="بازه زمانی"
